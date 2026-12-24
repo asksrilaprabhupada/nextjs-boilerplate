@@ -1,36 +1,31 @@
 /**
- * rpc.ts — The strict Supabase boundary.
+ * rpc.ts — The strict database boundary.
  *
- * supabase-js resolves rather than rejects when Postgres returns an error, so
- * `const { data } = await supabase.rpc(...)` turns a dropped function, a stale
- * PostgREST schema cache, a statement timeout or a permission denial into
- * `undefined`, and then `data || []` turns it into "no results". Every
- * evidence-bearing call must go through `rpcOrThrow` (fatal) or `rpcOrDegrade`
- * (explicitly optional, and recorded), never through a bare destructure.
+ * The library client resolves rather than rejects when the database reports an
+ * error, so `const { data } = await db.rpc(...)` would turn a dropped function,
+ * a stale schema cache, a statement timeout or a permission denial into
+ * `undefined`, and then `data || []` would turn it into "no results". Every
+ * call must go through `rpcOrThrow`, never through a bare destructure. A caller
+ * that can go on without an answer catches the error and records it in a
+ * `DegradationLog`.
  *
  * The client is injected so provider-failure paths are unit-testable without a
  * network or a database.
  */
 import {
-  ProviderUnavailableError,
   SearchInfrastructureError,
   type SearchErrorContext,
   type SearchUpstreamAttempt,
 } from "@/app/lib/search-v2/errors";
 
-/** The shape supabase-js resolves to. Kept structural so tests can fake it. */
+/** What a call resolves to. Kept structural so tests can fake it. */
 export interface RpcResult {
   data: unknown;
   error: unknown;
 }
 
-export interface RpcRequest extends PromiseLike<RpcResult> {
-  /** postgrest-js strict mode: preserves rejected fetch evidence. */
-  throwOnError?: () => PromiseLike<RpcResult>;
-}
-
 export interface RpcCapableClient {
-  rpc(fn: string, args?: Record<string, unknown>): RpcRequest;
+  rpc(fn: string, args?: Record<string, unknown>): PromiseLike<RpcResult>;
 }
 
 /** PostgREST/Postgres error fields we are willing to read. */
@@ -65,7 +60,6 @@ function rejectedOutcome(error: unknown): SearchUpstreamAttempt["outcome"] {
   if (item?.name === "AbortError" || item?.name === "TimeoutError" || item?.code === "ABORT_ERR") {
     return "aborted";
   }
-  if (error instanceof ProviderUnavailableError) return "provider_error";
   if (thrownPostgrestCode(error)) return "response_error";
   return "unknown_error";
 }
@@ -114,24 +108,24 @@ export function transientTransportCodeFromFetchRejection(error: unknown): string
 }
 
 /**
- * Brand applied by the Supabase client's custom fetch only when native fetch
- * rejected before an HTTP Response existed. RPC code never guesses from an
+ * Brand applied by the library client only when native fetch rejected before an
+ * HTTP Response existed. RPC code never guesses from an
  * ordinary Error message or network-looking cause.
  */
-export class DefiniteSupabaseTransportError extends Error {
-  readonly kind = "supabase_transport" as const;
+export class DefiniteTransportError extends Error {
+  readonly kind = "transport" as const;
   readonly responseReceived = false as const;
   readonly transient = true as const;
 
   constructor(readonly transportCode: string, cause: unknown) {
-    super("Supabase request failed before receiving an HTTP response", { cause });
-    this.name = "DefiniteSupabaseTransportError";
+    super("Library request failed before receiving an HTTP response", { cause });
+    this.name = "DefiniteTransportError";
   }
 }
 
 /** A rejected RPC is retryable only when the actual fetch boundary branded it. */
 export function definiteTransientTransportCode(error: unknown): string | null {
-  return error instanceof DefiniteSupabaseTransportError ? error.transportCode : null;
+  return error instanceof DefiniteTransportError ? error.transportCode : null;
 }
 
 export const RPC_TRANSPORT_RETRY_DELAY_MS = 250;
@@ -152,16 +146,6 @@ export interface MeasuredRpcResult<T> {
 const roundDuration = (durationMs: number): number => Math.round(Math.max(0, durationMs) * 1000) / 1000;
 
 /**
- * PGRST202 — PostgREST could not find the function. This is exactly the failure
- * mode that caused the outage: it must be classified as infrastructure, never
- * as an empty result. 42883 is the Postgres-level equivalent.
- */
-export function isMissingFunctionError(error: unknown): boolean {
-  const code = errorCode(error);
-  return code === "PGRST202" || code === "42883";
-}
-
-/**
  * A log-safe rendering of a database error. Deliberately drops `message`,
  * `details` and `hint`, which can echo query text, argument values and SQL.
  */
@@ -170,7 +154,7 @@ export function describeRpcError(error: unknown): string {
 }
 
 export interface RpcContext extends SearchErrorContext {
-  /** Pipeline stage, e.g. "retrieval:verses:semantic". Appears in logs. */
+  /** Pipeline stage, e.g. "retrieval:words". Appears in logs. */
   stage: string;
   requestId?: string;
 }
@@ -212,8 +196,7 @@ export async function rpcOrThrowMeasured<T>(
     const attemptStarted = now();
     let result: RpcResult;
     try {
-      const request = client.rpc(fn, args);
-      result = await (typeof request.throwOnError === "function" ? request.throwOnError() : request);
+      result = await client.rpc(fn, args);
     } catch (cause) {
       const transportCode = definiteTransientTransportCode(cause);
       const responseCode = thrownPostgrestCode(cause);
@@ -324,50 +307,4 @@ export class DegradationLog {
   list(): DegradedStage[] {
     return [...this.entries];
   }
-
-  get isEmpty(): boolean {
-    return this.entries.length === 0;
-  }
-}
-
-/**
- * Optional lane. Returns `fallback` on failure and records the degradation.
- * Only legitimate where core retrieval independently succeeded — spelling
- * suggestions, chapter-context enrichment, telemetry.
- */
-export async function rpcOrDegrade<T>(
-  client: RpcCapableClient,
-  fn: string,
-  args: Record<string, unknown>,
-  ctx: RpcContext,
-  fallback: T,
-  log: DegradationLog,
-): Promise<T> {
-  try {
-    const result = await client.rpc(fn, args);
-    if (result.error) {
-      log.record(ctx.stage, fn, result.error);
-      return fallback;
-    }
-    return result.data as T;
-  } catch (cause) {
-    log.record(ctx.stage, fn, cause);
-    return fallback;
-  }
-}
-
-/**
- * Same strictness for direct table queries (the legacy `ilike` fallbacks),
- * which return the identical `{ data, error }` shape and were being destructured
- * just as unsafely.
- */
-export function unwrapOrThrow<T>(result: RpcResult, source: string, ctx: RpcContext): T {
-  if (result.error) {
-    const databaseCode = describeRpcError(result.error);
-    throw new SearchInfrastructureError(
-      `${source} failed during ${ctx.stage} (code ${databaseCode})`,
-      { ...ctx, source, databaseCode, attemptCount: 1, cause: result.error },
-    );
-  }
-  return result.data as T;
 }

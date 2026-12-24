@@ -1,24 +1,15 @@
 /**
- * rerank.ts — ONE Cohere call over the whole deduplicated pool.
+ * rerank.ts — ONE Cohere call over the whole pool.
  *
- * What this replaces: a first pass in concurrent batches of 200, the scores
- * combined, then a second pass re-judging the best 200 — about 600 documents
- * of paid reading per search, and two orderings that had to be reconciled.
- * Alongside it sat an A/B seam built for a comparison that was cancelled by
- * preference rather than by test. All of it is gone.
+ * Every passage the searches brought together (at most 150, see config.ts) is
+ * judged against the visitor's ORIGINAL question in a single request, and THE
+ * WHOLE RANKED POOL COMES BACK, not a top 20: Dig Deeper is built from the same
+ * ranking as the main list, so asking for 20 results would leave every other
+ * passage unordered.
  *
- * The pool is about 700 documents, not thousands: the five `_v3` functions cap
- * their own output regardless of how many query variants are batched into them
- * (200 + 150 + 120 + 150 + 80). That is comfortably inside Cohere's guidance of
- * staying under 1,000 documents in one request, so no production cap is needed.
- * {@link RERANK_POOL_CEILING} is a defensive ceiling, not an operating size —
- * reaching it means an assumption above has broken, so it is logged loudly and
+ * {@link RERANK_POOL_CEILING} is a defensive ceiling, not an operating size.
+ * Reaching it means the pool size stopped holding, so it is logged loudly and
  * recorded as a degradation rather than trimming the pool in silence.
- *
- * THE WHOLE RANKED POOL COMES BACK, not a top 20. Dig Deeper is built from the
- * same ranking as the main list, so asking for 20 results would leave every
- * other passage unordered — and there would be no honest way to say the second
- * tier is "in the same rerank order" when nothing had ranked it.
  */
 import {
   COHERE_RERANK_MODEL,
@@ -35,11 +26,10 @@ export interface RankedCandidate extends DedupedCandidate {
 }
 
 /**
- * A defensive ceiling, NOT an operating size. The pool is ~700 by construction.
- * Hitting 1,000 means one of the five per-source caps stopped holding, and that
- * is a bug report, not a busy day.
+ * A defensive ceiling, NOT an operating size. The pool is 150 by construction,
+ * and `read_pieces` gives at most 300 rows, so hitting this is a bug report.
  */
-export const RERANK_POOL_CEILING = 1000;
+export const RERANK_POOL_CEILING = 300;
 
 /**
  * How many characters of a passage are serialised into its document.
@@ -51,8 +41,8 @@ export const RERANK_POOL_CEILING = 1000;
  */
 export const DOCUMENT_MAX_CHARS = 4000;
 
-/** One request over ~700 documents needs far more than a 200-document batch. */
-const SINGLE_PASS_TIMEOUT_MS = 50_000;
+/** A visitor is waiting: after this the page shows the searches' own order. */
+const SINGLE_PASS_TIMEOUT_MS = 15_000;
 
 export interface RerankOutcome {
   /** EVERY candidate, in Cohere's order. Never a top-N slice. */
@@ -173,8 +163,7 @@ export async function rerankUnified(
 
   const overCeiling = all.length > RERANK_POOL_CEILING;
   if (overCeiling) {
-    // Never a silent cap. The five per-source caps make ~700 the arithmetic
-    // maximum, so arriving here means one of them stopped holding.
+    // Never a silent cap: arriving here means the pool size stopped holding.
     console.error(JSON.stringify({
       level: "error",
       event: "search.rerank_pool_ceiling_hit",

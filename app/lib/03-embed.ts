@@ -1,22 +1,22 @@
 /**
  * 03-embed.ts — Voyage query embeddings (voyage-context-4, 1024-dim)
  *
- * Converts search queries into 1024-number vectors that match the
- * embedding_context4 column in the database, enabling semantic search.
- * embedQueries() batches any number of queries into ONE API call (each query
- * is its own one-chunk document) — the multi-query expansion embeds the
- * original + all variants together.
+ * Turns questions into 1024-number vectors made by the same model as the
+ * vectors stored in the library, which is what makes search by meaning work.
+ * embedQueries() sends any number of questions in ONE call (each is its own
+ * one-piece document).
  */
 
 const VOYAGE_URL = "https://api.voyageai.com/v1/contextualizedembeddings";
-/** Exported so durable telemetry records the exact embedding space in use. */
 export const VOYAGE_CONTEXT_MODEL = "voyage-context-4";
 const EXPECTED_DIMS = 1024;
+/** A question is embedded in well under a second. Past this, go on without. */
+const TIMEOUT_MS = 6_000;
 
 /**
  * Embeds many queries in a single Voyage call. Returns one vector per input,
  * in input order; a failed call (or a dim mismatch on an entry) yields [] for
- * the affected entries so callers degrade the same way embedQuery always has.
+ * the affected entries, so callers can go on without the search by meaning.
  */
 export async function embedQueries(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return [];
@@ -43,6 +43,7 @@ export async function embedQueries(texts: string[]): Promise<number[][]> {
         output_dimension: EXPECTED_DIMS,
         output_dtype: "float",
       }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (err) {
     console.error("Voyage embed request failed:", err);
@@ -54,7 +55,7 @@ export async function embedQueries(texts: string[]): Promise<number[][]> {
     return empty;
   }
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   // Contextualized-embeddings response shape:
   //   { data: [ { index, data: [ { embedding: number[] } ] } ] }
   // Entries carry their input index — map by it in case order ever differs.
@@ -75,9 +76,4 @@ export async function embedQueries(texts: string[]): Promise<number[][]> {
     }
     return values;
   });
-}
-
-export async function embedQuery(text: string): Promise<number[]> {
-  const [values] = await embedQueries([text]);
-  return values ?? [];
 }

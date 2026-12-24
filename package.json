@@ -10,20 +10,14 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "verify:contract": "node scripts/verify-search-contract.mjs",
-    "verify:snapshot-storage": "node scripts/provision-search-snapshot-storage.mjs",
-    "provision:snapshot-storage": "node scripts/provision-search-snapshot-storage.mjs --apply",
-    "verify:snapshot": "node scripts/verify-search-snapshot.mjs",
     "lint": "eslint .",
-    "eval:gold": "node scripts/evaluate-search.mjs"
+    "verify:release": "node scripts/verify-release.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
-    "@supabase/supabase-js": "2.100.0",
     "@tailwindcss/postcss": "^4.2.2",
     "@types/node": "^25.5.0",
     "@types/react": "^19.2.14",
-    "@vercel/functions": "^3.7.6",
     "framer-motion": "^12.38.0",
     "heic-decode": "2.1.0",
     "next": "^16.2.1",

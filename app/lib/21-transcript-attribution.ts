@@ -7,16 +7,19 @@
  * context framing, and copied passages so those surfaces cannot drift.
  */
 
-import { UNKNOWN_TRANSCRIPT_SPEAKER } from "@/app/lib/15-transcript-speakers";
+/** Stands in a list of speakers where one is not known; never shown as a name. */
+export const UNKNOWN_TRANSCRIPT_SPEAKER = "Speaker not identified";
+
+/** A line that opens a new speaker's turn: "Prabhupāda: …", "Indian man: …". */
+export const SPEAKER_LINE_RE = /^(\p{Lu}[^\r\n:：]*?)[ \t]*[:：]/u;
 
 export const UNIDENTIFIED_SPEAKER_NOTICE =
   "Speaker not identified — part of a recorded conversation";
 
 /**
  * `Dr. Patel` and `Dr. Patel:` both display as exactly `Dr. Patel:`. The
- * The server's compact multi-speaker value uses a middle-dot separator. Legacy
- * comma-separated values remain readable during rollout. The unknown sentinel
- * is rendered by the dedicated notice rather than as a person's name.
+ * server joins several speakers with a middle dot. The unknown sentinel is
+ * rendered by the dedicated notice rather than as a person's name.
  */
 export function transcriptSpeakerDisplays(name: string | null | undefined): string[] {
   return (name || "")

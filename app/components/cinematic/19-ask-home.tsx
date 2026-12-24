@@ -44,7 +44,7 @@ const LIBRARY = [
 
 const TRUST = [
   { num: "I", title: "His words, not AI's", body: "Answers are woven verbatim from his translations and purports. The search retrieves and connects — it never generates philosophy." },
-  { num: "II", title: "Exact citations, always", body: "Every reference links to Vedabase.io — the full verse, synonyms, and complete purport are one click away." },
+  { num: "II", title: "Exact citations, always", body: "Every reference links to its source page — the full verse, synonyms, and complete purport are one click away." },
   { num: "III", title: "Verified before it renders", body: "Every rendered quote is checked against its source row in the library — nothing paraphrased slips through." },
 ];
 

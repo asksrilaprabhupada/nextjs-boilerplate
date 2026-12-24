@@ -2,8 +2,10 @@ import type { DegradedSource } from "@/app/lib/types/01-search";
 
 function friendlyList(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+  // "Search by meaning and search by words": only the first keeps its capital.
+  const rest = names.slice(1).map((name) => name[0].toLowerCase() + name.slice(1));
+  if (rest.length === 1) return `${names[0]} and ${rest[0]}`;
+  return `${[names[0], ...rest.slice(0, -1)].join(", ")}, and ${rest[rest.length - 1]}`;
 }
 
 /**
@@ -35,7 +37,8 @@ export function incompleteSearchWarning(
   }
 
   const sourceLine =
-    `${friendlyList(unavailable)} could not be searched this time. This answer is incomplete. Please search again.`;
+    `${friendlyList(unavailable)} ${unavailable.length === 1 ? "was" : "were"} not available this time. `
+    + "Every passage below is real, but some may be missing. Please search again.";
   // Both can fail at once, and each is a separate fact the reader needs.
   return rankingUnavailable ? `${sourceLine} ${RANKING_UNAVAILABLE_MESSAGE}` : sourceLine;
 }

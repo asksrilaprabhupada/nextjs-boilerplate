@@ -1,9 +1,15 @@
 /** Fixed search payloads used only by responsive Playwright verification. */
-import type { SearchResults, SearchStageEvent } from "@/app/lib/types/01-search";
+import type { PassageIdentity, SearchResults, SearchStageEvent } from "@/app/lib/types/01-search";
 
 export const RESPONSIVE_TEST_QUERY = "responsive layout verification";
 
 const LONG_TOKEN = `unbroken-${"speaker-attribution-".repeat(12)}end`;
+
+/** Talks and letters stand on no book shelf. */
+const NO_SHELF: Pick<PassageIdentity, "bookId" | "book" | "division" | "chapter"> =
+  { bookId: null, book: null, division: null, chapter: null };
+const shelf = (bookId: string, book: string, division: string | null, chapter: string | null) =>
+  ({ bookId, book, division, chapter });
 
 export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
   query: RESPONSIVE_TEST_QUERY,
@@ -11,6 +17,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     {
       type: "lecture",
       reference: "Lecture · Vṛndāvana · 1976",
+      ...NO_SHELF,
       url: null,
       text: "Śrīla Prabhupāda: [Responsive layout fixture passage.]\nDevotee: [Second fixture turn.]",
       sanskrit: null,
@@ -32,6 +39,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     {
       type: "verse",
       reference: "BG 6.34",
+      ...shelf("bg", "Bhagavad-gītā As It Is", null, "Chapter 6"),
       url: "https://vedabase.io/en/library/bg/6/34/",
       text: "[Responsive layout fixture translation.]",
       sanskrit: null,
@@ -52,6 +60,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     {
       type: "letter",
       reference: "Letter · Responsive fixture",
+      ...NO_SHELF,
       url: null,
       text: `[Responsive layout fixture letter with a long token: ${LONG_TOKEN}.]`,
       sanskrit: null,
@@ -74,6 +83,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     {
       type: "lecture",
       reference: "Morning Walk · Additional fixture",
+      ...NO_SHELF,
       url: null,
       label: `Morning Walk · Śrīla Prabhupāda · ${LONG_TOKEN}`,
       provenanceNote: "",
@@ -88,6 +98,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     {
       type: "lecture",
       reference: "Room Conversation · Additional fixture",
+      ...NO_SHELF,
       url: null,
       label: "Room Conversation · Mixed speakers",
       provenanceNote: "Speaker not identified — part of a recorded conversation",
@@ -102,6 +113,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     {
       type: "verse",
       reference: "SB 7.8.9",
+      ...shelf("sb", "Śrīmad-Bhāgavatam", "Canto 7", "Chapter 8"),
       url: "https://vedabase.io/en/library/sb/7/8/9/",
       label: "Śrīmad-Bhāgavatam 7.8.9 · Translation",
       provenanceNote: "",
@@ -115,6 +127,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     {
       type: "purport",
       reference: "CC Madhya 9.265",
+      ...shelf("cc", "Śrī Caitanya-caritāmṛta", "Madhya-līlā", "Chapter 9"),
       url: "https://vedabase.io/en/library/cc/madhya/9/265/",
       label: "Śrī Caitanya-caritāmṛta Madhya 9.265 · Purport",
       provenanceNote: "",
@@ -127,7 +140,8 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     },
     {
       type: "book",
-      reference: "nod",
+      reference: "The Nectar of Devotion, Chapter 1",
+      ...shelf("nod", "The Nectar of Devotion", null, "Chapter 1: Characteristics of Pure Devotional Service"),
       url: "https://vedabase.io/en/library/nod/",
       label: "Nectar of Devotion · Additional fixture",
       provenanceNote: "",
@@ -141,6 +155,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
     {
       type: "letter",
       reference: "Letter · Additional fixture",
+      ...NO_SHELF,
       url: null,
       label: "Letter · Rūpānuga · 1972",
       provenanceNote: "",
@@ -154,24 +169,14 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
   ],
   additionalCount: 6,
   totalResults: 9,
-  citations: [],
-  suggestion: null,
-  suggestionDisplay: null,
   queryTerms: ["responsive", "fixture"],
-  queryVariants: [
-    "A follow-up question whose label should wrap safely on a narrow screen",
-    "A short follow-up",
-  ],
-  validated: true,
   droppedBlocks: 0,
-  searchLogId: null,
   requestId: "responsive-e2e-fixture",
   degraded: true,
   retrievalStatus: "degraded",
   degradedSources: [
-    { source: "Letters", reason: "temporarily unavailable" },
+    { source: "Search by meaning", reason: "temporarily unavailable" },
   ],
-  disabledLanes: [],
 };
 
 export const CLEAN_RESPONSIVE_SEARCH_RESULT: SearchResults = {

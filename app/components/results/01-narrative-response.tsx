@@ -24,7 +24,6 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import SearchFeedback from "../search/06-search-feedback";
 import CitationBar from "./04-citation-bar";
 import { DigDeeperCard, type DigSource } from "./03-cinematic-dig-deeper";
 import {
@@ -131,12 +130,11 @@ function PassageCard({ p, index, queryTerms }: { p: SearchPassage; index: number
 interface Props {
   results: SearchResults;
   onSearch: (q: string) => void;
-  searchLogId?: string | null;
   /** Opens the Dig Deeper screen, optionally on one source. */
   onOpenDigDeeper: (source?: DigSource) => void;
 }
 
-export default function NarrativeResponse({ results, onSearch, searchLogId, onOpenDigDeeper }: Props) {
+export default function NarrativeResponse({ results, onSearch, onOpenDigDeeper }: Props) {
   const passages = results.passages || [];
   const queryTerms = results.queryTerms || [];
   const additional = results.additional || [];
@@ -159,15 +157,6 @@ export default function NarrativeResponse({ results, onSearch, searchLogId, onOp
                 ? "No passages were found in the sources that were available."
                 : "No passages found for that phrasing."}
             </p>
-            {results.suggestion && results.suggestionDisplay && (
-              <p className="asp-panel-text" style={{ marginBottom: 8 }}>
-                Did you mean{" "}
-                <button type="button" className="asp-fold-btn" style={{ margin: 0, display: "inline-flex" }} onClick={() => onSearch(results.suggestion!)}>
-                  {results.suggestionDisplay}
-                </button>
-                ?
-              </p>
-            )}
             <p className="asp-panel-text">
               Try rephrasing your question — or a different spelling (Krsna, Krishna, and Kṛṣṇa all work).
             </p>
@@ -185,10 +174,6 @@ export default function NarrativeResponse({ results, onSearch, searchLogId, onOp
               {passages.map((p, i) => (
                 <PassageCard key={`${results.query}:${p.type}:${p.reference ?? p.label}:${i}`} p={p} index={i} queryTerms={queryTerms} />
               ))}
-            </div>
-
-            <div className="asp-feedback-slot">
-              <SearchFeedback searchLogId={searchLogId || null} />
             </div>
 
             <DigDeeperCard

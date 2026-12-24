@@ -15,52 +15,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { EASE } from "@/app/lib/11-motion";
-import { type Authorship, authorshipFor, provenanceNoteFor } from "@/app/lib/12-provenance";
+import type { VerseData } from "@/app/lib/30-verse";
 
-export interface VerseData {
-  id: string;
-  scripture: string;
-  verse_number: string;
-  sanskrit_devanagari: string;
-  transliteration: string;
-  synonyms: string;
-  translation: string;
-  purport: string;
-  vedabase_url?: string;
-  chapter_id?: string;
-  chapters?: {
-    chapter_number: string;
-    canto_or_division: string;
-    chapter_title: string;
-    scripture: string;
-  };
-}
-
-interface Props {
-  verse: VerseData;
-  prevId: string | null;
-  nextId: string | null;
-  scriptureName: string;
-  authorship?: Authorship;
-  provenanceNote?: string;
-  speaker?: string;
-  speakerTo?: string;
-}
-
-const REF_RE = /\[?\b(BG|SB|CC|NOI|ISO|BS)\s+((?:Ādi|Adi|Madhya|Antya|\d+)[.\s])?(\d+)[.\s](\d+(?:[–-]\d+)?)\]?/g;
+const REF_RE = /\[?\b(BG|Bg|SB|CC|Cc|NOI|ISO|BS|Bs)\.?\s+((?:Ādi|Adi|Madhya|Antya|\d+)[.\s])?(\d+)[.\s](\d+(?:[–-]\d+)?)\]?/g;
 
 type Layer = "deva" | "syn" | "trans" | "purport";
 
-export default function VerseView({ verse, prevId, nextId, scriptureName, authorship, provenanceNote, speaker, speakerTo }: Props) {
+export default function VerseView({ verse }: { verse: VerseData }) {
+  const { previousId: prevId, nextId } = verse;
   const router = useRouter();
   const [layers, setLayers] = useState<Record<Layer, boolean>>({ deva: true, syn: true, trans: true, purport: true });
   const [xref, setXref] = useState<{ loading: boolean; verse: VerseData | null; ref: string } | null>(null);
   const touchX = useRef<number | null>(null);
-
-  const chapter = verse.chapters;
-  const cantoPrefix = chapter?.canto_or_division ? `${chapter.canto_or_division}.` : "";
-  const chapterNum = chapter?.chapter_number || "";
-  const chapterTitle = chapter?.chapter_title || "";
 
   const synonymEntries = verse.synonyms
     ? verse.synonyms.split(";").map((entry) => {
@@ -118,7 +84,7 @@ export default function VerseView({ verse, prevId, nextId, scriptureName, author
       <div className="verse-wrap">
         {/* Top bar: back + prev/next */}
         <div className="verse-bar">
-          <Link href="/" className="verse-back">← Back</Link>
+          <Link href="/?entrance=0" className="verse-back">← Back</Link>
           <div className="verse-nav">
             <button type="button" onClick={() => go(prevId)} disabled={!prevId} aria-label="Previous verse">←</button>
             <button type="button" onClick={() => go(nextId)} disabled={!nextId} aria-label="Next verse">→</button>
@@ -141,13 +107,13 @@ export default function VerseView({ verse, prevId, nextId, scriptureName, author
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.4, ease: EASE.decelerate }}
         >
-          <div className="verse-scripture">{scriptureName}</div>
-          <h1 className="verse-citation">Chapter {cantoPrefix}{chapterNum}, Verse {verse.verse_number}</h1>
-          {chapterTitle && <p className="verse-chapter-title">{chapterTitle}</p>}
-          {provenanceNote && <p className="verse-provenance">{provenanceNote}</p>}
+          <div className="verse-scripture">{verse.bookTitle}</div>
+          <h1 className="verse-citation">{verse.reference}</h1>
+          {verse.chapterLine && <p className="verse-chapter-title">{verse.chapterLine}</p>}
+          {verse.note && <p className="verse-provenance">{verse.note}</p>}
 
-          {layers.deva && verse.sanskrit_devanagari && (
-            <p className="verse-deva font-deva">{verse.sanskrit_devanagari}</p>
+          {layers.deva && verse.sanskrit && (
+            <p className="verse-deva font-deva">{verse.sanskrit}</p>
           )}
 
           {layers.deva && verse.transliteration && (
@@ -160,7 +126,7 @@ export default function VerseView({ verse, prevId, nextId, scriptureName, author
               <div className="synonyms">
                 {synonymEntries.map((entry, i) => (
                   <span key={i} className="syn-entry">
-                    <Link className="syn-term font-deva" href={`/?q=${encodeURIComponent(entry.term)}`}>{entry.term}</Link>
+                    <Link className="syn-term font-deva" href={`/search?q=${encodeURIComponent(entry.term)}`}>{entry.term}</Link>
                     {entry.meaning && <span className="syn-gloss"> — {entry.meaning}</span>}
                     {i < synonymEntries.length - 1 && <span className="syn-sep">; </span>}
                   </span>
@@ -171,24 +137,22 @@ export default function VerseView({ verse, prevId, nextId, scriptureName, author
 
           {layers.trans && verse.translation && (
             <section className="verse-section">
-              <SectionLabel text={speaker ? `Translation · ${speakerTo ? `${speaker} to ${speakerTo}` : speaker}` : "Translation"} />
+              <SectionLabel text="Translation" />
               <p className="verse-translation">{withRefs(verse.translation)}</p>
             </section>
           )}
 
-          {layers.purport && verse.purport && (
-            <section className="verse-section">
-              <SectionLabel text={authorship === "HIS" ? "Purport · Śrīla Prabhupāda" : "Purport"} />
+          {layers.purport && verse.purports.map((purport) => (
+            <section className="verse-section" key={purport.label}>
+              <SectionLabel text={purport.label} />
               <div className="verse-purport">
-                {verse.purport.split("\n").map((para, i) =>
-                  para.trim() ? <p key={i}>{withRefs(para)}</p> : null,
-                )}
+                {purport.paragraphs.map((para, i) => <p key={i}>{withRefs(para)}</p>)}
               </div>
             </section>
-          )}
+          ))}
 
-          {verse.vedabase_url && (
-            <a className="verse-vedabase" href={verse.vedabase_url} target="_blank" rel="noopener noreferrer">Open in Vedabase ↗</a>
+          {verse.url && (
+            <a className="verse-vedabase" href={verse.url} target="_blank" rel="noopener noreferrer">Open in Vedabase ↗</a>
           )}
         </motion.article>
 
@@ -214,11 +178,14 @@ export default function VerseView({ verse, prevId, nextId, scriptureName, author
                 <p className="xref-muted">Loading…</p>
               ) : xref.verse ? (
                 <>
-                  <XrefLabel verse={xref.verse} />
+                  <div className="passage-label" style={{ marginBottom: 10 }}>
+                    <span>{xref.verse.reference} · Translation</span>
+                    {xref.verse.note && <span className="passage-label-note">{xref.verse.note}</span>}
+                  </div>
                   {xref.verse.translation && <p className="xref-translation">{xref.verse.translation}</p>}
                   <div className="xref-actions">
                     <Link className="verse-vedabase" href={`/verse/${xref.verse.id}`} onClick={() => setXref(null)}>Read this verse →</Link>
-                    {xref.verse.vedabase_url && <a className="verse-vedabase" href={xref.verse.vedabase_url} target="_blank" rel="noopener noreferrer">Open in Vedabase ↗</a>}
+                    {xref.verse.url && <a className="verse-vedabase" href={xref.verse.url} target="_blank" rel="noopener noreferrer">Open in Vedabase ↗</a>}
                   </div>
                 </>
               ) : (
@@ -290,25 +257,6 @@ export default function VerseView({ verse, prevId, nextId, scriptureName, author
           .xref-sheet { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: 100%; max-height: 85vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
         }
       `}</style>
-    </div>
-  );
-}
-
-/** Quiet TYPE + provenance line for the cross-reference preview sheet. */
-function XrefLabel({ verse }: { verse: VerseData }) {
-  const slug = (verse.scripture || "").toLowerCase();
-  const authorship = authorshipFor({
-    kind: "verse",
-    bookSlug: slug,
-    vedabaseUrl: verse.vedabase_url,
-    canto: verse.chapters?.canto_or_division,
-    chapter: verse.chapters?.chapter_number,
-  });
-  const note = provenanceNoteFor(slug, authorship);
-  return (
-    <div className="passage-label" style={{ marginBottom: 10 }}>
-      <span>Translation</span>
-      {note && <span className="passage-label-note">{note}</span>}
     </div>
   );
 }

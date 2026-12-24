@@ -65,7 +65,7 @@ export const metadata: Metadata = {
     siteName: "Ask Śrīla Prabhupāda",
     title: "Ask Śrīla Prabhupāda — Search His Books, Lectures & Letters",
     description:
-      "Ask any question and read the answer in Śrīla Prabhupāda's own words — 244,000 searchable passages from his books, lectures, and letters, every citation linked to Vedabase.",
+      "Ask any question and read the answer in Śrīla Prabhupāda's own words — 187,000 searchable passages from his books, lectures, and letters, every citation linked to its source.",
     images: [
       {
         url: SOCIAL_IMAGE_PATH,
@@ -80,7 +80,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ask Śrīla Prabhupāda — Search His Books, Lectures & Letters",
     description:
-      "Search Prabhupāda's books, lectures, and letters. 244,000 passages. Every answer in his actual words.",
+      "Search Prabhupāda's books, lectures, and letters. 187,000 passages. Every answer in his actual words.",
     images: [
       {
         url: SOCIAL_IMAGE_PATH,

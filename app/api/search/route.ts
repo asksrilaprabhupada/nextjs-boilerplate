@@ -1,27 +1,22 @@
 /**
  * route.ts — Search API Route
  *
- * ONE ENGINE, ONE ROAD. This file used to be ~3,200 lines, almost all of it a
- * second, older search engine that ran when a flag said so, plus a `mode=`
- * parameter that split the newer engine into two more paths. Four roads, one
- * question, and no way to tell from an answer which road had produced it. Every
- * one of them is gone. What is left is the request boundary and nothing else:
- * validate, call the pipeline, log, respond.
+ * GET /api/search?q=…             the answer as JSON
+ * GET /api/search?q=…&stream=1    progress events, then the same answer
  *
- * Two response shapes, one pipeline behind both:
- *   GET /api/search?q=…            → single JSON response
- *   GET /api/search?q=…&stream=1   → SSE: `stage` events as the pipeline
- *                                    advances, then `result` with the exact same
- *                                    JSON payload, then `done`.
+ * The request boundary and nothing else: check the question, call the pipeline
+ * (app/lib/search-v2/pipeline.ts), answer. There is one search; a `mode=` in an
+ * old link is ignored.
  *
- * A `mode=` parameter is ignored, silently. Old links and bookmarks carrying one
- * still work; they simply get the answer, because there is only one answer to
- * get.
+ * FAILURE IS NEVER AN EMPTY ANSWER. A failed search is a 503 with a code and a
+ * request id, never "no passages found". A search that lost one of its parts
+ * says so in `degraded` and `degradedSources`.
+ *
+ * Nothing is stored: no question, no answer, no cache. The server log holds one
+ * line of numbers per search, without the question.
  */
-import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/app/lib/01-supabase";
-import type { SearchStageKey } from "@/app/lib/types/01-search";
-import type { RpcCapableClient } from "@/app/lib/search-v2/rpc";
+import { NextRequest } from "next/server";
+import { getLibraryDoor } from "@/app/lib/01-library-door";
 import {
   InvalidSearchInputError,
   isSearchError,
@@ -31,90 +26,46 @@ import {
   runSearchV2,
   type PipelineStage,
   type PipelineStageInfo,
-  type PipelineDiagnostics,
-  type SearchTelemetry,
 } from "@/app/lib/search-v2/pipeline";
 import { adaptToSearchResults } from "@/app/lib/search-v2/adapt";
-import {
-  allowlistedTechnicalTelemetry,
-  CACHE_STATUS,
-  beginSearchRun,
-  completeSearchRun,
-  EMPTY_RESULT_FIELDS,
-  failureTechnicalTelemetry,
-  resultFieldsForTelemetry,
-  sourceDurationsForTelemetry,
-  telemetryQuestionHash,
-} from "@/app/lib/search-v2/search-run-telemetry";
-import {
-  markPreviewVerification,
-  previewVerificationClient,
-  readPreviewVerificationMode,
-  type PreviewVerificationMode,
-} from "@/app/lib/search-v2/preview-verification";
 import { SEARCH_PROGRESS_LABELS } from "@/app/lib/24-search-progress";
-import {
-  SEARCH_STAGE_PERCENT,
-} from "@/app/lib/25-search-stage-events";
-import {
-  clearSnapshotSessionCookie,
-  readSnapshotSession,
-  type SnapshotSession,
-} from "@/app/lib/search-v2/diagnostic-session";
-import { persistSearchSnapshot } from "@/app/lib/search-v2/search-snapshot";
-import {
-  beginQaArchive,
-  completeQaArchive,
-  failQaArchive,
-  scheduleQaArchiveWrite,
-  type QaArchiveHandle,
-} from "@/app/lib/search-v2/qa-archive";
+import { SEARCH_STAGE_PERCENT } from "@/app/lib/25-search-stage-events";
+import type { SearchResults, SearchStageKey } from "@/app/lib/types/01-search";
 
-// With no candidate caps, a cold search embeds, runs five large RPCs, and
-// reranks the whole pool in Cohere batches — minutes, not seconds, on a broad
-// question. If the plan refuses this number, enable Fluid compute
-// (Vercel → project → Settings → Functions); then it is allowed.
-export const maxDuration = 300;
+/** A search takes seconds; this leaves room for a slow provider's own limits. */
+export const maxDuration = 60;
 
 /**
- * Upper bound on `q`. Without one, a single unauthenticated request drives the
- * full paid fan-out (Gemini + Voyage + Cohere + RPCs) with an arbitrarily large
- * query.
+ * Upper bound on `q`. Without one, a single unauthenticated request could drive
+ * the paid providers with an arbitrarily large question.
  */
 const MAX_QUERY_CHARS = 2000;
 
 /**
- * The payload tripwire. Vercel caps a function response at 4.5 MB; with the
- * main tier capped and `additional` carrying one line per passage, a response
- * is ~60–120 KB and this can never fire. If it ever does, the additional array
- * is truncated, the response says so, and `search.payload_truncated` puts the
- * evidence in the logs — a log line instead of a blank page.
+ * The payload tripwire. Vercel caps a function response at 4.5 MB; a normal
+ * answer is well under 1 MB. If this ever fires, Dig Deeper is shortened, the
+ * response says so, and the log holds the evidence.
  */
 const MAX_PAYLOAD_BYTES = 3 * 1024 * 1024;
 
-function guardPayloadSize(
-  result: Record<string, unknown>,
-  requestId: string,
-): Record<string, unknown> {
-  const byteLength = (value: Record<string, unknown>): number =>
-    new TextEncoder().encode(JSON.stringify(value)).byteLength;
+const byteLength = (value: unknown): number =>
+  new TextEncoder().encode(JSON.stringify(value)).byteLength;
+
+export function guardPayloadSize(result: SearchResults, requestId: string): SearchResults {
   if (byteLength(result) <= MAX_PAYLOAD_BYTES) return result;
-  const additional = Array.isArray(result.additional) ? [...result.additional] : [];
-  const originalCount = additional.length;
-  const guarded: Record<string, unknown> = { ...result, additionalTruncated: true };
-  // Halve until it fits. Counts (`additionalCount`, `totalResults`) keep their
-  // honest values — the flag tells the page that the tail is missing.
-  let keep = additional.length;
+  // Halve until it fits. The counts keep their honest values.
+  let keep = result.additional.length;
+  let guarded: SearchResults = result;
   do {
     keep = Math.floor(keep / 2);
-    guarded.additional = additional.slice(0, keep);
+    guarded = { ...result, additional: result.additional.slice(0, keep), additionalTruncated: true };
   } while (keep > 0 && byteLength(guarded) > MAX_PAYLOAD_BYTES);
   console.warn(
     JSON.stringify({
       level: "warn",
       event: "search.payload_truncated",
       requestId,
-      originalAdditionalCount: originalCount,
+      originalAdditionalCount: result.additional.length,
       keptAdditionalCount: keep,
     }),
   );
@@ -127,7 +78,7 @@ type OnStage = (stage: SearchStageKey, labelOverride?: string, found?: number) =
 
 const STAGE_META: Record<SearchStageKey, { pct: number; label: string }> = {
   understood: { pct: SEARCH_STAGE_PERCENT.understood, label: "Reading your question…" },
-  searching: { pct: SEARCH_STAGE_PERCENT.searching, label: "Searching 244,148 passages…" },
+  searching: { pct: SEARCH_STAGE_PERCENT.searching, label: SEARCH_PROGRESS_LABELS.searching },
   reranking: { pct: SEARCH_STAGE_PERCENT.reranking, label: SEARCH_PROGRESS_LABELS.reranking },
   verifying: {
     pct: SEARCH_STAGE_PERCENT.verifying,
@@ -137,9 +88,7 @@ const STAGE_META: Record<SearchStageKey, { pct: number; label: string }> = {
 };
 
 /**
- * Bridges the pipeline's stage vocabulary onto the SSE events the mandala loader
- * was built against. The pipeline names are the honest ones and are what
- * telemetry records; these are the wire names.
+ * Bridges the pipeline's stages onto the events the waiting screen listens for.
  *
  * Terminal states emit nothing — `complete` is signalled by the `result` and
  * `done` events, and a failure by the existing `failure` event.
@@ -154,17 +103,15 @@ const STAGE_TO_WIRE: Partial<Record<PipelineStage, SearchStageKey>> = {
   organizing: "weaving",
 };
 
-/** Live labels: a two-minute search must read as work, so once the pipeline
- *  knows how many passages it is holding, the label says so. */
+/** Once the pipeline knows how many passages it is holding, the label says so. */
 function liveLabel(stage: PipelineStage, info?: PipelineStageInfo): string | undefined {
   const n = (v: number) => v.toLocaleString("en-US");
   if (info?.found !== undefined) {
     if (stage === "fusing") return `Found ${n(info.found)} passages — weighing them…`;
     if (stage === "reranking") return `Weighing ${n(info.found)} passages against your question…`;
-    if (stage === "selecting") return `Keeping every passage that answers — of ${n(info.found)} found…`;
   }
   if (info?.kept !== undefined && stage === "organizing") {
-    return `Weaving ${n(info.kept)} passages…`;
+    return `Weaving ${n(info.kept)} ${info.kept === 1 ? "passage" : "passages"}…`;
   }
   if (info?.kept !== undefined && stage === "verifying") {
     return `Verifying ${n(info.kept)} passages against their original sources…`;
@@ -179,218 +126,17 @@ function toWireStage(onStage: OnStage): (stage: PipelineStage, info?: PipelineSt
   };
 }
 
-// =====================================================
-// RESPONSE CACHE
-// =====================================================
-
-/**
- * Pipeline entry — both handlers go through here.
- *
- * There is no cache. Every search runs fresh, every time, even when the same
- * devotee asks the same question twice. A cache made honest measurement
- * impossible — the second run of a question could be a saved copy rather than a
- * real search — and the machinery is deleted rather than switched off so it
- * cannot quietly come back.
- *
- * Failures are caught only long enough to await the terminal telemetry update,
- * then rethrown unchanged. An all-source failure still reaches the handler and
- * becomes a 503; partial source failure stays explicit on the successful result.
- */
-async function getOrComputeResult(
-  query: string,
-  requestId: string,
-  onStage?: OnStage,
-  verificationMode: PreviewVerificationMode | null = null,
-  snapshotSession: SnapshotSession | null = null,
-): Promise<{
-  result: Record<string, unknown>;
-  diagnostics?: PipelineDiagnostics;
-  telemetry?: SearchTelemetry;
-  searchLogId?: string | null;
-  /**
-   * The archive row opened for this question. Deliberately a promise: it is
-   * never awaited on the search's own path, so the insert overlaps the pipeline
-   * and costs the devotee nothing.
-   */
-  qaArchive?: Promise<QaArchiveHandle | null>;
-}> {
-  const now = (): number => globalThis.performance.now();
-  const elapsed = (since: number): number =>
-    Math.round(Math.max(0, now() - since) * 1000) / 1000;
-  const questionHash = telemetryQuestionHash(query);
-  const searchRun = await beginSearchRun({ requestId, questionHash });
-  // The question is archived the moment it arrives, before any of the work that
-  // might fail. `beginQaArchive` never rejects, so this promise is safe to hold
-  // unawaited and safe to await later from the completion write.
-  const qaArchive = beginQaArchive({
+async function search(query: string, requestId: string, onStage?: OnStage): Promise<string> {
+  const out = await runSearchV2({
+    db: getLibraryDoor(),
+    query,
     requestId,
-    searchLogId: searchRun?.rowId ?? null,
-    question: query,
+    onStage: onStage ? toWireStage(onStage) : undefined,
   });
-  const workStartedAt = now();
-  const partialStageDurationsMs: Record<string, number> = {};
-
-  try {
-    const baseDb = getSupabaseAdmin() as unknown as RpcCapableClient;
-    const out = await runSearchV2({
-      db: previewVerificationClient(baseDb, verificationMode),
-      query,
-      requestId,
-      onStage: onStage ? toWireStage(onStage) : undefined,
-      onStageDuration: (stage, durationMs) => {
-        partialStageDurationsMs[stage] = durationMs;
-      },
-      captureDiagnostics: snapshotSession !== null,
-    });
-    const adapted = adaptToSearchResults(query, out) as unknown as Record<string, unknown>;
-    const resultFields = resultFieldsForTelemetry(adapted, out.passages);
-
-    const status = out.telemetry.degraded || out.telemetry.degradedSources.length > 0
-      ? "degraded"
-      : "success";
-    await completeSearchRun(searchRun, {
-      status,
-      query,
-      searchMethod: "pipeline",
-      totalDurationMs: out.telemetry.totalDurationMs,
-      result: resultFields,
-      stageDurationsMs: out.telemetry.stageDurationsMs,
-      sourceDurationsMs: sourceDurationsForTelemetry(out.telemetry.sourceRetrieval),
-      telemetry: markPreviewVerification(
-        allowlistedTechnicalTelemetry(out.telemetry, CACHE_STATUS, questionHash),
-        verificationMode,
-      ),
-    });
-
-    return {
-      result: { ...adapted, searchLogId: searchRun?.rowId ?? null, requestId },
-      ...(out.diagnostics ? { diagnostics: out.diagnostics } : {}),
-      telemetry: out.telemetry,
-      searchLogId: searchRun?.rowId ?? null,
-      qaArchive,
-    };
-  } catch (err) {
-    const failure = failureTechnicalTelemetry(questionHash, err);
-    const stageDurationsMs = { ...partialStageDurationsMs };
-    if (!(failure.failedStage in stageDurationsMs)) {
-      const observedFailureMs = isSearchError(err) && err.totalDurationMs !== null
-        ? err.totalDurationMs
-        : elapsed(workStartedAt);
-      stageDurationsMs[failure.failedStage] = observedFailureMs;
-    }
-
-    await completeSearchRun(searchRun, {
-      status: "failed",
-      query: null,
-      searchMethod: "pipeline",
-      totalDurationMs: elapsed(workStartedAt),
-      result: EMPTY_RESULT_FIELDS,
-      failedStage: failure.failedStage,
-      errorCode: failure.errorCode,
-      stageDurationsMs,
-      sourceDurationsMs: failure.sourceDurationsMs,
-      telemetry: markPreviewVerification(failure.telemetry, verificationMode),
-    });
-    // The question is kept and the row marked failed. No answer is invented,
-    // and the archive write never delays the error the caller is owed.
-    scheduleQaArchiveWrite(async () => {
-      await failQaArchive(await qaArchive);
-    });
-    throw err;
-  }
+  return JSON.stringify(guardPayloadSize(adaptToSearchResults(query, out), requestId));
 }
 
-interface PreparedSearchResponse {
-  guarded: Record<string, unknown>;
-  guardedJson: string;
-}
-
-/**
- * Final defence at the public wire boundary. The normal adapter omits corpus
- * identifiers, but JSON and SSE both pass through this function so
- * a stale or future upstream object cannot put them back in the browser.
- * Per-request telemetry ids remain because feedback intentionally uses them.
- */
-export function stripInternalPassageIds(
-  result: Record<string, unknown>,
-): Record<string, unknown> {
-  const stripArray = (value: unknown): unknown => {
-    if (!Array.isArray(value)) return value;
-    return value.map((item) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-      const { id: _internalPassageId, ...publicItem } = item as Record<string, unknown>;
-      void _internalPassageId;
-      return publicItem;
-    });
-  };
-  const { articleVerseIds: _internalVerseIds, ...publicResult } = result;
-  void _internalVerseIds;
-  return {
-    ...publicResult,
-    passages: stripArray(publicResult.passages),
-    additional: stripArray(publicResult.additional),
-  };
-}
-
-/**
- * Serialize once, persist those exact bytes when authorized, and reuse the same
- * string for delivery. Snapshot failure is deliberately fail-open.
- */
-export async function prepareSuccessfulResponse(
-  execution: Awaited<ReturnType<typeof getOrComputeResult>>,
-  query: string,
-  requestId: string,
-  snapshotSession: SnapshotSession | null,
-  snapshotWriter: typeof persistSearchSnapshot = persistSearchSnapshot,
-): Promise<PreparedSearchResponse> {
-  const guarded = guardPayloadSize(stripInternalPassageIds(execution.result), requestId);
-  const guardedJson = JSON.stringify(guarded);
-  if (snapshotSession) {
-    try {
-      if (!execution.diagnostics || !execution.telemetry || !execution.searchLogId) {
-        throw new Error("authorized snapshot is missing its technical trace");
-      }
-      const artifact = await snapshotWriter({
-        session: snapshotSession,
-        searchLogId: execution.searchLogId,
-        requestId,
-        question: query,
-        telemetry: execution.telemetry,
-        diagnostics: execution.diagnostics,
-        internalResponse: execution.result,
-        guardedResponse: guarded,
-        guardedResponseJson: guardedJson,
-      });
-      console.info(JSON.stringify({
-        level: "info",
-        event: "search.snapshot_saved",
-        requestId,
-        objectBytes: artifact.objectBytes,
-        objectSha256: artifact.objectSha256,
-      }));
-    } catch {
-      console.error(JSON.stringify({ level: "error", event: "search.snapshot_failed", requestId }));
-    }
-  }
-  // The archive stores `guarded` — the object these exact bytes are serialized
-  // from, taken after the payload guard. What is recorded is therefore what the
-  // browser received, and the browser is never asked to send it back. The write
-  // is handed to `after()`, so it runs once the response has already gone out.
-  scheduleQaArchiveWrite(async () => {
-    await completeQaArchive((await execution.qaArchive) ?? null, guarded);
-  });
-  return { guarded, guardedJson };
-}
-
-// =====================================================
-// HANDLERS — plain JSON (default) and SSE (?stream=1)
-// =====================================================
-
-/**
- * The request identity has exactly one content-bearing input: `q`. Unknown
- * query parameters are deliberately ignored so old bookmarks cannot select a
- * different evidence policy.
- */
+/** The only content-bearing input is `q`. Anything else unknown is ignored. */
 export function parseSearchRequestUrl(requestUrl: string): {
   rawQuery: string | null;
   wantStream: boolean;
@@ -400,6 +146,16 @@ export function parseSearchRequestUrl(requestUrl: string): {
     rawQuery: searchParams.get("q"),
     wantStream: searchParams.get("stream") === "1",
   };
+}
+
+/** The question, trimmed. Checked before any paid work. */
+function checkedQuery(rawQuery: string | null, requestId: string): string {
+  const query = (rawQuery ?? "").trim();
+  if (!query) throw new InvalidSearchInputError("Query 'q' required", { requestId });
+  if (query.length > MAX_QUERY_CHARS) {
+    throw new InvalidSearchInputError(`Query exceeds ${MAX_QUERY_CHARS} characters`, { requestId });
+  }
+  return query;
 }
 
 /**
@@ -446,87 +202,23 @@ export function failureResponseBody(err: unknown, requestId: string): {
 
 export async function GET(request: NextRequest) {
   const { rawQuery, wantStream } = parseSearchRequestUrl(request.url);
-  let verificationMode: PreviewVerificationMode | null;
-  try {
-    verificationMode = readPreviewVerificationMode(request);
-  } catch {
-    console.warn(JSON.stringify({ level: "warn", event: "search.preview_verification_rejected" }));
-    return NextResponse.json({ error: "Not found." }, { status: 404 });
-  }
-
   const requestId = newRequestId();
 
-  // Input validation happens before any paid work. Without a length cap one
-  // unauthenticated request drives the full Gemini + Voyage + Cohere + RPC
-  // fan-out with an arbitrarily large query.
-  const query = (rawQuery ?? "").trim();
-  let inputError: InvalidSearchInputError | null = null;
-  if (!query) {
-    inputError = new InvalidSearchInputError("Query 'q' required", { requestId });
-  } else if (query.length > MAX_QUERY_CHARS) {
-    inputError = new InvalidSearchInputError(
-      `Query exceeds ${MAX_QUERY_CHARS} characters`,
-      { requestId },
-    );
-  }
-  if (inputError && !wantStream) {
-    const { status, body } = failureResponseBody(inputError, requestId);
-    return NextResponse.json(body, { status });
-  }
-
-  let snapshotSession: SnapshotSession | null = null;
-  if (!inputError) {
-    try {
-      snapshotSession = readSnapshotSession(request, { query });
-    } catch {
-      console.warn(JSON.stringify({ level: "warn", event: "search.snapshot_session_rejected" }));
-      return new Response(JSON.stringify({ error: "Not found." }), {
-        status: 404,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "private, no-store",
-          "Set-Cookie": clearSnapshotSessionCookie(),
-        },
-      });
-    }
-  }
-
   if (!wantStream) {
+    const headers = {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    };
     try {
-      const execution = await getOrComputeResult(
-        query,
-        requestId,
-        undefined,
-        verificationMode,
-        snapshotSession,
-      );
-      const prepared = await prepareSuccessfulResponse(execution, query, requestId, snapshotSession);
-      return new Response(prepared.guardedJson, {
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          ...(snapshotSession ? {
-            "Cache-Control": "private, no-store",
-            "Set-Cookie": clearSnapshotSessionCookie(),
-          } : {}),
-        },
-      });
+      const json = await search(checkedQuery(rawQuery, requestId), requestId);
+      return new Response(json, { status: 200, headers });
     } catch (err) {
       const { status, body } = failureResponseBody(err, requestId);
-      return new Response(JSON.stringify(body), {
-        status,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          ...(snapshotSession ? {
-            "Cache-Control": "private, no-store",
-            "Set-Cookie": clearSnapshotSessionCookie(),
-          } : {}),
-        },
-      });
+      return new Response(JSON.stringify(body), { status, headers });
     }
   }
 
-  // ── SSE stream: stage events as the pipeline advances, then the full result. ──
+  // ── progress events as the pipeline advances, then the full answer ──
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -539,13 +231,10 @@ export async function GET(request: NextRequest) {
         write(`event: ${event}\ndata: ${json}\n\n`);
       const send = (event: string, data: unknown) =>
         sendSerialized(event, JSON.stringify(data));
-      // Comment heartbeat defeats proxy buffering and keeps the connection alive
-      // through the long cold path.
+      // A comment now and then defeats proxy buffering and keeps the line open.
       const heartbeat = setInterval(() => write(`: ping\n\n`), 15000);
 
-      // A stage re-emits when its label gains information (live counts), so
-      // the waiting screen keeps moving through a long rerank instead of
-      // freezing on a two-minute-old message.
+      // A stage is sent again when its label gains information (live counts).
       const lastLabel = new Map<SearchStageKey, string>();
       const onStage: OnStage = (stage, labelOverride, found) => {
         const meta = STAGE_META[stage];
@@ -556,23 +245,14 @@ export async function GET(request: NextRequest) {
       };
 
       try {
-        if (inputError) throw inputError;
-        const execution = await getOrComputeResult(
-          query,
-          requestId,
-          onStage,
-          verificationMode,
-          snapshotSession,
-        );
-        const prepared = await prepareSuccessfulResponse(execution, query, requestId, snapshotSession);
-        sendSerialized("result", prepared.guardedJson);
-        // The explicit terminal frame: the client closes on it, so the browser
-        // never auto-reconnects and silently re-runs the whole search.
+        const json = await search(checkedQuery(rawQuery, requestId), requestId, onStage);
+        sendSerialized("result", json);
+        // The explicit end: the client closes on it, so the browser never
+        // reconnects on its own and runs the whole search again.
         send("done", {});
       } catch (err) {
-        // Headers are already streamed, so the status code is spent. Emit the
-        // typed failure the client listens for — never a fabricated empty
-        // `result`, which is what made the outage invisible.
+        // The status code is spent once streaming began, so the failure travels
+        // as its own event — never as a made-up empty `result`.
         const { body } = failureResponseBody(err, requestId);
         send("failure", body);
       } finally {
@@ -589,7 +269,6 @@ export async function GET(request: NextRequest) {
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
-      ...(snapshotSession ? { "Set-Cookie": clearSnapshotSessionCookie() } : {}),
     },
   });
 }

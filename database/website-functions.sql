@@ -11,8 +11,8 @@
 --                   it cannot even read a table directly.
 --   everyone else   nothing.
 --
--- The web service answers  POST /rpc/<function>  with the arguments as JSON and gives the rows back as
--- a JSON array (this is what PostgREST does). `which` is always 'prabhupada' (only pieces in which
+-- The web service answers  POST <address>/<function>  with the arguments as JSON and gives the rows back as
+-- a JSON array. `which` is always 'prabhupada' (only pieces in which
 -- Srila Prabhupada himself writes or speaks) or 'acharyas' (the books of the previous acaryas).
 
 do $$ begin

@@ -31,10 +31,9 @@ import {
   parseSearchStageEvent,
 } from "@/app/lib/25-search-stage-events";
 
-// With the cascade in place a search finishes in well under a minute; waiting
-// two and a half minutes to tell someone it failed is unkind. The server's
-// maxDuration stays 300 s for genuine cold-path headroom.
-const TIMEOUT_MS = 150_000;
+// A search takes seconds, and the server itself gives up after 60 (maxDuration
+// in app/api/search/route.ts). Waiting much longer to say so would be unkind.
+const TIMEOUT_MS = 70_000;
 const COMPLETION_HOLD_MS = 400;
 const DIG_HASH = "#dig-deeper";
 
@@ -372,7 +371,6 @@ export default function SearchExperience({ q }: { q: string }) {
           <NarrativeResponse
             results={results}
             onSearch={onSearch}
-            searchLogId={results.searchLogId || null}
             onOpenDigDeeper={openDigDeeper}
           />
 

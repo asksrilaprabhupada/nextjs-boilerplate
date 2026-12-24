@@ -4,14 +4,14 @@
  * Three things this pins, each of which was a real hazard in the rewrite:
  *
  *   - ONE request. Not batches of 200, not a second pass over the best 200.
- *   - The pool is whatever was retrieved, not a hard-coded 6 or 7 lanes' worth.
+ *   - The pool is whatever was retrieved.
  *   - `top_n` is the POOL SIZE. Asking for 20 would return 20 results and leave
  *     every other passage unranked, and then "Dig Deeper, in the same rerank
  *     order" would be a sentence with nothing behind it.
  *
- * And the ceiling: 1,000 is a defensive bound, not an operating size. The five
- * per-source caps make ~700 the arithmetic maximum, so reaching it is a bug
- * report. It must be loud, and it must never be a silent trim.
+ * And the ceiling: 300 is a defensive bound, not an operating size. The joined
+ * list is cut at 150 before anything is read, so reaching it is a bug report. It
+ * must be loud, and it must never be a silent trim.
  */
 import { describe, expect, it, vi, afterEach } from "vitest";
 import {
@@ -20,6 +20,8 @@ import {
   DOCUMENT_MAX_CHARS,
   type RerankProvider,
 } from "@/app/lib/search-v2/rerank";
+
+import { candidate, piece } from "./helpers/library";
 
 const ORIGINAL_KEY = process.env.COHERE_API_KEY;
 afterEach(() => {
@@ -30,24 +32,9 @@ afterEach(() => {
 
 function candidates(size: number, textLength = 60) {
   return Array.from({ length: size }, (_, i) => ({
-    passage_key: `verse:v${i}`,
-    source_type: "verse",
-    row_id: `v${i}`,
-    retrieval_text: "x".repeat(textLength),
-    reference: `BG 2.${i}`,
-    speaker: null,
-    recipient: null,
-    occurred_on: null,
-    location: null,
-    matched_query_ids: ["original"],
-    channel_ranks: [],
-    channel_scores: null,
-    tag_matches: null,
-    fusedScore: 1 - i / 1000,
-    contributions: [],
-    queryCoverage: ["original"],
+    ...candidate(piece({ id: `verse:v${i}`, body: "x".repeat(textLength), search_text: "x".repeat(textLength) }), 1 - i / 1000),
     alternates: [],
-  })) as never[];
+  }));
 }
 
 /** Records every call, and reverses the order so a real ranking is visible. */
@@ -74,26 +61,26 @@ describe("one request over the whole pool", () => {
     process.env.COHERE_API_KEY = "test-key";
     const { calls, provider } = recordingProvider();
     const out = await rerankUnified(
-      { question: "how do I control my mind", candidates: candidates(700) },
+      { question: "how do I control my mind", candidates: candidates(150) },
       provider,
     );
 
     expect(calls).toHaveLength(1);
-    expect(calls[0].documentCount).toBe(700);
+    expect(calls[0].documentCount).toBe(150);
     expect(out.providerCallCount).toBe(1);
-    expect(out.documentCount).toBe(700);
+    expect(out.documentCount).toBe(150);
     expect(out.reranked).toBe(true);
   });
 
   it("asks for the whole ranked pool, never a top 20", async () => {
     process.env.COHERE_API_KEY = "test-key";
     const { calls, provider } = recordingProvider();
-    const out = await rerankUnified({ question: "q", candidates: candidates(431) }, provider);
+    const out = await rerankUnified({ question: "q", candidates: candidates(131) }, provider);
 
-    expect(calls[0].topN).toBe(431);
+    expect(calls[0].topN).toBe(131);
     // Every passage comes back ranked, which is the only way Dig Deeper can
     // honestly be "in the same rerank order" as the main list.
-    expect(out.ranked).toHaveLength(431);
+    expect(out.ranked).toHaveLength(131);
     expect(out.ranked.every((c) => c.rerankScore !== null)).toBe(true);
   });
 
@@ -146,10 +133,10 @@ describe("the defensive ceiling is a bug report, never a silent trim", () => {
     expect(logged).toContain(`"dropped":37`);
   });
 
-  it("does not fire at the real operating size of about 700", async () => {
+  it("does not fire at the real operating size of about 150", async () => {
     process.env.COHERE_API_KEY = "test-key";
     const { provider } = recordingProvider();
-    const out = await rerankUnified({ question: "q", candidates: candidates(700) }, provider);
+    const out = await rerankUnified({ question: "q", candidates: candidates(150) }, provider);
     expect(out.degradedReason).toBeNull();
   });
 });
