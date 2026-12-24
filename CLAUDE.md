@@ -166,6 +166,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
 │   ├── search/page.tsx                (dynamic: reads ?q server-side → SearchExperience; noindex)
 │   ├── journey/page.tsx · features/page.tsx · how-it-works/page.tsx
+│   ├── fonts/                        (the three fonts, open licence; a build asks no other server)
 │   ├── globals.css                    (design tokens, light + warm-evening themes, motion-safe gating)
 │   ├── redesign.css                   (every redesign screen's styles + keyframes; reduced-motion block at the end)
 │   ├── manifest.ts · apple-icon.png   (app icons: gold face medallion on a dark rounded square)
