@@ -17,20 +17,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getBookName } from "@/app/lib/12-provenance";
 import { buildPassageCopyText } from "@/app/lib/23-passage-copy";
+import type { PassageIdentity } from "@/app/lib/types/01-search";
 
-export interface CitablePassage {
-  type: "verse" | "purport" | "book" | "lecture" | "letter";
-  reference: string | null;
-  url: string | null;
-  label: string;
-  speaker: string | null;
-  speakerUnidentified?: boolean;
-  recipient: string | null;
-  date: string | null;
-  location: string | null;
-}
+/** The wire fields a citation is made of. */
+export type CitablePassage = Pick<
+  PassageIdentity,
+  | "type" | "reference" | "url" | "bookId" | "book" | "label"
+  | "speaker" | "speakerUnidentified" | "recipient" | "date" | "location"
+>;
 
 /** Community abbreviations for the medal (never the biblical colon form). */
 const SIGLA: Record<string, { medal: string; cite: string; name: string }> = {
@@ -41,7 +36,7 @@ const SIGLA: Record<string, { medal: string; cite: string; name: string }> = {
   ISO: { medal: "Īśo", cite: "Īśo", name: "Śrī Īśopaniṣad" },
   BS: { medal: "Bs", cite: "Bs.", name: "Śrī Brahma-saṁhitā" },
   NBS: { medal: "NBS", cite: "NBS", name: "Nārada Bhakti Sūtra" },
-  MMS: { medal: "MMS", cite: "MMS", name: "Mukunda-mālā-stotra" },
+  MM: { medal: "MM", cite: "MM", name: "Mukunda-mālā-stotra" },
 };
 
 /** Short medal marks for books cited by prose paragraph. */
@@ -50,10 +45,8 @@ const BOOK_MEDALS: Record<string, string> = {
   nod: "NoD", ssr: "SSR", tlc: "TLC", tlk: "TLK", tqk: "TQK", sc: "SC", bbd: "BBD",
   bhakti: "Bh", cat: "CaT", josd: "JSD", owk: "OWK", pop: "PoP", poy: "PoY",
   pqpa: "PQ", rv: "RV", cabh: "CBH", spl: "SPL", rkd: "Rām", mbk: "Mbh", ejop: "EJ",
-  ekc: "EKC", kcty: "KC", lcfl: "LCL", mog: "MoG", rtw: "RtW", top: "TTP", nbs: "NBS", mms: "MMS",
+  ekc: "EKC", kcty: "KC", lcfl: "LCL", mog: "MoG", rtw: "RtW", top: "TTP", nbs: "NBS", mm: "MM",
 };
-
-const DIVISIONS: Record<string, string> = { adi: "Ādi", madhya: "Madhya", antya: "Antya" };
 
 function yearOf(date: string | null): string | null {
   const m = (date || "").match(/\b(1[89]\d\d|20\d\d)\b/);
@@ -79,25 +72,21 @@ export function citationParts(p: CitablePassage): CitationParts {
     return { medal: { icon: "letter" }, num: yearOf(p.date), source: p.label || "Letter" };
   }
   if (p.type === "book") {
-    const slug = ref.match(/^([a-z0-9-]+)(?:\s+¶\s*\d+)?$/i)?.[1]?.toLowerCase() ?? "";
-    const medal = BOOK_MEDALS[slug] ?? "Bk";
-    return { medal, num: null, source: slug ? getBookName(slug) : p.label };
+    return { medal: BOOK_MEDALS[p.bookId ?? ""] ?? "Bk", num: null, source: ref || p.label };
   }
 
   const m = ref.match(/^([A-Za-z]{2,4})\s+(.+)$/);
   const siglum = m ? SIGLA[m[1].toUpperCase()] : undefined;
   if (m && siglum) {
-    const num = m[2].replace(/^(adi|madhya|antya)\b/i, (d) => DIVISIONS[d.toLowerCase()] ?? d);
-    return { medal: siglum.medal, num, source: siglum.name };
+    return { medal: siglum.medal, num: m[2], source: siglum.name };
   }
   return { medal: "Bk", num: ref || null, source: p.label };
 }
 
-/** Plain citation that travels with copied text (unchanged from before). */
+/** Plain citation that travels with copied text. */
 export function citeFor(p: CitablePassage): string {
-  if (p.type === "book") return getBookName((p.reference || "").replace(/\s+¶.*$/, ""));
   if (p.type === "lecture") {
-    return ["Lecture", yearOf(p.date) ?? "", p.location].filter(Boolean).join(" · ");
+    return [p.reference || "Recorded talk", p.location, yearOf(p.date)].filter(Boolean).join(" · ");
   }
   if (p.type === "letter") {
     return ["Letter", p.recipient ? `to ${p.recipient}` : "", yearOf(p.date) ?? ""].filter(Boolean).join(" · ");
@@ -105,6 +94,13 @@ export function citeFor(p: CitablePassage): string {
   const m = (p.reference || "").match(/^([A-Za-z]{2,4})\s+(.+)$/);
   if (m && SIGLA[m[1].toUpperCase()]) return `${SIGLA[m[1].toUpperCase()].cite} ${m[2]}`;
   return p.reference || p.label;
+}
+
+/** Names the site a link opens, when it is one of the two we link words to. */
+function sourceSite(url: string): string {
+  if (/^https:\/\/(www\.)?vedabase\.io\//.test(url)) return " on Vedabase";
+  if (/^https:\/\/(www\.)?prabhupadabooks\.com\//.test(url)) return " on prabhupadabooks.com";
+  return "";
 }
 
 function MedalIcon({ kind }: { kind: "talk" | "letter" }) {
@@ -183,7 +179,7 @@ export default function CitationBar({
                   href={passage.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Read ${citation} in full on Vedabase (opens in a new tab)`}
+                  aria-label={`Read ${citation} in full${sourceSite(passage.url)} (opens in a new tab)`}
                 >
                   Read in full
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

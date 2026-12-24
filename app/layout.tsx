@@ -5,7 +5,7 @@
  * Wraps every page with consistent styling and SEO configuration.
  */
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, DM_Sans, Noto_Serif_Devanagari } from "next/font/google";
+import localFont from "next/font/local";
 import SiteModalsProvider from "./components/cinematic/13-site-modals";
 import { SITE_URL } from "@/app/lib/20-site";
 import { DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
@@ -13,30 +13,33 @@ import "./globals.css";
 import "./redesign.css";
 
 /*
- * Fonts are loaded via next/font (self-hosted, no render-blocking @import, no CLS).
- * Each exposes a CSS variable consumed by the .font-* classes in globals.css.
- * latin-ext covers IAST diacritics (ā, ṛ, ṣ, ṁ, ñ); devanagari covers Sanskrit.
+ * The fonts live in app/fonts, so a build never waits for another server and a
+ * visitor's browser never asks one. Each exposes a CSS variable consumed by the
+ * .font-* classes in globals.css. All carry the IAST letters (ā, ṛ, ṣ, ṁ, ñ).
  */
-const fontDisplay = Cormorant_Garamond({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
+const fontDisplay = localFont({
+  src: [
+    { path: "./fonts/cormorant-garamond.woff2", weight: "400 700", style: "normal" },
+    { path: "./fonts/cormorant-garamond-italic.woff2", weight: "400 700", style: "italic" },
+  ],
   variable: "--font-display",
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
-const fontBody = DM_Sans({
-  subsets: ["latin", "latin-ext"],
-  weight: ["300", "400", "500", "600"],
+const fontBody = localFont({
+  src: "./fonts/dm-sans.woff2",
+  weight: "300 600",
   variable: "--font-body",
   display: "swap",
 });
 
-const fontDeva = Noto_Serif_Devanagari({
-  subsets: ["devanagari", "latin"],
-  weight: ["400", "500", "600"],
+const fontDeva = localFont({
+  src: "./fonts/noto-serif-devanagari.woff2",
+  weight: "400 600",
   variable: "--font-deva",
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
 const SOCIAL_IMAGE_PATH = "/images/social-share-v2.jpg";
@@ -65,7 +68,7 @@ export const metadata: Metadata = {
     siteName: "Ask Śrīla Prabhupāda",
     title: "Ask Śrīla Prabhupāda — Search His Books, Lectures & Letters",
     description:
-      "Ask any question and read the answer in Śrīla Prabhupāda's own words — 244,000 searchable passages from his books, lectures, and letters, every citation linked to Vedabase.",
+      "Ask any question and read the answer in Śrīla Prabhupāda's own words — 187,000 searchable passages from his books, lectures, and letters, every citation linked to its source.",
     images: [
       {
         url: SOCIAL_IMAGE_PATH,
@@ -80,7 +83,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ask Śrīla Prabhupāda — Search His Books, Lectures & Letters",
     description:
-      "Search Prabhupāda's books, lectures, and letters. 244,000 passages. Every answer in his actual words.",
+      "Search Prabhupāda's books, lectures, and letters. 187,000 passages. Every answer in his actual words.",
     images: [
       {
         url: SOCIAL_IMAGE_PATH,

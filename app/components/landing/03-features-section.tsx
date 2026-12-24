@@ -13,7 +13,7 @@ const features = [
     icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>,
     color: "var(--accent)", bgTint: "color-mix(in srgb, var(--accent) 10%, transparent)",
     title: "AI-Powered Search",
-    description: "Ask any question in natural language. AI extracts keywords and synonyms, then searches across 244,000 passages from books, lectures, and letters.",
+    description: "Ask any question in natural language. AI extracts keywords and synonyms, then searches across 187,000 passages from books, lectures, and letters.",
     span: false,
   },
   {
@@ -48,7 +48,7 @@ const features = [
     icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /></svg>,
     color: "var(--accent)", bgTint: "color-mix(in srgb, var(--accent) 10%, transparent)",
     title: "Open Source",
-    description: "Built with Next.js, TypeScript, Supabase, and Claude AI. Fully open source — inspect, contribute, or self-host.",
+    description: "Built with Next.js, TypeScript and PostgreSQL. Fully open source — inspect, contribute, or self-host.",
     span: false,
   },
 ];

@@ -1,13 +1,12 @@
 # CI — the Phase A gate, made enforceable.
 #
-# This repository had no CI at all, which is part of how a broken search
-# pipeline reached production and stayed there. These checks need no database
-# and no provider keys, so they run on every push and pull request.
+# These checks need no database and no provider keys, so they run on every push
+# and pull request.
 #
-# The live database contract is NOT checked here: it needs real credentials, and
-# a check that silently skips without them would report green while proving
-# nothing. Run `npm run verify:contract` against a real database as part of the
-# deploy sequence instead.
+# The live library is NOT checked here: it needs the real address and key, and a
+# check that silently skips without them would report green while proving
+# nothing. Open /api/health on the deployment instead, and run
+# `SITE=<url> npm run verify:release`.
 name: CI
 
 on:
@@ -50,5 +49,5 @@ jobs:
 
       - name: Responsive browser tests
         # Every /api/search request is intercepted with deterministic SSE data,
-        # so this step never calls Supabase or a paid provider.
+        # so this step never calls the library or a paid provider.
         run: npm run test:e2e

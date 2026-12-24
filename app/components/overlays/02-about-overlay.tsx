@@ -18,7 +18,7 @@ export default function AboutOverlay() {
         <p>The AI in this platform never teaches independently. It only introduces, contextualises, and provides transitions between Kṛṣṇa&apos;s words and Śrīla Prabhupāda&apos;s purports. Every philosophical statement comes directly from the scriptures.</p>
         <p>Our database contains <strong style={{ color: "var(--accent-strong)" }}>25,131 verses</strong>, <strong style={{ color: "var(--accent-strong)" }}>36,412 prose paragraphs</strong>, <strong style={{ color: "var(--p-gold)" }}>144,438 lecture passages</strong>, and <strong style={{ color: "var(--accent)" }}>19,468 letter passages</strong> across <strong style={{ color: "var(--accent-strong)" }}>36 books, 3,703 lectures, and 6,587 letters</strong>. Every reference links directly to <a href="https://vedabase.io" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-strong)", textDecoration: "none", fontWeight: 500 }}>Vedabase.io</a>.</p>
         <p style={{ fontSize: 14, color: "var(--ink-muted)", borderTop: "1px solid color-mix(in srgb, var(--accent-tint) 20%, transparent)", paddingTop: 16, marginTop: 8 }}>
-          Created and maintained by devotees. Powered by Gemini AI + Supabase.
+          Created and maintained by devotees. Open source.
         </p>
       </div>
     </div>

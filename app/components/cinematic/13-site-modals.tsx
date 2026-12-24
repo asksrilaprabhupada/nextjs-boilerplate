@@ -16,9 +16,7 @@
  * "donate" | "feature" | "feedback").
  *
  * Submitting composes a mail to FEEDBACK_EMAIL and hands off to the visitor's
- * email app — nothing is stored on this site. To post to the Supabase feedback
- * table instead, swap the body of `submitForm` for a POST to /api/feedback and
- * update the disclaimer line under the button.
+ * email app — nothing is stored on this site.
  */
 "use client";
 

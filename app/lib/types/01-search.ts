@@ -1,183 +1,113 @@
 /**
  * 01-search.ts — Shared search data contract (server ↔ client)
  *
- * The single source of truth for the /api/search response shape. The API route
- * (app/api/search/route.ts) and the results renderer
- * (app/components/results/01-narrative-response.tsx) both import from here so
- * the server and client can never drift. Also defines the SSE stage events the
- * streaming search path emits (?stream=1).
+ * The single source of truth for the /api/search response. The route and the
+ * pages both import from here, so server and client can never drift. Also
+ * defines the progress events of the streaming path (?stream=1).
  *
- * THE WORDS TRAVEL IN THE RESPONSE. `passages` carries every kept passage with
- * its actual text — translation, purport, body, sanskrit — in the reranker's
- * order. The page prints the list from first to last; nothing on the client
- * looks anything up, and there is no second list the passages must be joined
- * against. The old shape (a `books` grouping holding the data, `mainFlowItems`
- * holding the order, `overflow…` holding the rest) required exactly that join,
- * and when the grouping arrived empty the page had names with no words — a
- * blank page. That shape is gone.
+ * THE WORDS TRAVEL IN THE RESPONSE. `passages` carries every passage shown in
+ * full with its actual text, in the reranker's order. The page prints the list
+ * from first to last; nothing on the client looks anything up.
+ *
+ * No field here is written by a language model.
  */
-export interface Citation {
-  ref: string;
-  book: string;
-  url: string;
-  type: "verse" | "prose" | "transcript" | "letter";
-  title: string;
-}
 
-/**
- * One passage, complete: identity, the words themselves, who and when, the
- * server-computed label line, and the relevance score that kept it. Everything
- * a card needs to render, with no look-up anywhere.
- */
-export interface SearchPassage {
+/** What a passage is, where it stands, who speaks. Computed once, on the server. */
+export interface PassageIdentity {
   type: "verse" | "purport" | "book" | "lecture" | "letter";
+  /** What a visitor may cite: "BG 2.13", a talk's title, a book with its chapter. */
   reference: string | null;
-  /** Vedabase link, when the source has one. */
+  /** The exact paragraph on its source page, when there is one. */
   url: string | null;
 
-  /* ── the words — exact stored text, verbatim-verified ── */
-  /** Translation for verses; body text for everything else. */
+  /* ── the shelf (null for talks and letters) ── */
+  /** The library's short name of the book: "bg", "nod". */
+  bookId: string | null;
+  book: string | null;
+  /** Canto or līlā. */
+  division: string | null;
+  chapter: string | null;
+
+  /* ── the attribution line ── */
+  /** e.g. "Bhagavad-gītā 6.34 · Translation". */
+  label: string;
+  /** Whose words these are not, or that a speaker is not known. Often empty. */
+  provenanceNote: string;
+
+  /* ── who and when ── */
+  /** The writer; for recorded talks, everyone who speaks, joined by " · ". */
+  speaker: string | null;
+  /** Talks only: some of the words have no certain speaker. */
+  speakerUnidentified?: boolean;
+  recipient: string | null;
+  date: string | null;
+  location: string | null;
+}
+
+/** One passage shown in full. */
+export interface SearchPassage extends PassageIdentity {
+  /** The stored words, checked against their source. */
   text: string;
   sanskrit: string | null;
   transliteration: string | null;
   synonyms: string | null;
-  /** The verse's own purport, for verse passages that have one. */
+  /** The verse's whole purport, on a verse card that has one. */
   purport: string | null;
-
-  /* ── who and when ── */
-  speaker: string | null;
-  /** True when any displayed transcript bytes have no explicit speaker label. */
-  speakerUnidentified?: boolean;
-  recipient: string | null;
-  date: string | null;
-  location: string | null;
-
-  /* ── labelling, computed once on the server so every surface agrees ── */
-  /** "TYPE · SOURCE · SPEAKER" line, e.g. "Bhagavad-gītā 6.34 · Translation". */
-  label: string;
-  /** Amber provenance notice; empty when the label itself is sufficient. */
-  provenanceNote: string;
-  /** Label for the folded purport under a verse card, when one exists. */
+  /** "Purport · Śrīla Prabhupāda", over the folded purport. */
   purportLabel: string | null;
-  /** Framing the reader must see (letters, recorded exchanges), or null. */
+  /** Framing the reader must see: a letter was written to one person. */
   contextNotice: string | null;
-
-  /* ── relevance ── */
-  /** Reranker score that kept this passage; null when the reranker was down. */
+  /** The reranker's score; null when it was not available. */
   rerankScore: number | null;
-  /** How many other places this same text appears (collapsed duplicates). */
+  /** How many other places carry this same text. */
   alsoAppearsIn: number;
 }
 
-/**
- * One second-tier passage: everything that survived retrieval but was not
- * rendered in full. Citation, label and a sentence-safe snippet — enough to
- * scan, cite and follow to Vedabase. Transcript previews retain mixed, guest,
- * devotee, and unidentified turns; the adjacent label states only the speaker
- * attribution that can actually be proved.
- */
-export interface AdditionalSearchPassage {
-  type: "verse" | "purport" | "book" | "lecture" | "letter";
-  reference: string | null;
-  /** Vedabase link when one can be derived from the reference; often null. */
-  url: string | null;
-  /** Server-computed label line. Never claims authorship it cannot prove. */
-  label: string;
-  /** Amber provenance notice; empty when the label itself is sufficient. */
-  provenanceNote: string;
+/** One line of Dig Deeper: found by this search, shown as a citation. */
+export interface AdditionalSearchPassage extends PassageIdentity {
   /** One line, never cut mid-sentence (see search-v2/snippet.ts). */
   snippet: string;
-  speaker: string | null;
-  /** True when any snippet source bytes have no explicit speaker label. */
-  speakerUnidentified?: boolean;
-  recipient: string | null;
-  date: string | null;
-  location: string | null;
   rerankScore: number | null;
 }
 
 export interface SearchResults {
   query: string;
-  /**
-   * The MAIN TIER: every passage rendered in full, words included, in the
-   * RERANKER'S order. The page prints this list as it arrives — never re-sorted.
-   */
+  /** Shown in full, in the reranker's order. The page never re-sorts it. */
   passages: SearchPassage[];
-  /**
-   * The SECOND TIER: every other passage that survived retrieval, as
-   * citations with snippets. Collapsed on the page, complete in the payload —
-   * nothing the engine found is dropped.
-   */
+  /** Every other passage this search found, as citations with snippets. */
   additional: AdditionalSearchPassage[];
   additionalCount: number;
-  /**
-   * Set only when the payload tripwire fired and the additional array was
-   * truncated to fit the function response limit. Should never happen with the
-   * tier caps in place — its presence is a bug report, not a feature.
-   */
+  /** Set only when the list had to be shortened to fit the response limit. */
   additionalTruncated?: boolean;
-  /** The honest total: passages.length + additionalCount. */
+  /** passages.length + additionalCount. */
   totalResults: number;
-  citations: Citation[];
-  /**
-   * NO `intro`. A Gemini-written title used to travel here and print as a
-   * framing note above the answer — "Navigating Marriage and Brahmacharya
-   * Despite Astrological Predictions" on a page that is supposed to carry only
-   * Śrīla Prabhupāda's words. The field is removed rather than emptied, so
-   * nothing can quietly start rendering one again. Rows archived before this
-   * change still contain the key; readers ignore unknown keys, so they load
-   * unchanged.
-   */
-  suggestion?: string | null;
-  suggestionDisplay?: string | null;
   queryTerms?: string[];
-  /** Follow-up questions offered under the answer, when available. */
-  queryVariants?: string[];
-  /** True when every passage was verbatim-verified against its source row. */
-  validated?: boolean;
-  /** Number of passages dropped by the verbatim validator (0 in the normal case). */
+  /** Passages left out because their words did not match their source. */
   droppedBlocks?: number;
-  /** search_logs row id for this search — feedback/behavior telemetry attaches to it. */
-  searchLogId?: string | null;
 
-  /* ── Integrity metadata ── */
-
-  /** Correlates this response with server logs. Non-sensitive. */
+  /* ── integrity ── */
+  /** Correlates this response with the server log. Non-sensitive. */
   requestId?: string;
-  /** True when any recall-affecting pipeline stage degraded. */
+  /** True when any step of the search was missing or cut short. */
   degraded: boolean;
-  /**
-   * Source-specific status. A planner/provider degradation can leave this
-   * "complete" while `degraded` still requires the generic visible warning.
-   */
+  /** "degraded" when one of the searches themselves could not be made. */
   retrievalStatus: "complete" | "degraded";
-  /** Public, allowlisted identities for unavailable retrieval sources. */
   degradedSources: DegradedSource[];
   /**
-   * True when the relevance ranking did not complete — Cohere returned 402,
-   * 429, a 5xx, timed out, or answered with a body that could not be trusted.
-   *
-   * The passages are real and complete; only their ORDER is arrival order
-   * rather than judged order. This is a separate marker from `degraded`
-   * because "we could not search part of the library" and "we searched it all
-   * but could not rank it" are different facts, and a devotee reading an
-   * unranked page deserves to be told which one happened.
+   * True when the passages could not be judged against the question. They are
+   * real and complete; only their order is the searches' own.
    */
   rankingUnavailable?: boolean;
-  /** Lanes switched off in this build. */
-  disabledLanes?: string[];
 }
 
-export type FriendlyRetrievalSource =
-  | "Scripture verses"
-  | "Purports"
-  | "Books"
-  | "Lectures and conversations"
-  | "Letters";
+export type FriendlySearchLane =
+  | "Search by meaning"
+  | "Search by words"
+  | "Search by topic";
 
-/** The only degradation detail allowed across the browser boundary. */
+/** The only detail about a missing search that reaches the browser. */
 export interface DegradedSource {
-  source: FriendlyRetrievalSource;
+  source: FriendlySearchLane;
   reason: "temporarily unavailable";
 }
 
@@ -194,8 +124,8 @@ export interface SearchStageEvent {
   stage: SearchStageKey;
   /** Target percent for the loader bar at this stage. */
   pct: number;
-  /** Human label shown under the mandala — carries live counts when known. */
+  /** Human label shown while waiting — carries live counts when known. */
   label: string;
-  /** Passages found so far, when the pipeline has counted them. */
+  /** Passages found so far, when they have been counted. */
   found?: number;
 }

@@ -43,7 +43,7 @@ const chip: React.CSSProperties = {
 const dot = (color: string): React.CSSProperties => ({ width: 6, height: 6, borderRadius: "50%", background: color });
 
 const ALSO = [
-  { title: "The whole library", body: "Gītā, Bhāgavatam, Caitanya-caritāmṛta and 33 more titles, plus lectures and letters — 244,000+ passages searched together." },
+  { title: "The whole library", body: "Gītā, Bhāgavatam, Caitanya-caritāmṛta and 33 more titles, plus lectures and letters — 187,000+ passages searched together." },
   { title: "Complete purports", body: "His full commentary for every verse, folded neatly under its translation — expand in place, read as much as you need." },
   { title: "Dig deeper", body: "Nothing is removed — every further passage the search found waits in one quiet drawer, filterable by source." },
 ];
@@ -191,7 +191,7 @@ export default function FeaturesPage({ deitiesImageUrl }: { deitiesImageUrl: str
           ))}
           <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="cine-hood-card" style={{ textDecoration: "none", background: "#FEFCF8", border: "1px solid #E8E0D2", borderRadius: 16, padding: "24px 22px", transition: "all 0.3s ease", display: "block" }}>
             <p className="font-display" style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 600, color: "#201B12" }}>Open source ↗</p>
-            <p className="font-body" style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: "#6E6353" }}>Next.js, TypeScript, Supabase. Inspect it, contribute, or self-host — the library belongs to everyone.</p>
+            <p className="font-body" style={{ margin: 0, fontSize: 14, lineHeight: 1.65, color: "#6E6353" }}>Next.js, TypeScript, PostgreSQL. Inspect it, contribute, or self-host — the library belongs to everyone.</p>
           </a>
         </div>
       </section>

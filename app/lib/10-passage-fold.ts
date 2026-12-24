@@ -20,7 +20,7 @@
  */
 
 import { cleanDisplayText, escapeHtml, splitIntoParagraphs, stripPurportBoilerplate } from "./09-purport-format";
-import { SPEAKER_LINE_RE as TRANSCRIPT_SPEAKER_RE } from "./15-transcript-speakers";
+import { SPEAKER_LINE_RE as TRANSCRIPT_SPEAKER_RE } from "./21-transcript-attribution";
 
 export type PassageType = "verse" | "purport" | "prose" | "lecture" | "letter";
 

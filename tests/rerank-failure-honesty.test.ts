@@ -14,12 +14,6 @@
  * paths through the client: a 402, a 429 and a 5xx are non-ok responses, a
  * timeout is an AbortError thrown out of fetch, and an invalid body is a 200
  * whose contents cannot be believed.
- *
- * This suite is why the 200+200+final machinery could be deleted at all. It ran
- * green against that machinery and runs green against the single call, over the
- * REAL Cohere client driven through each distinct transport failure — so the
- * honest-failure feature is proved to have survived the rewrite rather than
- * assumed to have.
  */
 import { describe, expect, it, vi, afterEach } from "vitest";
 import {
@@ -28,12 +22,14 @@ import {
   type RerankResult,
 } from "@/app/lib/08-cohere-rerank";
 import { rerankUnified, type RerankOutcome } from "@/app/lib/search-v2/rerank";
-import { rankingUnavailableFor } from "@/app/lib/search-v2/adapt";
+import { adaptToSearchResults } from "@/app/lib/search-v2/adapt";
+import type { PipelineOutput } from "@/app/lib/search-v2/pipeline";
 import {
   incompleteSearchWarning,
   RANKING_UNAVAILABLE_MESSAGE,
 } from "@/app/components/results/02-incomplete-search-warning";
 import type { DegradedSource } from "@/app/lib/types/01-search";
+import { candidate, piece } from "./helpers/library";
 
 const ORIGINAL_KEY = process.env.COHERE_API_KEY;
 const originalFetch = globalThis.fetch;
@@ -120,24 +116,9 @@ describe("the Cohere client reports every failure to its caller", () => {
 /** A pool large enough to make a real provider request (two or more). */
 function poolCandidates(size = 4) {
   return Array.from({ length: size }, (_, i) => ({
-    passage_key: `verse:v${i}`,
-    source_type: "verse",
-    row_id: `v${i}`,
-    retrieval_text: `passage ${i} with enough words to clear the junk floor easily`,
-    reference: `BG 2.${i}`,
-    speaker: null,
-    recipient: null,
-    occurred_on: null,
-    location: null,
-    matched_query_ids: ["original"],
-    channel_ranks: [],
-    channel_scores: null,
-    tag_matches: null,
-    fusedScore: 1 - i / 100,
-    contributions: [],
-    queryCoverage: ["original"],
+    ...candidate(piece({ id: `nod/${i}/piece-1`, body: `passage ${i} with enough words to clear the floor` }), 1 - i / 100),
     alternates: [],
-  })) as never[];
+  }));
 }
 
 const rerank = (provider: typeof cohereRerank, size = 4) =>
@@ -161,16 +142,16 @@ function healthyProvider(): typeof cohereRerank {
   }) as unknown as typeof cohereRerank;
 }
 
-/** The telemetry shape adapt.ts actually reads. */
-function telemetryFor(outcome: RerankOutcome) {
+/** What the browser receives after this outcome. */
+function responseAfter(outcome: RerankOutcome) {
   const degradedStages = outcome.degradedReason
     ? [{ stage: "reranking", source: "cohere", code: outcome.degradedReason }]
     : [];
-  return {
-    degradedStages,
-    degraded: degradedStages.length > 0,
-    degradedSources: [] as never[],
-  };
+  return adaptToSearchResults("how do I control the mind", {
+    passages: [],
+    additional: [],
+    telemetry: { requestId: "r1", degradedStages, failedLanes: [], notVerbatim: 0 },
+  } as unknown as PipelineOutput);
 }
 
 describe("a failed rerank reaches the response and the page", () => {
@@ -187,20 +168,17 @@ describe("a failed rerank reaches the response and the page", () => {
     expect(outcome.reranked).toBe(false);
     expect(outcome.degradedReason).toBe("cohere_unavailable");
 
-    const telemetry = telemetryFor(outcome);
+    const response = responseAfter(outcome);
 
     // 1. The response carries a clear, specific marker.
-    expect(rankingUnavailableFor(telemetry)).toBe(true);
+    expect(response.rankingUnavailable).toBe(true);
 
     // 2. The page shows one honest line — and it does not claim the answer is
     //    incomplete, because nothing was left out.
-    const message = incompleteSearchWarning([], telemetry.degraded, true);
+    const message = incompleteSearchWarning([], response.degraded, true);
     expect(message).toBe(RANKING_UNAVAILABLE_MESSAGE);
     expect(message).toContain("final relevance ranking was temporarily unavailable");
     expect(message).not.toContain("incomplete");
-
-    // There is no longer a cache to keep this out of — every search runs
-    // fresh — so a degraded answer cannot outlive the outage that caused it.
   });
 
   it("a healthy rerank shows no message at all", async () => {
@@ -210,9 +188,9 @@ describe("a failed rerank reaches the response and the page", () => {
     expect(outcome.reranked).toBe(true);
     expect(outcome.degradedReason).toBeNull();
 
-    const telemetry = telemetryFor(outcome);
-    expect(rankingUnavailableFor(telemetry)).toBe(false);
-    expect(incompleteSearchWarning([], telemetry.degraded, false)).toBe("");
+    const response = responseAfter(outcome);
+    expect(response.rankingUnavailable).toBe(false);
+    expect(incompleteSearchWarning([], response.degraded, false)).toBe("");
   });
 });
 
@@ -238,7 +216,7 @@ describe("failure is read from the provider's report, not from the scores", () =
     const outcome = await rerank(allZeroButHealthy);
     expect(outcome.reranked).toBe(true);
     expect(outcome.degradedReason).toBeNull();
-    expect(rankingUnavailableFor(telemetryFor(outcome)).valueOf()).toBe(false);
+    expect(responseAfter(outcome).rankingUnavailable).toBe(false);
   });
 });
 
@@ -252,14 +230,14 @@ describe("the honest line", () => {
 
   it("still names an unavailable source, and adds the ranking line when both fail", () => {
     const sources: DegradedSource[] = [
-      { source: "transcripts" as DegradedSource["source"], reason: "temporarily unavailable" },
+      { source: "Search by words", reason: "temporarily unavailable" },
     ];
     const sourcesOnly = incompleteSearchWarning(sources, true, false);
-    expect(sourcesOnly).toContain("could not be searched this time");
+    expect(sourcesOnly).toContain("was not available this time");
     expect(sourcesOnly).not.toContain("relevance ranking");
 
     const both = incompleteSearchWarning(sources, true, true);
-    expect(both).toContain("could not be searched this time");
+    expect(both).toContain("was not available this time");
     expect(both).toContain("relevance ranking was temporarily unavailable");
   });
 

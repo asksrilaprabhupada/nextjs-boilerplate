@@ -8,9 +8,9 @@
  *
  * Only three things may collapse now:
  *
- *   1. The exact same passage surfaced by different questions — that merge
- *      happens in fusion (one entry per passage_key, with every finding query
- *      remembered in queryCoverage) before this module ever runs.
+ *   1. The exact same passage found by several searches — that merge happens in
+ *      fusion (one entry per piece, with every search that found it remembered)
+ *      before this module ever runs.
  *   2. Two passages whose text is identical after tidying spaces, quotes and
  *      diacritics for comparison.
  *   3. A shorter passage whose words sit almost entirely (90% or more) inside
@@ -23,7 +23,7 @@
  * the renderer can say "also appears in N places" rather than silently dropping
  * provenance.
  */
-import type { FusedCandidate } from "@/app/lib/search-v2/fusion";
+import type { Candidate } from "@/app/lib/search-v2/passage";
 
 export interface AlternateSource {
   passageKey: string;
@@ -31,7 +31,7 @@ export interface AlternateSource {
   reference: string | null;
 }
 
-export interface DedupedCandidate extends FusedCandidate {
+export interface DedupedCandidate extends Candidate {
   /** Other places this same passage text appears, kept for disclosure. */
   alternates: AlternateSource[];
 }
@@ -47,14 +47,6 @@ export interface DedupStats {
 export interface DedupResult {
   candidates: DedupedCandidate[];
   stats: DedupStats;
-  /** Exact audit trail for owner-authorized snapshots; no passage text. */
-  decisions: DedupDecision[];
-}
-
-export interface DedupDecision {
-  keptPassageKey: string;
-  droppedPassageKey: string;
-  reason: "exact_text" | "same_source_containment";
 }
 
 /**
@@ -77,7 +69,7 @@ export function normalizeForHash(text: string): string {
  * True when two candidates must never be collapsed into one another,
  * regardless of how similar their text is.
  */
-export function mustNotCollapse(a: FusedCandidate, b: FusedCandidate): boolean {
+export function mustNotCollapse(a: Candidate, b: Candidate): boolean {
   // A pinned passage is the one the devotee asked for by reference. It must
   // survive to the top of the page, so it may neither absorb nor be absorbed.
   if (a.pinned || b.pinned) return true;
@@ -139,11 +131,10 @@ export function isContained(shortNorm: string, longNorm: string): boolean {
  * (and a recipient/date where the type has them) is the one a reader can
  * actually verify, so it wins even at a slightly lower fused score.
  */
-export function dedupeCandidates(candidates: FusedCandidate[]): DedupResult {
+export function dedupeCandidates(candidates: Candidate[]): DedupResult {
   const input = candidates.length;
   let exactCollapsed = 0;
   let containedCollapsed = 0;
-  const decisions: DedupDecision[] = [];
 
   // ── Stage 1: exact / normalised text ──
   const byHash = new Map<string, DedupedCandidate>();
@@ -172,11 +163,6 @@ export function dedupeCandidates(candidates: FusedCandidate[]): DedupResult {
         Object.assign(seen, winner, { alternates: seen.alternates });
       }
       seen.alternates.push(loserSource);
-      decisions.push({
-        keptPassageKey: seen.passage_key,
-        droppedPassageKey: loserSource.passageKey,
-        reason: "exact_text",
-      });
       exactCollapsed += 1;
       continue;
     }
@@ -217,11 +203,6 @@ export function dedupeCandidates(candidates: FusedCandidate[]): DedupResult {
             sourceType: dropped.source_type,
             reference: dropped.reference,
           });
-          decisions.push({
-            keptPassageKey: keeper.passage_key,
-            droppedPassageKey: dropped.passage_key,
-            reason: "same_source_containment",
-          });
           absorbed.add(dropped.passage_key);
           containedCollapsed += 1;
         }
@@ -234,7 +215,6 @@ export function dedupeCandidates(candidates: FusedCandidate[]): DedupResult {
   return {
     candidates: kept,
     stats: { input, exactCollapsed, containedCollapsed, output: kept.length },
-    decisions,
   };
 }
 
@@ -242,7 +222,7 @@ export function dedupeCandidates(candidates: FusedCandidate[]): DedupResult {
  * Between two copies of the same text, prefer the one a reader can verify:
  * a reference beats no reference, then the higher fused score wins.
  */
-function preferComplete(a: DedupedCandidate | FusedCandidate, b: FusedCandidate) {
+function preferComplete(a: DedupedCandidate | Candidate, b: Candidate) {
   const aRef = Boolean((a.reference || "").trim());
   const bRef = Boolean((b.reference || "").trim());
   if (aRef !== bRef) return aRef ? a : b;
