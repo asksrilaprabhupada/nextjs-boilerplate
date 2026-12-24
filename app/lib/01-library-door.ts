@@ -34,7 +34,8 @@ interface DoorSettings {
   key: string;
 }
 
-function readSettings(): DoorSettings | null {
+/** The address and key of our own server, or null. Server code only. */
+export function librarySettings(): DoorSettings | null {
   const url = (process.env.LIBRARY_API_URL || "").trim().replace(/\/+$/, "");
   const key = (process.env.LIBRARY_API_KEY || "").trim();
   if (!url || !key) return null;
@@ -50,7 +51,7 @@ function readSettings(): DoorSettings | null {
 
 /** True when the settings needed to reach the library are present and usable. */
 export function hasLibrarySettings(): boolean {
-  return readSettings() !== null;
+  return librarySettings() !== null;
 }
 
 /** A safe, short code from an error body, or null. Never the message. */
@@ -111,7 +112,7 @@ export function createLibraryDoor(
  * @throws SearchInfrastructureError when the address or key is missing.
  */
 export function getLibraryDoor(): RpcCapableClient {
-  const settings = readSettings();
+  const settings = librarySettings();
   if (!settings) {
     throw new SearchInfrastructureError(
       "Library settings missing or unusable (LIBRARY_API_URL, LIBRARY_API_KEY)",

@@ -1,0 +1,82 @@
+/**
+ * route.ts — A spoken question, written down
+ *
+ * GET  /api/listen   → { ready } — is our own listener there?
+ * POST /api/listen   body: the recording → { text }
+ *
+ * The listener (server/listen) stands behind the same door and key as the
+ * library: <LIBRARY_API_URL>/listen. The recording passes through and is kept
+ * nowhere, neither here nor there, and what was said is never logged.
+ *
+ * Only this website's own pages may use it, and only for something short.
+ */
+import { NextRequest, NextResponse } from "next/server";
+import { librarySettings } from "@/app/lib/01-library-door";
+import { MAX_RECORDING_BYTES } from "@/app/lib/32-voice-question";
+
+export const maxDuration = 30;
+
+const LISTEN_TIMEOUT_MS = 25_000;
+const READY_TIMEOUT_MS = 3_000;
+const NO_STORE = { "Cache-Control": "no-store" };
+
+const refuse = (status: number, code: string) =>
+  NextResponse.json({ error: code }, { status, headers: NO_STORE });
+
+export async function GET() {
+  const door = librarySettings();
+  let ready = false;
+  if (door) {
+    try {
+      const reply = await fetch(`${door.url}/listen/health`, {
+        headers: { Authorization: `Bearer ${door.key}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(READY_TIMEOUT_MS),
+      });
+      ready = reply.ok && (await reply.json()).ok === true;
+    } catch {
+      ready = false;
+    }
+  }
+  return NextResponse.json({ ready }, {
+    headers: { "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=600" },
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return refuse(403, "other_site");
+  const type = request.headers.get("content-type") ?? "";
+  if (!/^audio\/[\w.+-]+/i.test(type)) return refuse(415, "not_audio");
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_RECORDING_BYTES) return refuse(413, "too_long");
+
+  const door = librarySettings();
+  if (!door) return refuse(503, "no_listener");
+  const recording = await request.arrayBuffer();
+  if (recording.byteLength === 0) return refuse(400, "empty");
+  if (recording.byteLength > MAX_RECORDING_BYTES) return refuse(413, "too_long");
+
+  try {
+    const reply = await fetch(`${door.url}/listen`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${door.key}`, "Content-Type": type },
+      body: recording,
+      cache: "no-store",
+      signal: AbortSignal.timeout(LISTEN_TIMEOUT_MS),
+    });
+    if (!reply.ok) {
+      console.error(JSON.stringify({ level: "error", event: "listen.failed", status: reply.status }));
+      return reply.status === 400 ? refuse(400, "unreadable") : refuse(503, "busy");
+    }
+    const body = (await reply.json()) as { text?: unknown };
+    const text = typeof body.text === "string" ? body.text.trim().slice(0, 500) : "";
+    return NextResponse.json({ text }, { headers: NO_STORE });
+  } catch (error) {
+    console.error(JSON.stringify({
+      level: "error",
+      event: "listen.failed",
+      code: error instanceof Error ? error.name : "unknown",
+    }));
+    return refuse(503, "busy");
+  }
+}

@@ -19,7 +19,7 @@
  */
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
@@ -27,6 +27,8 @@ import Doorway from "./16-doorway";
 import SelfTyping from "./17-self-typing";
 import SearchInSwitch, { type SearchScope } from "./18-search-in-switch";
 import { ADVANCED_ENABLED } from "@/app/lib/28-advanced-flag";
+import { VOICE_MESSAGES } from "@/app/lib/32-voice-question";
+import { useVoiceQuestion } from "@/app/hooks/01-use-voice-question";
 
 const SAMPLE_QUESTIONS = [
   "What is the purpose of human life?",
@@ -103,43 +105,17 @@ function Bubbles({ list, className }: { list: readonly Bubble[]; className: stri
   );
 }
 
-/* ── Voice: offered only where the browser can actually listen ── */
-
-type Recognition = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-};
-type RecognitionCtor = new () => Recognition;
-
-function recognitionCtor(): RecognitionCtor | null {
-  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
 export default function AskHome() {
   const router = useRouter();
   const [doorOpen, setDoorOpen] = useState(false);
   const [doorShowing, setDoorShowing] = useState(false);
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<SearchScope>("prabhupada");
-  const [canListen, setCanListen] = useState(false);
-  const [listening, setListening] = useState(false);
-  const recognitionRef = useRef<Recognition | null>(null);
-  const heardRef = useRef("");
+  const voice = useVoiceQuestion(setQuery);
+  const listening = voice.state === "listening";
 
   const onDoorOpen = useCallback(() => setDoorOpen(true), []);
   const onDoorShow = useCallback(() => setDoorShowing(true), []);
-
-  useEffect(() => {
-    setCanListen(recognitionCtor() !== null);
-    return () => recognitionRef.current?.stop();
-  }, []);
 
   const runSearch = useCallback(
     (q: string) => {
@@ -154,43 +130,6 @@ export default function AskHome() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     runSearch(query);
-  };
-
-  const toggleVoice = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      return;
-    }
-    const Ctor = recognitionCtor();
-    if (!Ctor) return;
-    const recognition = new Ctor();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
-    heardRef.current = "";
-    recognition.onresult = (event) => {
-      let text = "";
-      for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript;
-      heardRef.current = text.trim();
-      setQuery(heardRef.current);
-    };
-    recognition.onerror = () => {
-      recognitionRef.current = null;
-      setListening(false);
-    };
-    recognition.onend = () => {
-      recognitionRef.current = null;
-      setListening(false);
-      if (heardRef.current) runSearch(heardRef.current);
-    };
-    recognitionRef.current = recognition;
-    setListening(true);
-    try {
-      recognition.start();
-    } catch {
-      recognitionRef.current = null;
-      setListening(false);
-    }
   };
 
   return (
@@ -238,20 +177,24 @@ export default function AskHome() {
                         type="search"
                         name="q"
                         value={query}
-                        onChange={(event) => setQuery(event.target.value)}
+                        onChange={(event) => {
+                          setQuery(event.target.value);
+                          voice.settle();
+                        }}
                         autoComplete="off"
                         enterKeyHint="search"
                         maxLength={500}
                       />
-                      <SelfTyping active={doorOpen} hidden={query.length > 0} />
+                      <SelfTyping active={doorOpen} hidden={query.length > 0 || listening || voice.state === "writing"} />
                     </span>
-                    {canListen && (
+                    {voice.available && (
                       <button
                         className="asp-mic"
                         type="button"
-                        aria-label={listening ? "Stop listening" : "Ask by voice"}
+                        aria-label={listening ? "Finish speaking" : "Ask by voice"}
                         aria-pressed={listening}
-                        onClick={toggleVoice}
+                        aria-busy={voice.state === "writing"}
+                        onClick={voice.press}
                       >
                         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -272,6 +215,11 @@ export default function AskHome() {
                   </div>
                 </div>
               </div>
+              <p className="asp-voice-note" role="status" aria-live="polite">
+                {/* A phone's box shows only the first words, so the whole question stands here. */}
+                {voice.state === "check" && <span className="asp-voice-heard">{query}</span>}
+                {voice.state === "idle" ? "" : VOICE_MESSAGES[voice.state]}
+              </p>
             </form>
 
             {ADVANCED_ENABLED && <SearchInSwitch value={scope} onChange={setScope} />}

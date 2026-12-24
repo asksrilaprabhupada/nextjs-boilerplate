@@ -89,6 +89,10 @@ The database listens to nobody but its own server. In front of it stands a small
 
 To change a function: edit `database/website-functions.sql`, have it loaded on the server (it replaces only its own functions), then deploy the website. Keep an old signature working until the old website is gone.
 
+### Asking by voice
+
+The microphone (`app/hooks/01-use-voice-question.ts`) records, stops by itself after two quiet seconds, and sends the recording to `/api/listen`, which passes it to `<LIBRARY_API_URL>/listen` (`server/listen`, our own server). The text is shown in the box and never searched at once, so a wrong name can be corrected. Nothing is kept or logged. While `/listen/health` does not answer, the browser's own listener is used instead.
+
 ### File Structure
 
 Every file has a doc comment at the top explaining its purpose. Files are numbered (01-, 02-) within each folder for clear ordering. Components under `components/landing/`, `components/lockscreen/`, `components/overlays/`, `components/feedback/`, and `components/search/01-04` are a retained earlier design generation (unmounted; the live UI is the `cinematic/` family + `results/` renderers). In `cinematic/`, `01-cinematic-home.tsx` (the previous home with Moments, manifesto, 1965 teaser, sample voices) and `05/06/07` (His Journey, Features, How it works) are kept for later but not shown.
@@ -102,6 +106,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── route.ts               (image list endpoint)
 │   │   │   └── heic/route.ts          (HEIC/HEVC + mismatch normalization to JPEG)
 │   │   ├── search/route.ts            (request boundary only: check → pipeline → JSON or SSE)
+│   │   ├── listen/route.ts            (a spoken question → text, through our own listener; keeps nothing)
 │   │   └── verse/route.ts             (single verse by id, or by textual cross-reference)
 │   ├── components/
 │   │   ├── cinematic/                 # THE LIVE UI FAMILY
@@ -146,6 +151,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 29-doorway-decision.ts     (show the doorway or not, before paint)
 │   │   ├── 30-verse.ts                (one verse for the verse page and preview)
 │   │   ├── 31-dig-deeper.ts           (sorting and filtering of the Dig Deeper shelf)
+│   │   ├── 32-voice-question.ts       (asking by voice: when to stop, messages; no browser, no React)
 │   │   ├── search-v2/                 # THE SEARCH ENGINE — the only one
 │   │   │   ├── pipeline.ts            (joins every stage)
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
@@ -192,6 +198,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── ChatGPT Image Aug 10, 2026, 05_51_20 AM.png (untouched social-card source)
 │   │   └── social-share-v2.jpg         (sub-300 KiB Open Graph/Twitter derivative)
 │   └── videos/lockscreen/             (optional admin video upload)
+├── server/listen/                      (the listener on our server: speech → text, names put right; README has the setup)
 ├── database/website-functions.sql     (the only questions the website may ask the library)
 ├── scripts/verify-release.mjs         (asks a real deployment real questions: SITE=<url>)
 ├── scripts/build-redesign-assets.py   (makes grain.png and the app icons once; outputs are committed)
