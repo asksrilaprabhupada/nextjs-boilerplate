@@ -226,7 +226,9 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
   const selection = (shelf === "prabhupada" ? selectPassages : selectEverything)(rerank.ranked);
   onStage?.("verifying", { kept: selection.main.length });
   const checked = await timed("verifying", () => readAndVerify(db, selection.main, requestId));
-  if (checked.dropped.length > 0) {
+  // One passage fewer is the check doing its work, not a part of the search that failed: it is counted
+  // (droppedBlocks), and searching again would not bring it back. No passage left at all is a failure.
+  if (checked.dropped.length > 0 && checked.verified.length === 0) {
     degraded.record("verifying", "library", { code: `dropped_${checked.dropped.length}` });
   }
 

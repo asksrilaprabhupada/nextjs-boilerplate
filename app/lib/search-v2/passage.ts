@@ -71,13 +71,25 @@ export interface Speakers {
 /** `speaker_from` values that mean: the library is not sure who speaks. */
 const UNSURE = new Set(["unknown", "the two sites differ"]);
 
-/** The paragraph's speaker as a reader sees it, or null when that is not sure. */
+/**
+ * How the transcripts print his name, misprints among them, without accents, spaces and signs. The library's
+ * pieces were labelled by this same list. Digits stay: "Prabhupāda (4)" is somebody else.
+ */
+const HIS_PRINTED_NAMES = new Set(["prabhupada", "srilaprabhupada", "prahupada", "prabhuapda", "prabhupad", "pprabhupada"]);
+const plainName = (name: string) => name.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * The paragraph's speaker as a reader sees it, or null when that is not sure.
+ *
+ * `by_prabhupada` says whose WORDS these are: it is false for a sound note such as "[japa]" printed under his name.
+ * The name before the note is his all the same.
+ */
 export function speakerOf(
   p: Pick<PieceParagraph, "speaker" | "speaker_from" | "by_prabhupada">,
 ): string | null {
   const name = (p.speaker || "").trim();
   if (!name || UNSURE.has(p.speaker_from ?? "")) return null;
-  return p.by_prabhupada ? PRABHUPADA : name;
+  return p.by_prabhupada || HIS_PRINTED_NAMES.has(plainName(name)) ? PRABHUPADA : name;
 }
 
 export function speakersOf(piece: Pick<Piece, "paragraphs">): Speakers {

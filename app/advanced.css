@@ -272,7 +272,7 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
 
 .asp-adv-page { background: var(--asp-paper); }
 .asp-adv-top { background: var(--adv-band); }
-.asp-dark.asp-adv-top .asp-grain { opacity: 0.08; }
+.dark .asp-dark.asp-adv-top .asp-grain { opacity: 0.08; }
 .asp-adv-glow-a,
 .asp-adv-glow-b { position: absolute; border-radius: 50%; pointer-events: none; animation-duration: 26s; }
 .asp-adv-glow-a { right: -15%; top: -60%; width: 1000px; height: 1000px; background: radial-gradient(circle, rgba(167, 139, 250, 0.26) 0%, rgba(167, 139, 250, 0) 60%); }

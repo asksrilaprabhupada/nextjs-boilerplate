@@ -19,6 +19,8 @@ const LIBRARY: Piece[] = [
 const byId = new Map(LIBRARY.map((p) => [p.id, p]));
 const [VERSE, PURPORT, TALK, LETTER, PROSE] = LIBRARY.map((p) => p.id);
 
+const PROSE_PARAGRAPH = LIBRARY[4].paragraphs![0];
+
 const found = (...ids: string[]) => ids.map((id, i) => ({ question: 1, id, points: 10 - i }));
 
 const ANSWERS = {
@@ -118,6 +120,23 @@ describe("when something is missing", () => {
     const wire = adaptToSearchResults("q", await out);
     expect(wire.passages.length).toBeGreaterThan(0);
     expect(wire).toMatchObject({ degraded: true, retrievalStatus: "complete", degradedSources: [] });
+  });
+
+  it("leaves out a passage whose words do not match, without calling the search incomplete", async () => {
+    const changed = piece({ paragraphs: [{ ...PROSE_PARAGRAPH, body: "Other words." }] });
+    const answers = (texts: Map<string, Piece>) => ({
+      ...ANSWERS,
+      read_pieces: (args: Record<string, unknown>) => (args.ids as string[]).flatMap((id) => texts.get(id) ?? []),
+    });
+    const one = adaptToSearchResults("q", await search("what is the soul", answers(new Map([...byId, [PROSE, changed]]))).out);
+    expect(one.passages.map((p) => p.type)).toHaveLength(3);
+    expect(one).toMatchObject({ droppedBlocks: 1, degraded: false, degradedSources: [], rankingUnavailable: false });
+
+    // Nothing left to show is another matter: that answer is not a good one.
+    const all = new Map([...byId].map(([id, p]) => [id, { ...p, translation: "Other words.", paragraphs: [] }]));
+    const none = adaptToSearchResults("q", await search("what is the soul", answers(all)).out);
+    expect(none.passages).toEqual([]);
+    expect(none.degraded).toBe(true);
   });
 
   it("goes on without the search by meaning, and names it", async () => {
