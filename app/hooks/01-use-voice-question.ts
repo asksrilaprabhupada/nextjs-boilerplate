@@ -16,6 +16,7 @@ import {
   MAX_QUESTION_MS,
   RECORDING_BITS_PER_SECOND,
   SpeechWatch,
+  askUntilFree,
   joinHeard,
   listeningLanguage,
   pickRecordingType,
@@ -159,15 +160,18 @@ export function useVoiceQuestion(onText: (text: string) => void) {
       setState("writing");
       const kind = recorder.mimeType || type || "audio/webm";
       try {
-        const reply = await fetch("/api/listen", {
-          method: "POST",
-          headers: { "Content-Type": kind },
-          body: new Blob(parts, { type: kind }),
-        });
+        const recording = new Blob(parts, { type: kind });
+        const reply = await askUntilFree(() =>
+          fetch("/api/listen", { method: "POST", headers: { "Content-Type": kind }, body: recording }),
+        );
         const body = (await reply.json()) as { text?: string };
         if (gone) return;
         if (reply.status === 503) setState("busy");
-        else if (!reply.ok) setState("failed");
+        else if (!reply.ok) {
+          // Our listener is down: the next press asks the browser's own, where there is one.
+          if (reply.status === 502) ownListener.current = browserListener() === null;
+          setState("failed");
+        }
         else if (!body.text) setState("nothing");
         else {
           say.current(body.text);

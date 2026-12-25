@@ -36,7 +36,13 @@ after `names.py`.
 
 With `names.py` Cohere Transcribe makes 7.3% word errors on the questions.
 Time for 8 seconds of speech on a 4-core Xeon: 0.9 s with 4 threads, 1.2 s with
-2; memory 3.5 GB. **Not measured on our own server yet.**
+2; memory 3.5 GB.
+
+On our own server (installed 25 December 2026, 2 threads): ten of ten check
+questions right, 1.06 s in the middle and 1.60 s at most; through the door 1.18
+and 1.34 s; three at once within 3 s. The program holds 3.4 GB, 11 GB stay
+free. The library's searches were as fast as before while the listener was kept
+busy for 50 seconds. After a restart of the service it is ready in 9 seconds.
 
 Limits of the test: no real visitors with real phones, the question voices are
 artificial, and the common Sanskrit words in `make_names.py` were written by
@@ -69,8 +75,9 @@ cp listen.service /etc/systemd/system/ && systemctl daemon-reload && systemctl e
 curl -s http://127.0.0.1:8099/listen/health
 ```
 
-In nginx, inside the library door's `server` block, before its own `location`
-(`<door>` is the path of LIBRARY_API_URL):
+In nginx, inside the library door's `server` block (`<door>` is the path of
+LIBRARY_API_URL). On our server these two stand in a file of their own,
+`/etc/nginx/library-door.d/listen.conf`, with the door's limit of 20 calls a second:
 
 ```nginx
 # The key is passed on: the listener checks it itself.
@@ -102,5 +109,9 @@ time its searches at rest, then again while `check.py --keep 60` keeps the
 listener busy. If a search that took less than a second now takes more than
 two, set `LISTEN_THREADS=1` and measure again.
 
-To remove it: `systemctl disable --now listen`, take out the two `location`
-blocks, delete `/opt/listen`. The website goes back to the browser's listener.
+A new key for the library door must also go into `/etc/listen.env`, followed by
+`systemctl restart listen`.
+
+To close it for the internet only: take away `listen.conf` and reload nginx. To
+remove it: also `systemctl disable --now listen` and delete `/opt/listen` and
+`/etc/listen.env`. The website goes back to the browser's listener.

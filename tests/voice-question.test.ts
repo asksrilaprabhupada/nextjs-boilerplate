@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET, POST } from "@/app/api/listen/route";
 import {
+  WAITS_WHEN_BUSY_MS,
+  askUntilFree,
   MAX_QUESTION_MS,
   NO_SPEECH_MS,
   QUIET_AFTER_SPEECH_MS,
@@ -117,15 +119,17 @@ describe("/api/listen", () => {
     expect(call).not.toHaveBeenCalled();
   });
 
-  it("answers 503 when the listener is missing, busy or down, and logs no words", async () => {
+  it("tells a busy listener (503) from a missing one (502), and logs no words", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubEnv("LIBRARY_API_URL", "");
-    expect((await post("x")).status).toBe(503);
+    expect((await post("x")).status).toBe(502);
     settings();
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code: "busy" }, { status: 503 })));
-    expect((await post("x")).status).toBe(503);
+    for (const [theirs, ours] of [[503, 503], [429, 503], [401, 502], [500, 502], [502, 502]]) {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: theirs })));
+      expect((await post("x")).status).toBe(ours);
+    }
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
-    expect((await post("x")).status).toBe(503);
+    expect((await post("x")).status).toBe(502);
     expect(log.mock.calls.flat().join(" ")).not.toContain("secret");
   });
 
@@ -135,5 +139,38 @@ describe("/api/listen", () => {
     expect(await (await GET()).json()).toEqual({ ready: true });
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 404 })));
     expect(await (await GET()).json()).toEqual({ ready: false });
+  });
+});
+
+describe("a listener that is busy", () => {
+  const answers = (...statuses: number[]) => {
+    const waited: number[] = [];
+    let asked = 0;
+    return {
+      waited,
+      asked: () => asked,
+      send: async () => ({ status: statuses[Math.min(asked++, statuses.length - 1)] }),
+      wait: async (ms: number) => void waited.push(ms),
+    };
+  };
+
+  it("is asked again after a short wait, without bothering the visitor", async () => {
+    const door = answers(503, 200);
+    expect((await askUntilFree(door.send, door.wait)).status).toBe(200);
+    expect(door.waited).toEqual([WAITS_WHEN_BUSY_MS[0]]);
+  });
+
+  it("is not asked for ever", async () => {
+    const door = answers(503);
+    expect((await askUntilFree(door.send, door.wait)).status).toBe(503);
+    expect(door.asked()).toBe(WAITS_WHEN_BUSY_MS.length + 1);
+  });
+
+  it("is asked once when the answer is final", async () => {
+    for (const status of [200, 400, 413, 502]) {
+      const door = answers(status);
+      expect((await askUntilFree(door.send, door.wait)).status).toBe(status);
+      expect(door.asked()).toBe(1);
+    }
   });
 });

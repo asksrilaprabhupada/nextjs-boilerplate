@@ -86,6 +86,25 @@ export function joinHeard(parts: readonly string[]): string {
   return text;
 }
 
+/* ── our own listener is busy ─────────────────────────────────────────────── */
+
+/** It writes one question at a time, about a second each, and lets few wait. */
+export const WAITS_WHEN_BUSY_MS = [1_500, 3_000];
+
+/** Sends the recording, and again after a short wait while the listener is busy (503). */
+export async function askUntilFree<Reply extends { status: number }>(
+  send: () => Promise<Reply>,
+  wait: (ms: number) => Promise<unknown> = (ms) => new Promise((done) => setTimeout(done, ms)),
+): Promise<Reply> {
+  let reply = await send();
+  for (const ms of WAITS_WHEN_BUSY_MS) {
+    if (reply.status !== 503) break;
+    await wait(ms);
+    reply = await send();
+  }
+  return reply;
+}
+
 /* ── what the visitor reads ───────────────────────────────────────────────── */
 
 export type VoiceProblem = "blocked" | "no-microphone" | "nothing" | "busy" | "failed";

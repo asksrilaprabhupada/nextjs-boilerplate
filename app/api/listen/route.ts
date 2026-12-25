@@ -3,6 +3,7 @@
  *
  * GET  /api/listen   → { ready } — is our own listener there?
  * POST /api/listen   body: the recording → { text }
+ *                    503 = busy, worth asking again; 502 = not there
  *
  * The listener (server/listen) stands behind the same door and key as the
  * library: <LIBRARY_API_URL>/listen. The recording passes through and is kept
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
   if (Number(request.headers.get("content-length") ?? 0) > MAX_RECORDING_BYTES) return refuse(413, "too_long");
 
   const door = librarySettings();
-  if (!door) return refuse(503, "no_listener");
+  if (!door) return refuse(502, "no_listener");
   const recording = await request.arrayBuffer();
   if (recording.byteLength === 0) return refuse(400, "empty");
   if (recording.byteLength > MAX_RECORDING_BYTES) return refuse(413, "too_long");
@@ -66,7 +67,8 @@ export async function POST(request: NextRequest) {
     });
     if (!reply.ok) {
       console.error(JSON.stringify({ level: "error", event: "listen.failed", status: reply.status }));
-      return reply.status === 400 ? refuse(400, "unreadable") : refuse(503, "busy");
+      if (reply.status === 400) return refuse(400, "unreadable");
+      return reply.status === 503 || reply.status === 429 ? refuse(503, "busy") : refuse(502, "listener_down");
     }
     const body = (await reply.json()) as { text?: unknown };
     const text = typeof body.text === "string" ? body.text.trim().slice(0, 500) : "";
@@ -77,6 +79,6 @@ export async function POST(request: NextRequest) {
       event: "listen.failed",
       code: error instanceof Error ? error.name : "unknown",
     }));
-    return refuse(503, "busy");
+    return refuse(502, "listener_down");
   }
 }

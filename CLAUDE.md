@@ -91,7 +91,7 @@ To change a function: edit `database/website-functions.sql`, have it loaded on t
 
 ### Asking by voice
 
-The microphone (`app/hooks/01-use-voice-question.ts`) records, stops by itself after two quiet seconds, and sends the recording to `/api/listen`, which passes it to `<LIBRARY_API_URL>/listen` (`server/listen`, our own server). The text is shown in the box and never searched at once, so a wrong name can be corrected. Nothing is kept or logged. While `/listen/health` does not answer, the browser's own listener is used instead.
+The microphone (`app/hooks/01-use-voice-question.ts`) records, stops by itself after two quiet seconds, and sends the recording to `/api/listen`, which passes it to `<LIBRARY_API_URL>/listen` (`server/listen`, our own server). The text is shown in the box and never searched at once, so a wrong name can be corrected. Nothing is kept or logged. The listener writes one question at a time and lets two wait; when it is busy (503) the page asks again twice by itself. While `/listen/health` does not answer, the browser's own listener is used instead.
 
 ### File Structure
 
