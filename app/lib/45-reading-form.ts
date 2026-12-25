@@ -226,6 +226,14 @@ function partsOf(text: string, paragraph: Span, phrases: Span[]): Part[] {
     for (let k = i; k < j && k < i + 7 && /^\p{Lu}/u.test(text.slice(words[k].start, words[k].end)); k += 1) {
       if (/[:.\d]/.test(text.slice(words[k].end, words[k + 1].start))) begin = k + 1;
     }
+    // "… Kṛṣṇa recommends, tad viddhi praṇipātena …": the end of the sentence before the verse belongs to that sentence.
+    if (!ENDS_SENTENCE.test(text.slice(paragraph.start, words[begin].start)) && words[begin].start > paragraph.start) {
+      for (let k = begin; k < begin + 3 && k + 4 <= j; k += 1) {
+        const between = text.slice(words[k].end, words[k + 1].start);
+        const accents = words.slice(begin, k + 1).some((w) => ACCENT.test(text.slice(w.start, w.end)));
+        if (/[.?!:)\]”"]/.test(between) || (!accents && /[,;]/.test(between))) { begin = k + 1; break; }
+      }
+    }
     // "… na muhyati [Bg 2.13]": the name of the book after it is not a part of it.
     for (let k = begin + 1; k <= j; k += 1) {
       if (/[(\[]$/.test(text.slice(words[k - 1].end, words[k].start)) && /^[^)\]]{0,60}(?:\d|\p{Lu})/u.test(text.slice(words[k].start, words[k].start + 60))) { j = k - 1; break; }
@@ -258,6 +266,9 @@ function standsAlone(text: string, paragraph: Span, span: Span, run: Word[], bef
   const whole = span.start === paragraph.start && span.end === paragraph.end;
   if (accents < (whole ? 1 : 2) || count < 8 || run.length < (whole ? 2 : 4)) return false;
   if (accents * 5 < run.length) return false;
+  // "brāhmaṇa, kṣatriya, vaiśya, śūdra" is a list inside a sentence.
+  const items = words.split(/[,;.]\s|\s(?:and|or)\s/).length;
+  if (items >= 3 && run.length <= items * 1.6) return false;
   // "Jarā, jarā and vyādhi and mṛtyu" is an English sentence.
   if (run.filter((w) => w.points <= -2).length * 12 > run.length) return false;
   const left = text.slice(paragraph.start, span.start);

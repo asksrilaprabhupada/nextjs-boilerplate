@@ -103,6 +103,16 @@ describe("the arrangement of a passage", () => {
     expect(formOf("The word sarvataḥ means that flowers, puṣpa, grow on every side.").map(([kind]) => kind)).toEqual(["prose"]);
   });
 
+  it("leaves a list of names, and the end of the sentence before a verse, in the sentence", () => {
+    const list = "This is the character of śūdra, brahmacārī, gṛhastha, vānaprastha, sannyāsa. This must be organized.";
+    expect(formOf(list)).toEqual([["prose", [list]]]);
+    expect(formOf("Śānta, dāsya, sākhya, vātsalya, mādhurya.").map(([kind]) => kind)).toEqual(["prose"]);
+    const [said, verse] = formOf(`Therefore the gardener recommends, ${VERSE.join(" ")}`);
+    expect(said).toEqual(["prose", ["Therefore the gardener recommends,"]]);
+    expect(verse).toEqual(["verse", VERSE]);
+    expect(formOf(`He sings of the kokila. ${VERSE.join(" ")}`)[0]).toEqual(["prose", ["He sings of the kokila."]]);
+  });
+
   it("sets the script and the transliteration of a verse line by line", () => {
     const html = renderToStaticMarkup(createElement(VerseItself, { sanskrit: "वनानि\nयत्र", transliteration: "vanāni\nyatra" }));
     expect(html.match(/asp-sloka-line/g)).toHaveLength(4);
