@@ -21,10 +21,17 @@
  *
  * Two things used to make it jump, and both are kept out here:
  * - the words were painted before their fonts had arrived, and the whole block
- *   shifted when they did. Now the words appear once the fonts are there;
+ *   shifted when they did. Now the words appear once the fonts are there
+ *   (<html data-door-words>, written by app/lib/29-doorway-decision.ts);
  * - a photograph took its turn whether it was loaded or not. Now it takes its
  *   turn only when it is loaded; one that does not come is passed over. (The
  *   first one stands out of focus until it is here: that form is in the page.)
+ *
+ * IT IS THERE AT ONCE (the owner, the same day: it "takes too much time to
+ * load"). The first photograph and the letters are asked for before anything
+ * else, by the same small script, and nothing of the arrival waits for this
+ * component to wake up, except which verse it is. The first fades are short; the
+ * slow ones are for the photographs that follow.
  *
  * Photos: the landscape set from 768 px up, the portrait set below. The first
  * photo of each set comes from a width-specific CSS rule, so a phone never
@@ -55,9 +62,6 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 interface Verse { text: string; source: string }
 const VERSES: readonly Verse[] = (quotesFile as { quotes: Verse[] }).quotes;
 
-/** The words wait this long for their fonts, then they appear anyway. */
-const FONTS_AT_MOST_MS = 2500;
-
 /** A verse at random, not one of the last shown, and none too long for this screen. */
 function pickVerse(recent: readonly number[]): number {
   const small = window.matchMedia(SMALL_SCREEN).matches;
@@ -77,12 +81,12 @@ function loadPhoto(src: string): Promise<boolean> {
   });
 }
 
-function Photo({ photo, first, sharp }: { photo: DoorwayPhoto; first: boolean; sharp: boolean }) {
+function Photo({ photo, first }: { photo: DoorwayPhoto; first: boolean }) {
   const soft = { backgroundImage: `url("${photo.soft}")` };
   const { x, top, chin } = photo.head;
   const place = { "--shape": photo.shape, "--head-x": x, "--head-top": top, "--head-chin": chin } as CSSProperties;
   return (
-    <div className={`asp-ph${first ? " asp-ph-first" : ""}`} data-sharp={sharp ? "" : undefined}>
+    <div className={`asp-ph${first ? " asp-ph-first" : ""}`}>
       <div className="asp-ph-back" style={soft} />
       <div className="asp-ph-fit" style={place}>
         <div className="asp-ph-img" style={soft} />
@@ -108,8 +112,6 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
   const [mounted, setMounted] = useState(true);
   const [leaving, setLeaving] = useState(false);
   const [wide, setWide] = useState<boolean | null>(null);
-  const [wordsReady, setWordsReady] = useState(false);
-  const [photoReady, setPhotoReady] = useState(false);
   const [now, setNow] = useState<Standing>({ turn: 0, photo: 0, under: 0, verse: -1, left: 0, recent: [] });
   const hitRef = useRef<HTMLButtonElement>(null);
   const openedRef = useRef(false);
@@ -140,26 +142,12 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
     hitRef.current?.focus({ preventScroll: true });
   }, [onOpen, onShow]);
 
-  // The first verse, the first photograph, and the words once their fonts are here.
+  // The first verse, and which of the two sets this screen shows.
   useEffect(() => {
     if (!mounted) return;
-    let gone = false;
-    const isWide = window.matchMedia("(min-width: 768px)").matches;
     const verse = pickVerse([]);
-    setWide(isWide);
+    setWide(window.matchMedia("(min-width: 768px)").matches);
     setNow((n) => ({ ...n, verse, left: photosPerVerse(VERSES[verse].text), recent: [verse] }));
-    void loadPhoto((isWide ? LANDSCAPE : PORTRAIT)[0].src).then((came) => {
-      if (!gone && came) setPhotoReady(true);
-    });
-    const words = () => {
-      if (!gone) setWordsReady(true);
-    };
-    const atMost = window.setTimeout(words, FONTS_AT_MOST_MS);
-    void document.fonts.ready.then(words);
-    return () => {
-      gone = true;
-      window.clearTimeout(atMost);
-    };
   }, [mounted]);
 
   // The next photograph, and the next verse with it when the one that stands has
@@ -214,10 +202,10 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
   // Always a list with keys, so the photograph that stands is never drawn anew.
   // Until the width is known both sets hold their first photo; CSS shows one.
   const set = (photos: readonly DoorwayPhoto[], here: boolean) => {
-    if (!here || turn === 0) return [<Photo key={0} photo={photos[0]} first sharp={here && photoReady} />];
+    if (!here || turn === 0) return [<Photo key={0} photo={photos[0]} first />];
     return [
-      <Photo key={turn - 1} photo={photos[now.under]} first={turn === 1} sharp={turn > 1 || photoReady} />,
-      <Photo key={turn} photo={photos[photo]} first={false} sharp />,
+      <Photo key={turn - 1} photo={photos[now.under]} first={turn === 1} />,
+      <Photo key={turn} photo={photos[photo]} first={false} />,
     ];
   };
 
@@ -234,7 +222,7 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
       </div>
       <p className="asp-sr">Photographs of Śrīla Prabhupāda.</p>
 
-      <div className="asp-door-copy" data-ready={wordsReady ? "" : undefined}>
+      <div className="asp-door-copy">
         <div aria-hidden="true" className="asp-door-light"><span /></div>
         <div style={{ padding: "2px 0" }}>
           <p className="asp-door-ask">Ask</p>
@@ -245,7 +233,7 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
         <div aria-hidden="true" className="asp-door-rule" />
         {/* Every verse lies here, one over the other, so the tallest sets the
             height and the name above never shifts when the verse changes. */}
-        <div className="asp-door-verses" aria-live="off">
+        <div className="asp-door-verses" aria-live="off" data-first={turn === 0 ? "" : undefined}>
           {VERSES.map((v, i) => (
             <div key={`${i}-${v.source}`} className="asp-v" data-long={v.text.length > LONG_VERSE ? "" : undefined} aria-hidden={i === verse ? undefined : true} data-on={i === verse ? "" : undefined}>
               <p className="asp-v-text">{v.text}</p>

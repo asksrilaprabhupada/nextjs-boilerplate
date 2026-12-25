@@ -1,7 +1,7 @@
 /**
  * layout.tsx — Root Layout
  *
- * Defines the HTML shell, fonts (Cormorant Garamond, DM Sans, Noto Serif Devanagari), metadata, and background gradients.
+ * Defines the HTML shell, fonts (Cormorant Garamond, DM Sans), metadata, and background gradients.
  * Wraps every page with consistent styling and SEO configuration.
  */
 import type { Metadata, Viewport } from "next";
@@ -9,7 +9,7 @@ import localFont from "next/font/local";
 import SiteModalsProvider from "./components/cinematic/13-site-modals";
 import VisitTeller from "./components/visits/01-visit-teller";
 import { SITE_URL } from "@/app/lib/20-site";
-import { DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
+import { DOORWAY_ARRIVAL_SCRIPT, DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
 import { KEPT_ANSWER_SCRIPT } from "@/app/lib/38-answer-store";
 import "./globals.css";
 import "./redesign.css";
@@ -22,6 +22,8 @@ import "./verse.css";
  * The fonts live in app/fonts, so a build never waits for another server and a
  * visitor's browser never asks one. Each exposes a CSS variable consumed by the
  * .font-* classes in globals.css. All carry the IAST letters (ā, ṛ, ṣ, ṁ, ñ).
+ * The Sanskrit script stands only on the page of a verse, which brings its own
+ * font (components/verse/01-verse-view.tsx): no other page waits for it.
  */
 const fontDisplay = localFont({
   src: [
@@ -38,14 +40,6 @@ const fontBody = localFont({
   weight: "300 600",
   variable: "--font-body",
   display: "swap",
-});
-
-const fontDeva = localFont({
-  src: "./fonts/noto-serif-devanagari.woff2",
-  weight: "400 600",
-  variable: "--font-deva",
-  display: "swap",
-  adjustFontFallback: "Times New Roman",
 });
 
 const SOCIAL_IMAGE_PATH = "/images/social-share-v2.jpg";
@@ -123,12 +117,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   // suppressHydrationWarning: the scripts below write to <html> (class,
-  // data-door, data-kept) before React hydrates.
+  // data-door…, data-kept) before React hydrates.
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${fontDisplay.variable} ${fontBody.variable} ${fontDeva.variable}`}
+      className={`${fontDisplay.variable} ${fontBody.variable}`}
     >
       <body>
         {/* Apply a saved warm-evening theme before paint (no flash). Defaults to light. */}
@@ -139,6 +133,8 @@ export default function RootLayout({
         />
         {/* The home doorway: show or skip, decided before anything is painted. */}
         <script dangerouslySetInnerHTML={{ __html: DOORWAY_DECISION_SCRIPT }} />
+        {/* When it shows: its photograph and its letters, before everything else. */}
+        <script dangerouslySetInnerHTML={{ __html: DOORWAY_ARRIVAL_SCRIPT }} />
         {/* A reloaded answer that this tab still has: no Searching screen for it. */}
         <script dangerouslySetInnerHTML={{ __html: KEPT_ANSWER_SCRIPT }} />
         {/* Shows nothing: counts that the website was opened, and nothing else. */}

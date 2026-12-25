@@ -129,7 +129,9 @@ describe("only transform and opacity move", () => {
     const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduced).toContain("animation: none !important");
     expect(reduced).toContain("transition: none !important");
-    expect(reduced).toMatch(/\.asp-ph,\s*\.asp-ph\[data-sharp\] \.asp-ph-sharp \{ opacity: 1 !important/);
+    // Without its fades the doorway's photograph and words simply stand there.
+    expect(css).toMatch(/html\[data-door-photo\] \.asp-ph-first \.asp-ph-sharp \{ opacity: 1;/);
+    expect(css).toMatch(/html\[data-door-words\] \.asp-door-copy > \* \{ opacity: 1;/);
   });
 
   it("loads the doorway's portrait and landscape sets by screen width", () => {
