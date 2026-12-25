@@ -59,9 +59,9 @@ writes a word a devotee reads.
 
 ### Design Direction
 
-Light theme first: light aurora gradients, soft lavender, whites, gentle pastels, card-based layouts with soft gradients, clean spacing, rounded corners, subtle shadows, and elegant typography. The overall feel is spiritual, warm, clean, and modern. An opt-in "Warm Evening" dark theme exists (toggle in the header's More ▾ menu); it overrides only the primitive tokens in globals.css. All ambient animation is gated behind prefers-reduced-motion.
+The whole website is light (the owner, 25 December 2026): morning ivory, soft gold and lavender, gentle gradients, clean spacing, rounded corners, subtle shadows, and elegant typography. The overall feel is spiritual, warm, clean, and modern. The dark look exists only behind the moon button in the header ("Warm Evening", `.dark`, kept in localStorage `theme`); the device's own dark setting does not switch it on. All ambient animation is gated behind prefers-reduced-motion.
 
-Cinematic redesign (2026-11, docs/redesign/): every screen opens on a dark scene (#16120c) with the in-flow header — gold face medallion, gold divider, "Ask / Śrīla Prabhupāda" logotype — and light paper sections below. All its styles and keyframes live in `app/redesign.css` (copied from the approved designs in `docs/redesign/designs/`). Rules: animate only transform and opacity, never a CSS filter; grain is the PNG tile `public/images/redesign/grain.png`; no `overflow:hidden` around moving text; everything stops under reduced motion; phone layout below 768 px, desktop/iPad from 768 px. There is no audio anywhere on the site. The wide tab, the filters, the ācārya cards and the answer page's All/Books/Talks/Letters are styled in `app/advanced.css`, which takes every surface and text colour from shared values (`--asp-paper`, `--asp-card`, `--asp-scene…`, `--asp-tab-…`; what is not defined falls back to the dark band). The doorway shows on arrival only, at most once a day per device (localStorage `asp-door-date`), decided before paint into `<html data-door>`; every internal link home carries `?entrance=0`. His Journey, Features and How it works are hidden: 307 to `/` in next.config.ts, out of the sitemap, files kept.
+Cinematic redesign (2026-11, docs/redesign/): every screen opens on a scene with the in-flow header — face medallion (natural colours by day, gold in the evening), gold divider, "Ask / Śrīla Prabhupāda" logotype — and paper sections below. A scene takes its ground, type and lines from the `--asp-scene-…` values at the top of `app/redesign.css` (ivory in `:root`, #16120c in `.dark`; the class name `.asp-dark` now only means "a scene"). Shared styles and keyframes live in `app/redesign.css`, the Ask page's own in `app/ask-home.css`, the verse page's in `app/verse.css`. Large screens (from 1800 px) enlarge the whole page with `--asp-zoom`. Rules: animate only transform and opacity, never a CSS filter; grain is the PNG tile `public/images/redesign/grain.png`; no `overflow:hidden` around moving text; everything stops under reduced motion; phone layout below 768 px, desktop/iPad from 768 px. There is no audio anywhere on the site. The wide tab, the filters, the ācārya cards and the answer page's All/Books/Talks/Letters are styled in `app/advanced.css`, which takes every surface and text colour from shared values (`--asp-paper`, `--asp-card`, `--asp-scene…`, `--asp-tab-…`; what is not defined falls back to the dark band). The doorway shows on arrival only, at most once a day per device (localStorage `asp-door-date`), decided before paint into `<html data-door>`; every internal link home carries `?entrance=0`. His Journey, Features and How it works are hidden: 307 to `/` in next.config.ts, out of the sitemap, files kept.
 
 ### Search pipeline (app/api/search/route.ts)
 
@@ -120,13 +120,19 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 12-site-footer.tsx     (three links: Support the seva · Send feedback · GitHub)
 │   │   │   ├── 13-site-modals.tsx     (provider: seva modal with India/International toggle + one Bug/Idea/General feedback form, mailto submit)
 │   │   │   ├── 14-photo-slot.tsx      (path-addressed photo slot: placeholder until the exact file exists; useImageAvailable for bg swaps)
-│   │   │   ├── 15-brand.tsx           (logo: gold face medallion, divider, foil logotype)
+│   │   │   ├── 15-brand.tsx           (logo: face medallion, divider, foil logotype)
 │   │   │   ├── 16-doorway.tsx         (doorway: landscape/portrait photo sets with film transitions, verse every 9 s, once a day)
 │   │   │   ├── 17-self-typing.tsx     (self-typing questions from public/data/self-typing-questions.json; CSS delays, 2 state changes per question)
 │   │   │   ├── 18-books-tab.tsx       (the wide tab under the question: Śrīla Prabhupāda | the previous ācāryas, button "Advanced"; picture credits)
-│   │   │   ├── 19-ask-home.tsx        (home: doorway + dark hero, search box, bubbles, sample questions, library numbers, trust cards)
+│   │   │   ├── 19-ask-home.tsx        (home: doorway, his photograph in an arch, question box with Enter/Ask/microphone, then 24, 25 and the trust cards)
 │   │   │   ├── 20-advanced-page.tsx   (Advanced: the same question in the ācāryas' books; question and filters stand in the address)
-│   │   │   └── 21-advanced-filters.tsx (Ācārya, Book, Scripture, Kind; one Filters button on the phone; one search when the panel closes)
+│   │   │   ├── 21-advanced-filters.tsx (Ācārya, Book, Scripture, Kind; one Filters button on the phone; one search when the panel closes)
+│   │   │   ├── 22-pop-up.tsx          (the shared window, the browser's own <dialog>; the ten example questions, which only fill the box)
+│   │   │   ├── 23-voice-window.tsx    (the microphone window over 01-use-voice-question)
+│   │   │   ├── 24-library-part.tsx    ("What you are searching": two devotees, the true numbers counting up)
+│   │   │   ├── 25-acharya-scene.tsx   (the river at sunrise, the ācāryas' names and book counts, "Go and find out" → Advanced)
+│   │   │   ├── 26-river-drawing.tsx · 27-devotees-drawing.tsx · 28-count-up.tsx (drawings and the counting number)
+│   │   │   └── 29-header-search.tsx   ("Ask another question" in the header, on the answer and on a verse)
 │   │   ├── results/
 │   │   │   ├── 01-narrative-response.tsx (the answer: prints results.passages first-to-last — lead card, label, words, citation bar; All/Books/Talks/Letters; the best 7 (phone 5) first, one button for the rest; Dig Deeper card, the way to Advanced, disclaimer)
 │   │   │   ├── 02-incomplete-search-warning.tsx (the line that says which part of a search was missing)
@@ -135,7 +141,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 05-search-failure.tsx  (a search that gave no answer, said honestly)
 │   │   │   └── 06-acharya-card.tsx    (one passage of a previous ācārya: writer, place, translator, words)
 │   │   ├── verse/
-│   │   │   └── 01-verse-view.tsx      (interactive reader: toggleable layers, swipe, cross-ref preview)
+│   │   │   ├── 01-verse-view.tsx      (one verse: script, translation, word meanings, purport; swipe; a window for each reference)
+│   │   │   └── 02-verse-acharyas.tsx  (server, streamed after the verse: the previous ācāryas on this verse)
 │   │   ├── layout/03-theme-toggle.tsx (light/warm-evening toggle, used by the site header)
 │   │   ├── search/05-search-progress.tsx
 │   │   └── landing/ · lockscreen/ · overlays/ · feedback/ · search/01-04 (retained earlier generation, unmounted)
@@ -158,6 +165,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 32-voice-question.ts       (asking by voice: when to stop, messages; no browser, no React)
 │   │   ├── 33-advanced-address.ts     (the address of an Advanced page: question and filters, and back)
 │   │   ├── 34-advanced-filters.ts     (the rules of the four filters, used by server and page)
+│   │   ├── 35-ask-page.ts             (what the Ask page says: example questions, the ācāryas' books as counted in the library)
+│   │   ├── 36-verse-commentaries.ts   (the ācāryas' commentaries on one verse, joined in reading order)
 │   │   ├── search-v2/                 # THE SEARCH ENGINE — the only one
 │   │   │   ├── pipeline.ts            (joins every stage)
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
@@ -177,7 +186,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── types/01-search.ts         (shared server↔client search contract + SSE stage events)
 │   │   ├── types/02-advanced.ts       (the same for Advanced; the two contracts share no passage type)
 │   │   └── server/01-lockscreen-images.ts (validated build-time photo discovery + normalization)
-│   ├── hooks/                         (01 asking by voice; 02 asks /api/search and follows the answer, for both searches; prepares the other page's answer ahead)
+│   ├── hooks/                         (01 asking by voice; 02 asks /api/search and follows the answer, for both searches; prepares the other page's answer ahead; 03 says when a part of the page is seen)
 │   ├── types/01-speech.d.ts           (Web Speech API types)
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
 │   ├── search/page.tsx                (dynamic: reads ?q server-side → SearchExperience; noindex)
@@ -185,7 +194,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   ├── fonts/                        (the three fonts, open licence; a build asks no other server)
 │   ├── globals.css                    (design tokens, light + warm-evening themes, motion-safe gating)
 │   ├── advanced.css                   (the wide tab, the filters, the ācārya cards, and the answer page's tabs)
-│   ├── redesign.css                   (every redesign screen's styles + keyframes; reduced-motion block at the end)
+│   ├── redesign.css                   (the colours of both looks, shared styles + keyframes; reduced-motion block at the end)
+│   ├── ask-home.css · verse.css       (only the Ask page and the shared windows; only the page of a verse)
 │   ├── manifest.ts · apple-icon.png   (app icons: gold face medallion on a dark rounded square)
 │   ├── advanced/page.tsx              (dynamic: reads ?q and the filters; without a question it goes home; noindex)
 │   ├── layout.tsx                     (root layout + fonts + JSON-LD + modals provider)

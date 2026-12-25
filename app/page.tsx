@@ -3,8 +3,9 @@
  *
  * The cinematic redesign's home: the doorway (one full-screen photograph that
  * changes every 7 seconds, "Ask / Śrīla Prabhupāda", one rotating verse; tap
- * anywhere to continue), then Ask — the dark hero with the search box, three
- * sample questions, the library numbers and the three trust cards.
+ * anywhere to continue), then Ask — the light hero with the search box and ten
+ * example questions, the library and its numbers, the previous ācāryas by the
+ * river, and the three trust cards.
  *
  * All interaction and motion lives in the AskHome client component.
  * Submitting a question hands off to /search?q=…. Internal links back here

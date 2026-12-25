@@ -2,51 +2,48 @@
  * 19-ask-home.tsx — The home page: the doorway, then Ask (cinematic redesign)
  *
  * Designs: docs/redesign/designs/Ask.dc.html (desktop and iPad) and
- * PhoneAsk.dc.html (phone). The page is only what the design shows: the dark
- * hero (a faint Vṛndāvana deities photo on a slow 24-second zoom, drifting
- * gold and violet glows, a grain tile, and floating light bubbles that are
- * already mid-flight), "Ask / Śrīla Prabhupāda / Nothing added. Nothing
- * invented.", the search box with its travelling gold-and-violet rim and
- * breathing halo, the self-typing questions, three sample questions, the
- * library numbers, the three trust cards, and the footer.
+ * PhoneAsk.dc.html (phone). A light morning scene: his photograph in a temple
+ * arch, "Ask / Śrīla Prabhupāda / Nothing added. Nothing invented.", the search
+ * box with its travelling gold-and-violet rim and breathing halo, the
+ * self-typing questions, a large Ask button, and one button for ten example
+ * questions. Warm Evening shows the same page in the dark.
+ *
+ * Below it: the library with two devotees and its true numbers
+ * (24-library-part.tsx), the previous ācāryas by the river
+ * (25-acharya-scene.tsx), the three trust cards, and the footer.
+ *
+ * Enter or the Ask button goes to /search?q=…. An example question and a spoken
+ * question (23-voice-window.tsx) are only written into the box: the visitor
+ * still presses Enter. Everything behind the doorway waits, paused, until the
+ * doorway opens.
  *
  * The Moments filmstrip, manifesto, 1965 teaser, sample voices and closing door
  * of the previous home (01-cinematic-home.tsx) are kept in that file, unmounted.
- *
- * Submitting goes to /search?q=…; the ācāryas' books open from the answer.
- * Everything behind the doorway waits, paused, until the doorway opens.
  */
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
+import { VOICE_MESSAGES } from "@/app/lib/32-voice-question";
+import { useVoiceQuestion } from "@/app/hooks/01-use-voice-question";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
 import Doorway from "./16-doorway";
 import SelfTyping from "./17-self-typing";
-import { VOICE_MESSAGES } from "@/app/lib/32-voice-question";
-import { useVoiceQuestion } from "@/app/hooks/01-use-voice-question";
-
-const SAMPLE_QUESTIONS = [
-  "What is the purpose of human life?",
-  "How to control the mind?",
-  "What happens after death?",
-];
-
-/* The library numbers the site already shows (36 books, 3,700+ lectures,
-   6,500+ letters) — the same figures as before the redesign. */
-const LIBRARY = [
-  { n: "36", label: "Books", desc: "Bhagavad Gītā, Śrīmad Bhāgavatam, Caitanya Caritāmṛta, Nectar of Devotion, and 32 more titles." },
-  { n: "3,700+", label: "Lectures", desc: "Transcribed lectures, conversations, and morning walks spanning decades of teaching." },
-  { n: "6,500+", label: "Letters", desc: "Personal correspondence and instructions to disciples, friends, and world leaders." },
-];
+import ExampleQuestions from "./22-pop-up";
+import VoiceWindow from "./23-voice-window";
+import LibraryPart from "./24-library-part";
+import AcharyaScene from "./25-acharya-scene";
 
 const TRUST = [
-  { num: "I", title: "His words, not AI's", body: "Answers are woven verbatim from his translations and purports. The search retrieves and connects — it never generates philosophy." },
-  { num: "II", title: "Exact citations, always", body: "Every reference links to its source page — the full verse, synonyms, and complete purport are one click away." },
-  { num: "III", title: "Verified before it renders", body: "Every rendered quote is checked against its source row in the library — nothing paraphrased slips through." },
+  { num: "I", title: "His words, not AI's", body: "You read his own sentences, exactly as printed or recorded. No AI writes, shortens or changes a word." },
+  { num: "II", title: "Exact citations, always", body: "Every passage says where it comes from and links to the exact page, so you can read it in full." },
+  { num: "III", title: "Never mixed up", body: "The previous ācāryas' books open only in their own tab. In conversations you always see who is speaking." },
 ];
+
+/** The spoken words stay in the window this long before they go into the box. */
+const WORDS_STAND_MS = 900;
 
 type Bubble = [left: number, bottom: number, size: number, path: string, dur: number, delay: number, opacity: number, kind: "g" | "l" | "G" | "L"];
 
@@ -74,12 +71,6 @@ const BUBBLES_PHONE: readonly Bubble[] = [
   [92.3, -1.1, 19, "pD", 31.8, -8.6, 0.51, "G"], [13.7, -3.4, 35, "pC", 25.2, -6.2, 0.54, "L"],
   [14.9, -12.9, 32, "pB", 29.6, -13.2, 0.39, "G"],
 ];
-const BUBBLE_FILL: Record<Bubble[7], string> = {
-  g: "radial-gradient(circle, rgba(255,246,222,0.95) 0%, rgba(217,183,106,0.75) 32%, rgba(217,183,106,0) 70%)",
-  l: "radial-gradient(circle, rgba(240,234,255,0.95) 0%, rgba(165,140,240,0.7) 32%, rgba(139,110,224,0) 70%)",
-  G: "radial-gradient(circle, rgba(217,183,106,0.10) 0%, rgba(217,183,106,0.16) 56%, rgba(255,240,205,0.5) 65%, rgba(217,183,106,0) 72%)",
-  L: "radial-gradient(circle, rgba(165,140,240,0.10) 0%, rgba(165,140,240,0.15) 56%, rgba(235,228,255,0.45) 65%, rgba(139,110,224,0) 72%)",
-};
 
 function Bubbles({ list, className }: { list: readonly Bubble[]; className: string }) {
   return (
@@ -96,9 +87,40 @@ function Bubbles({ list, className }: { list: readonly Bubble[]; className: stri
             animation: `asp-bub-${path} ${dur}s cubic-bezier(.37,0,.63,1) ${delay}s infinite`,
           }}
         >
-          <span style={{ opacity, background: BUBBLE_FILL[kind] }} />
+          <span className={`asp-bub-${kind}`} style={{ opacity }} />
         </span>
       ))}
+    </div>
+  );
+}
+
+const ARCH = "M6 268V104C6 56 52 44 110 6c58 38 104 50 104 98v164";
+
+/** His photograph in a temple arch; the lower edge fades into the page. */
+function ArchPortrait() {
+  return (
+    <div className="asp-portrait asp-rise">
+      <span aria-hidden="true" className="asp-portrait-glow" />
+      <svg role="img" aria-label="Śrīla Prabhupāda speaking" viewBox="0 0 220 268">
+        <defs>
+          <clipPath id="asp-portrait-shape"><path d={`${ARCH}z`} /></clipPath>
+          <linearGradient id="asp-portrait-fade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0.7" stopColor="#fff" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <mask id="asp-portrait-mask"><rect width="220" height="268" fill="url(#asp-portrait-fade)" /></mask>
+          <linearGradient id="asp-portrait-gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#b0883a" />
+            <stop offset="0.6" stopColor="#d9b76a" />
+            <stop offset="1" stopColor="#d9b76a" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <g mask="url(#asp-portrait-mask)">
+          <image href="/images/redesign/photos/lecturing.webp" x="-14" y="-4" width="240" height="312" preserveAspectRatio="xMidYMin slice" clipPath="url(#asp-portrait-shape)" />
+        </g>
+        <path d={ARCH} fill="none" stroke="url(#asp-portrait-gold)" strokeWidth="2.4" />
+        <path d="M13 268V106C13 62 56 50 110 15c54 35 97 47 97 91v162" fill="none" stroke="url(#asp-portrait-gold)" strokeOpacity="0.55" />
+      </svg>
     </div>
   );
 }
@@ -108,25 +130,70 @@ export default function AskHome() {
   const [doorOpen, setDoorOpen] = useState(false);
   const [doorShowing, setDoorShowing] = useState(false);
   const [query, setQuery] = useState("");
-  const voice = useVoiceQuestion(setQuery);
-  const listening = voice.state === "listening";
+  const [examples, setExamples] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [heard, setHeard] = useState("");
+  const before = useRef("");
+  const box = useRef<HTMLInputElement>(null);
+
+  const onHeard = useCallback((text: string) => {
+    setQuery(text);
+    setHeard(text);
+  }, []);
+  const voice = useVoiceQuestion(onHeard);
 
   const onDoorOpen = useCallback(() => setDoorOpen(true), []);
   const onDoorShow = useCallback(() => setDoorShowing(true), []);
 
-  const runSearch = useCallback(
-    (q: string) => {
-      const trimmed = q.trim();
-      if (!trimmed) return;
-      router.push(buildSearchHref(trimmed));
-    },
-    [router],
-  );
+  /** Back to the question box, with the cursor behind the last word. */
+  const toTheBox = useCallback(() => {
+    requestAnimationFrame(() => {
+      const input = box.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+  }, []);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    runSearch(query);
+    if (query.trim()) router.push(buildSearchHref(query));
   };
+
+  const pickExample = (question: string) => {
+    voice.settle();
+    setQuery(question);
+    setExamples(false);
+    toTheBox();
+  };
+
+  const speak = () => {
+    if (!speaking) before.current = query;
+    setHeard("");
+    setSpeaking(true);
+    voice.press();
+  };
+
+  const closeVoice = () => {
+    if (voice.state !== "check") {
+      voice.cancel();
+      setQuery(before.current);
+    }
+    setSpeaking(false);
+  };
+
+  // The words are there: let them stand for a moment, then hand them over.
+  useEffect(() => {
+    if (!speaking || voice.state !== "check") return;
+    const timer = window.setTimeout(() => {
+      setSpeaking(false);
+      toTheBox();
+    }, WORDS_STAND_MS);
+    return () => window.clearTimeout(timer);
+  }, [speaking, voice.state, toTheBox]);
+
+  const check = !speaking && voice.state === "check";
+  const filled = query.trim().length > 0;
 
   return (
     <div className="asp-page asp-home">
@@ -134,15 +201,10 @@ export default function AskHome() {
 
       <div className="asp-door-behind" inert={doorShowing && !doorOpen ? true : undefined}>
         <section className="asp-dark asp-ask-hero" aria-label="Ask Śrīla Prabhupāda">
-          <div aria-hidden="true" className="asp-ask-base" />
-          <div aria-hidden="true" className="asp-ask-photo">
-            <div className="asp-ask-photo-img asp-kb" />
-          </div>
-          <div aria-hidden="true" className="asp-layer asp-ask-dim" />
-          <div aria-hidden="true" className="asp-ask-glow-gold asp-drift" />
+          <div aria-hidden="true" className="asp-layer asp-ask-base" />
           <div aria-hidden="true" className="asp-ask-glow-violet asp-drift" />
-          <div aria-hidden="true" className="asp-ask-glow-phone" />
-          <div aria-hidden="true" className="asp-layer asp-ask-shade" />
+          <div aria-hidden="true" className="asp-ask-glow-gold asp-drift" />
+          <div aria-hidden="true" className="asp-ask-foot" />
           <div aria-hidden="true" className="asp-grain" />
           <Bubbles list={BUBBLES_DESKTOP} className="asp-bubs-desk" />
           <Bubbles list={BUBBLES_PHONE} className="asp-bubs-phone" />
@@ -150,7 +212,8 @@ export default function AskHome() {
           <SiteHeader />
 
           <div className="asp-hero">
-            <p className="asp-eyebrow asp-rise">Ask</p>
+            <ArchPortrait />
+            <p className="asp-ask-line asp-rise">Ask</p>
             <h1 className="asp-word asp-rise" style={{ animationDelay: "100ms" }}>
               Śrīla <br className="asp-word-br" />Prabhupāda
             </h1>
@@ -169,6 +232,7 @@ export default function AskHome() {
                     <label htmlFor="asp-q-ask" className="asp-sr">Your question</label>
                     <span className="asp-qwrap">
                       <input
+                        ref={box}
                         id="asp-q-ask"
                         type="search"
                         name="q"
@@ -181,17 +245,10 @@ export default function AskHome() {
                         enterKeyHint="search"
                         maxLength={500}
                       />
-                      <SelfTyping active={doorOpen} hidden={query.length > 0 || listening || voice.state === "writing"} />
+                      <SelfTyping active={doorOpen} hidden={query.length > 0 || speaking} />
                     </span>
                     {voice.available && (
-                      <button
-                        className="asp-mic"
-                        type="button"
-                        aria-label={listening ? "Finish speaking" : "Ask by voice"}
-                        aria-pressed={listening}
-                        aria-busy={voice.state === "writing"}
-                        onClick={voice.press}
-                      >
+                      <button className="asp-mic" type="button" aria-label="Ask by voice" aria-haspopup="dialog" onClick={speak}>
                         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <rect x="9" y="3" width="6" height="11" rx="3" />
                           <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
@@ -211,19 +268,20 @@ export default function AskHome() {
                   </div>
                 </div>
               </div>
-              <p className="asp-voice-note" role="status" aria-live="polite">
-                {/* A phone's box shows only the first words, so the whole question stands here. */}
-                {voice.state === "check" && <span className="asp-voice-heard">{query}</span>}
-                {voice.state === "idle" ? "" : VOICE_MESSAGES[voice.state]}
-              </p>
             </form>
 
-            <div className="asp-chips asp-rise" style={{ animationDelay: "520ms" }}>
-              {SAMPLE_QUESTIONS.map((q) => (
-                <button key={q} type="button" className="asp-chip" onClick={() => runSearch(q)}>
-                  {q}
-                </button>
-              ))}
+            <div className="asp-under asp-rise" style={{ animationDelay: "420ms" }}>
+              <p className="asp-hint" role="status">
+                {/* A phone's box shows only the first words, so the whole spoken question stands here. */}
+                {check && <span className="asp-voice-heard">{query}</span>}
+                {check ? <span>{VOICE_MESSAGES.check}</span> : filled && !speaking ? <span>Now press Enter, or the Ask button.</span> : null}
+              </p>
+              <button type="button" className="asp-ex" aria-haspopup="dialog" onClick={() => setExamples(true)}>
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 6h16M4 12h16M4 18h9" />
+                </svg>
+                Example questions
+              </button>
             </div>
           </div>
 
@@ -235,29 +293,11 @@ export default function AskHome() {
           </div>
         </section>
 
-        <div aria-hidden="true" className="asp-fade" />
-
-        <section aria-labelledby="asp-lib-h" className="asp-lib asp-sec">
-          <div className="asp-wrap">
-            <p className="asp-kicker">The library</p>
-            <h2 id="asp-lib-h" className="asp-h2">
-              Everything he wrote and spoke, <em>searched together.</em>
-            </h2>
-            <div className="asp-g3 asp-stats">
-              {LIBRARY.map((item) => (
-                <div key={item.label} className="asp-stat">
-                  <p className="asp-stat-n">{item.n}</p>
-                  <p className="asp-stat-label">{item.label}</p>
-                  <p className="asp-stat-desc">{item.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        <LibraryPart />
+        <AcharyaScene question={query} />
 
         <section aria-labelledby="asp-trust-h" className="asp-trust asp-sec">
           <div className="asp-wrap">
-            <div className="asp-trust-rule" />
             <h2 id="asp-trust-h" className="asp-h2">
               He wrote every word. <em>We only help you find them.</em>
             </h2>
@@ -275,6 +315,17 @@ export default function AskHome() {
 
         <SiteFooter showName />
       </div>
+
+      {examples && <ExampleQuestions onPick={pickExample} onClose={() => setExamples(false)} />}
+      {speaking && (
+        <VoiceWindow
+          state={voice.state}
+          words={heard}
+          onFinish={voice.press}
+          onAgain={speak}
+          onClose={closeVoice}
+        />
+      )}
     </div>
   );
 }

@@ -14,14 +14,13 @@
  */
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
 import SearchLoader from "./10-search-loader";
 import BooksTab from "./18-books-tab";
-import ThemeToggle from "../layout/03-theme-toggle";
+import HeaderSearch from "./29-header-search";
 import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-narrative-response";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import DigDeeperPage, { type DigSource } from "../results/03-cinematic-dig-deeper";
@@ -33,22 +32,12 @@ import type { SearchResults } from "@/app/lib/types/01-search";
 
 const DIG_HASH = "#dig-deeper";
 
-function SearchIcon({ color = "currentColor", size = 18 }: { color?: string; size?: number }) {
-  return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-3.5-3.5" />
-    </svg>
-  );
-}
-
 export default function SearchExperience({ q }: { q: string }) {
   const router = useRouter();
   const { phase, failureKind, stage, answer: results, retry } =
     useAnswerStream<SearchResults>(answerSearchParams(q));
   // The ācāryas' passages are searched beside his, so that Advanced opens at once.
   useEffect(() => { prepareAnswer(advancedSearchParams(q)); }, [q]);
-  const [followUp, setFollowUp] = useState("");
   const [digOpen, setDigOpen] = useState(false);
   const [digSource, setDigSource] = useState<DigSource | null>(null);
   const [view, setView] = useState<AnswerView>(FIRST_VIEW);
@@ -118,11 +107,6 @@ export default function SearchExperience({ q }: { q: string }) {
 
   const showAnswer = (phase === "ready" || phase === "completing") && !!results;
 
-  const submitFollowUp = (e: FormEvent) => {
-    e.preventDefault();
-    onSearch(followUp);
-  };
-
   if (showAnswer && results && digOpen) {
     return (
       <DigDeeperPage
@@ -136,28 +120,6 @@ export default function SearchExperience({ q }: { q: string }) {
       />
     );
   }
-
-  const headerRight = (
-    <>
-      <form className="asp-hsearch" role="search" aria-label="Ask another question" onSubmit={submitFollowUp}>
-        <SearchIcon color="rgba(255,248,232,0.75)" />
-        <label htmlFor="asp-q-answer" className="asp-sr">Ask another question</label>
-        <input
-          id="asp-q-answer"
-          type="search"
-          value={followUp}
-          onChange={(e) => setFollowUp(e.target.value)}
-          placeholder="Ask another question"
-          autoComplete="off"
-          enterKeyHint="search"
-        />
-      </form>
-      <Link className="asp-hicon" href="/?entrance=0" aria-label="Ask another question">
-        <SearchIcon />
-      </Link>
-      <ThemeToggle variant="scene" />
-    </>
-  );
 
   return (
     <div className="asp-page search-experience">
@@ -192,7 +154,7 @@ export default function SearchExperience({ q }: { q: string }) {
             <div aria-hidden="true" className="asp-answer-glow-phone" />
             <div aria-hidden="true" className="asp-grain asp-grain-10" />
 
-            <SiteHeader right={headerRight} />
+            <SiteHeader right={<HeaderSearch id="asp-q-answer" />} />
 
             <div className="asp-answer-head asp-sec">
               {/* The devotee's own question. There is no AI title. */}

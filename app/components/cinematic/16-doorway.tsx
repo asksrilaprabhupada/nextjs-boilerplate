@@ -3,9 +3,11 @@
  *
  * Designs: docs/redesign/designs/Main.dc.html (desktop and iPad) and
  * PhoneEntry.dc.html (phone). One full-screen photograph that changes every
- * 7 seconds with a 2.6-second film-style transition, "Ask" and "Śrīla
- * Prabhupāda" at the bottom centre, a thin gold rule, and one verse in small
- * italic with its speaker and source in gold. No button: a tap or click
+ * 7 seconds with a slow, still 2.6-second film-style transition (nothing
+ * trembles), "Ask" and "Śrīla Prabhupāda" at the bottom centre in a soft light,
+ * a thin gold rule, and one verse in small italic with its speaker and source in
+ * gold. The photographs keep to the upper part of the screen, so the words never
+ * lie over a face. Ivory by day, dark in Warm Evening. No button: a tap or click
  * anywhere (or Enter / Space) opens the site.
  *
  * Photos: the landscape set shows from 768 px up, the portrait set below. Each
@@ -41,34 +43,38 @@ interface Slide {
   position: string;
   grade: string;
   blend: "soft-light" | "multiply";
+  edge?: boolean;
 }
 
 const GRADE_WARM = "linear-gradient(165deg, rgba(255,176,90,0.55), rgba(140,70,20,0.45))";
 const GRADE_TEAL = "linear-gradient(180deg, rgba(0,105,125,0.55), rgba(255,140,60,0.45))";
 const GRADE_ROSE = "linear-gradient(170deg, rgba(255,150,175,0.5), rgba(95,45,100,0.5))";
 const GRADE_VIOLET = "linear-gradient(160deg, rgba(139,110,224,0.6), rgba(255,200,120,0.35))";
-const GRADE_SEPIA = "linear-gradient(170deg, rgba(196,150,90,0.45), rgba(120,80,40,0.4))";
+const GRADE_SEPIA = "linear-gradient(170deg, rgba(255,222,160,0.6), rgba(255,196,120,0.4))";
 const P = "/images/redesign/photos/";
+
+/* `edge`: the print has a dark border, so the picture is drawn a little larger
+   than its frame and the border falls outside it. */
 
 /** Desktop and iPad: focus pull, light leak, push-through, exposure bloom, lens flare. */
 const LANDSCAPE: readonly Slide[] = [
-  { src: `${P}with-disciples.webp`, position: "center 28%", grade: GRADE_WARM, blend: "soft-light" },
-  { src: `${P}vrindavan-deities.webp`, position: "56% 32%", grade: GRADE_TEAL, blend: "soft-light" },
-  { src: `${P}new-york-1965.webp`, position: "70% 38%", grade: GRADE_ROSE, blend: "soft-light" },
-  { src: `${P}jaladuta-1965.webp`, position: "center 50%", grade: GRADE_VIOLET, blend: "soft-light" },
-  { src: `${P}morning-walk.webp`, position: "48% 40%", grade: GRADE_SEPIA, blend: "multiply" },
+  { src: `${P}with-disciples.webp`, position: "center 26%", grade: GRADE_WARM, blend: "soft-light", edge: true },
+  { src: `${P}vrindavan-deities.webp`, position: "50% 92%", grade: GRADE_TEAL, blend: "soft-light" },
+  { src: `${P}new-york-1965.webp`, position: "50% 74%", grade: GRADE_ROSE, blend: "soft-light" },
+  { src: `${P}jaladuta-1965.webp`, position: "50% 60%", grade: GRADE_VIOLET, blend: "soft-light" },
+  { src: `${P}morning-walk.webp`, position: "50% 100%", grade: GRADE_SEPIA, blend: "soft-light" },
 ];
 
-/** Phone: soft dissolve, light leak, push, bloom, dip to black, lens flare. */
+/** Phone: soft dissolve, light leak, push, bloom, dip, lens flare. */
 const PORTRAIT: readonly Slide[] = [
-  { src: `${P}folded-hands.webp`, position: "50% 18%", grade: GRADE_WARM, blend: "soft-light" },
-  { src: `${P}with-disciples.webp`, position: "53% 28%", grade: GRADE_TEAL, blend: "soft-light" },
-  { src: `${P}lecturing.webp`, position: "45% 22%", grade: GRADE_ROSE, blend: "soft-light" },
-  { src: `${P}vrindavan-deities.webp`, position: "57% 30%", grade: GRADE_VIOLET, blend: "soft-light" },
-  { src: `${P}paris.webp`, position: "50% 28%", grade: GRADE_SEPIA, blend: "multiply" },
+  { src: `${P}folded-hands.webp`, position: "50% 0%", grade: GRADE_WARM, blend: "soft-light" },
+  { src: `${P}with-disciples.webp`, position: "66% 20%", grade: GRADE_TEAL, blend: "soft-light", edge: true },
+  { src: `${P}lecturing.webp`, position: "55% 10%", grade: GRADE_ROSE, blend: "soft-light" },
+  { src: `${P}vrindavan-deities.webp`, position: "55% 50%", grade: GRADE_VIOLET, blend: "soft-light" },
+  { src: `${P}paris.webp`, position: "30% 30%", grade: GRADE_SEPIA, blend: "soft-light" },
   {
     src: `${P}new-york-1965.webp`,
-    position: "72% 40%",
+    position: "30% 50%",
     grade: "radial-gradient(ellipse 80% 70% at 60% 30%, rgba(255,215,130,0.6), rgba(70,40,15,0.5))",
     blend: "soft-light",
   },
@@ -101,6 +107,7 @@ function SlideLayer({ slide, className, image, first }: { slide: Slide; classNam
     <div className={`asp-ph ${className}${first ? " asp-ph-first" : ""}`}>
       <div
         className="asp-ph-img"
+        data-edge={slide.edge ? "" : undefined}
         style={{ backgroundImage: image ? `url("${slide.src}")` : undefined, backgroundPosition: slide.position }}
       />
       <div className="asp-ph-grade" style={{ background: slide.grade, mixBlendMode: slide.blend }} />
@@ -213,21 +220,17 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
       <div className="asp-door" role="dialog" aria-modal="true" aria-label="Ask Śrīla Prabhupāda">
         <div aria-hidden="true" className="asp-layer" style={{ overflow: "hidden" }}>
           <div className="asp-door-set asp-door-set-L">
-            <div className="asp-weave">
-              {LANDSCAPE.map((slide, i) => (
-                <SlideLayer key={slide.src} slide={slide} className={`asp-Lp${i}`} first={i === 0} image={i > 0 && loadRest("L")} />
-              ))}
-            </div>
+            {LANDSCAPE.map((slide, i) => (
+              <SlideLayer key={slide.src} slide={slide} className={`asp-Lp${i}`} first={i === 0} image={i > 0 && loadRest("L")} />
+            ))}
             <div className="asp-fx asp-fx-leak asp-Lleak" />
             <div className="asp-fx asp-fx-bloom asp-Lbloom" />
             <div className="asp-fx asp-fx-flare asp-Lflare" />
           </div>
           <div className="asp-door-set asp-door-set-P">
-            <div className="asp-weave">
-              {PORTRAIT.map((slide, i) => (
-                <SlideLayer key={slide.src} slide={slide} className={`asp-Pp${i}`} first={i === 0} image={i > 0 && loadRest("P")} />
-              ))}
-            </div>
+            {PORTRAIT.map((slide, i) => (
+              <SlideLayer key={slide.src} slide={slide} className={`asp-Pp${i}`} first={i === 0} image={i > 0 && loadRest("P")} />
+            ))}
             <div className="asp-fx asp-fx-leak asp-Pleak" />
             <div className="asp-fx asp-fx-bloom asp-Pbloom" />
             <div className="asp-fx asp-fx-flare asp-Pflare" />
@@ -242,6 +245,7 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
         <p className="asp-sr">Photographs of Śrīla Prabhupāda.</p>
 
         <div className="asp-door-copy">
+          <div aria-hidden="true" className="asp-door-light asp-in"><span /></div>
           <div style={{ padding: "2px 0" }}>
             <p className="asp-door-ask asp-up1">Ask</p>
           </div>
@@ -250,7 +254,6 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
           </div>
           <div aria-hidden="true" className="asp-door-rule asp-rule-grow" />
           <div className="asp-door-verse asp-in">
-            <div aria-hidden="true" className="asp-door-quote">“</div>
             <div className="asp-door-verses" aria-live="off">
               {VERSES.map((v, i) => {
                 const isCur = i === verse.cur;

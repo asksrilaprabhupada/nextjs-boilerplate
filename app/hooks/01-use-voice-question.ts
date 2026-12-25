@@ -232,10 +232,18 @@ export function useVoiceQuestion(onText: (text: string) => void) {
     else askBrowser();
   }, [state, record, askBrowser]);
 
+  /** The window is closed: let go of the microphone and forget what was said. */
+  const cancel = useCallback(() => {
+    dropNow.current?.();
+    dropNow.current = null;
+    stopNow.current = null;
+    setState("idle");
+  }, []);
+
   /** The visitor types or asks: the note under the box has done its work. */
   const settle = useCallback(() => {
     setState((now) => (now === "listening" || now === "writing" ? now : "idle"));
   }, []);
 
-  return { state, available, press, settle };
+  return { state, available, press, settle, cancel };
 }

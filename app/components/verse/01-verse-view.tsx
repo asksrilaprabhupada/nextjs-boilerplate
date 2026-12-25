@@ -1,276 +1,234 @@
 /**
- * 01-verse-view.tsx — Interactive verse reader (client)
+ * 01-verse-view.tsx — One verse, to be read slowly (client)
  *
- * Renders the canonical VedaBase hierarchy (citation → Devanāgarī → IAST
- * transliteration → word-for-word synonyms → translation → purport) with each
- * layer independently toggleable. Supports swipe / arrow navigation to the
- * previous & next verse, an "Open in Vedabase" link, and inline cross-reference
- * previews. The static shell is server-rendered by the parent RSC; this child
- * owns only the interactions. Verbatim text is never altered.
+ * From the approved design canvas (screens "Verse" and "Phone verse"). At the
+ * top, on the light scene: the verse before and after, the reference, the verse
+ * in its own script and in Roman letters. Below, on paper: the translation, the
+ * word meanings and the purport; then, in a card of its own, the previous
+ * ācāryas on this verse (02-verse-acharyas.tsx, handed in by the page, because it
+ * is read on the server after the verse stands).
+ *
+ * A swipe to the left or right turns to the next verse or the one before.
+ * A reference written in the text opens a small window with that verse. The
+ * stored words are never altered.
  */
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type TouchEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { EASE } from "@/app/lib/11-motion";
-import type { VerseData } from "@/app/lib/30-verse";
+import SiteHeader from "../cinematic/11-site-header";
+import SiteFooter from "../cinematic/12-site-footer";
+import { CloseButton, PopUp } from "../cinematic/22-pop-up";
+import HeaderSearch from "../cinematic/29-header-search";
+import CitationBar, { citeFor, type CitablePassage } from "../results/04-citation-bar";
+import { buildSearchHref } from "@/app/lib/22-search-navigation";
+import { verseNumberOf, type VerseData } from "@/app/lib/30-verse";
 
 const REF_RE = /\[?\b(BG|Bg|SB|CC|Cc|NOI|ISO|BS|Bs)\.?\s+((?:Ādi|Adi|Madhya|Antya|\d+)[.\s])?(\d+)[.\s](\d+(?:[–-]\d+)?)\]?/g;
 
-type Layer = "deva" | "syn" | "trans" | "purport";
+const passageOf = (verse: VerseData): CitablePassage => ({
+  type: "verse",
+  reference: verse.cite || verse.reference,
+  url: verse.url,
+  bookId: verse.id.split("/")[0],
+  book: verse.bookTitle,
+  label: verse.reference,
+  speaker: null,
+  speakerUnidentified: false,
+  recipient: null,
+  date: null,
+  location: null,
+});
 
-export default function VerseView({ verse }: { verse: VerseData }) {
-  const { previousId: prevId, nextId } = verse;
+function wordMeanings(synonyms: string | null): { term: string; meaning: string }[] {
+  return (synonyms ?? "")
+    .split(";")
+    .map((entry) => {
+      const text = entry.trim();
+      const parts = text.includes("—") ? text.split("—") : text.split("-");
+      const mark = text.includes("—") ? "—" : "-";
+      return { term: parts[0].trim(), meaning: parts.slice(1).join(mark).trim() };
+    })
+    .filter((entry) => entry.term);
+}
+
+function Neighbour({ id, side }: { id: string | null; side: "before" | "next" }) {
+  if (!id) return <span className="asp-vs-turn" aria-hidden="true" />;
+  const number = verseNumberOf(id);
+  const name = side === "before" ? "Verse before" : "Next verse";
+  return (
+    <Link className="asp-vs-turn" href={`/verse/${id}`} aria-label={number ? `${name}, ${number}` : name}>
+      {side === "before" ? `‹ ${number || "Before"}` : `${number || "Next"} ›`}
+    </Link>
+  );
+}
+
+interface Preview {
+  ref: string;
+  state: "loading" | "ready" | "missing";
+  verse?: VerseData;
+}
+
+export default function VerseView({ verse, acharyas }: { verse: VerseData; acharyas?: ReactNode }) {
   const router = useRouter();
-  const [layers, setLayers] = useState<Record<Layer, boolean>>({ deva: true, syn: true, trans: true, purport: true });
-  const [xref, setXref] = useState<{ loading: boolean; verse: VerseData | null; ref: string } | null>(null);
-  const touchX = useRef<number | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
 
-  const synonymEntries = verse.synonyms
-    ? verse.synonyms.split(";").map((entry) => {
-        const em = entry.trim().split("—");
-        if (em.length >= 2) return { term: em[0].trim(), meaning: em.slice(1).join("—").trim() };
-        const dash = entry.trim().split("-");
-        if (dash.length >= 2) return { term: dash[0].trim(), meaning: dash.slice(1).join("-").trim() };
-        return { term: entry.trim(), meaning: "" };
-      }).filter((e) => e.term)
-    : [];
+  const title = citeFor(passageOf(verse));
+  const meanings = wordMeanings(verse.synonyms);
+  const length = verse.translation?.length ?? 0;
 
-  const go = (targetId: string | null) => { if (targetId) router.push(`/verse/${targetId}`); };
-
-  const onTouchStart = (e: React.TouchEvent) => { touchX.current = e.touches[0].clientX; };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    if (touchX.current == null) return;
-    const dx = e.changedTouches[0].clientX - touchX.current;
-    touchX.current = null;
-    if (Math.abs(dx) < 60) return;
-    if (dx < 0) go(nextId); else go(prevId);
+  const onTouchStart = (e: TouchEvent) => {
+    touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || preview) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    // Scrolling a page is never quite straight, so only a clear swipe counts.
+    if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    const id = dx < 0 ? verse.nextId : verse.previousId;
+    if (id) router.push(`/verse/${id}`);
   };
 
-  const openXref = async (ref: string) => {
-    setXref({ loading: true, verse: null, ref });
+  const openPreview = async (ref: string) => {
+    setPreview({ ref, state: "loading" });
+    let found: Preview = { ref, state: "missing" };
     try {
-      const r = await fetch(`/api/verse?ref=${encodeURIComponent(ref)}`);
-      setXref({ loading: false, verse: r.ok ? await r.json() : null, ref });
+      const response = await fetch(`/api/verse?ref=${encodeURIComponent(ref)}`);
+      if (response.ok) found = { ref, state: "ready", verse: (await response.json()) as VerseData };
     } catch {
-      setXref({ loading: false, verse: null, ref });
+      // The window says that the verse could not be loaded.
     }
+    // Closed in the meantime, or another one opened: this answer is not wanted.
+    setPreview((now) => (now?.ref === ref ? found : now));
   };
 
   const withRefs = (text: string): ReactNode[] => {
     const out: ReactNode[] = [];
     let last = 0;
-    let m: RegExpExecArray | null;
-    REF_RE.lastIndex = 0;
-    while ((m = REF_RE.exec(text)) !== null) {
-      if (m.index > last) out.push(text.slice(last, m.index));
-      const refText = m[0].replace(/[[\]]/g, "").trim();
+    for (const match of text.matchAll(REF_RE)) {
+      if (match.index > last) out.push(text.slice(last, match.index));
+      const ref = match[0].replace(/[[\]]/g, "").trim();
       out.push(
-        <button key={`${m.index}-${refText}`} type="button" className="xref" onClick={() => openXref(refText)}>{refText}</button>,
+        <button key={match.index} type="button" className="asp-vs-ref" onClick={() => openPreview(ref)}>{ref}</button>,
       );
-      last = m.index + m[0].length;
+      last = match.index + match[0].length;
     }
     if (last < text.length) out.push(text.slice(last));
     return out;
   };
 
-  const toggle = (l: Layer) => setLayers((s) => ({ ...s, [l]: !s[l] }));
-  const LAYER_LABELS: [Layer, string][] = [["deva", "Devanāgarī"], ["syn", "Synonyms"], ["trans", "Translation"], ["purport", "Purport"]];
-
   return (
-    <div className="verse-page" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      <div className="verse-wrap">
-        {/* Top bar: back + prev/next */}
-        <div className="verse-bar">
-          <Link href="/?entrance=0" className="verse-back">← Back</Link>
-          <div className="verse-nav">
-            <button type="button" onClick={() => go(prevId)} disabled={!prevId} aria-label="Previous verse">←</button>
-            <button type="button" onClick={() => go(nextId)} disabled={!nextId} aria-label="Next verse">→</button>
+    <div className="asp-page" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <section className="asp-dark" aria-label="The verse">
+        <div aria-hidden="true" className="asp-layer asp-answer-hero-base" />
+        <div aria-hidden="true" className="asp-answer-glow-gold asp-drift" />
+        <div aria-hidden="true" className="asp-answer-glow-violet asp-drift" />
+        <div aria-hidden="true" className="asp-answer-glow-phone" />
+        <div aria-hidden="true" className="asp-grain asp-grain-10" />
+
+        <SiteHeader right={<HeaderSearch id="asp-q-verse" />} />
+
+        <div className="asp-vs-head asp-sec" key={verse.id}>
+          <div className="asp-vs-top" data-long={title.length > 9 ? "true" : undefined}>
+            <Neighbour id={verse.previousId} side="before" />
+            <p className="asp-vs-place asp-rise">
+              <span>{verse.bookTitle}</span>
+              {verse.chapterLine && <span>{verse.chapterLine}</span>}
+            </p>
+            <h1 className="asp-vs-h1 asp-rise">{title}</h1>
+            <Neighbour id={verse.nextId} side="next" />
           </div>
+          {verse.note && <p className="asp-vs-note">{verse.note}</p>}
+          {verse.sanskrit && (
+            <p
+              className="asp-vs-script font-deva asp-rise"
+              lang={/[\u0980-\u09ff]/.test(verse.sanskrit) ? "bn" : "sa"}
+              style={{ animationDelay: "100ms" }}
+            >
+              {verse.sanskrit}
+            </p>
+          )}
+          {verse.transliteration && (
+            <p className="asp-vs-roman asp-rise" style={{ animationDelay: "180ms" }}>{verse.transliteration}</p>
+          )}
         </div>
+        <div aria-hidden="true" className="asp-answer-fade asp-vs-fade" />
+      </section>
 
-        {/* Layer toggles */}
-        <div className="layer-toggles" role="group" aria-label="Show or hide layers">
-          {LAYER_LABELS.map(([key, label]) => (
-            <button key={key} type="button" className={`layer-chip${layers[key] ? " on" : ""}`} aria-pressed={layers[key]} onClick={() => toggle(key)}>
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <motion.article
-          key={verse.id}
-          className="verse-card"
-          initial={{ opacity: 0, y: 12, scale: 0.99 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.4, ease: EASE.decelerate }}
-        >
-          <div className="verse-scripture">{verse.bookTitle}</div>
-          <h1 className="verse-citation">{verse.reference}</h1>
-          {verse.chapterLine && <p className="verse-chapter-title">{verse.chapterLine}</p>}
-          {verse.note && <p className="verse-provenance">{verse.note}</p>}
-
-          {layers.deva && verse.sanskrit && (
-            <p className="verse-deva font-deva">{verse.sanskrit}</p>
+      <main className="asp-answer-main asp-sec">
+        <div className="asp-answer-col">
+          {verse.translation && (
+            <section className="asp-vs-part" aria-labelledby="asp-vs-translation">
+              <h2 id="asp-vs-translation" className="asp-vs-label">Translation</h2>
+              <p className="asp-vs-translation" data-size={length > 900 ? "long" : length > 420 ? "medium" : undefined}>
+                {withRefs(verse.translation)}
+              </p>
+              <CitationBar passage={passageOf(verse)} copyText={verse.translation} />
+            </section>
           )}
 
-          {layers.deva && verse.transliteration && (
-            <p className="verse-translit iast">{verse.transliteration}</p>
-          )}
-
-          {layers.syn && synonymEntries.length > 0 && (
-            <section className="verse-section">
-              <SectionLabel text="Synonyms" />
-              <div className="synonyms">
-                {synonymEntries.map((entry, i) => (
-                  <span key={i} className="syn-entry">
-                    <Link className="syn-term font-deva" href={`/search?q=${encodeURIComponent(entry.term)}`}>{entry.term}</Link>
-                    {entry.meaning && <span className="syn-gloss"> — {entry.meaning}</span>}
-                    {i < synonymEntries.length - 1 && <span className="syn-sep">; </span>}
-                  </span>
+          {meanings.length > 0 && (
+            <section className="asp-vs-part" aria-labelledby="asp-vs-words">
+              <h2 id="asp-vs-words" className="asp-vs-label">Word meanings</h2>
+              <ul className="asp-vs-words">
+                {meanings.map(({ term, meaning }, i) => (
+                  <li key={i}>
+                    <Link href={buildSearchHref(term)} prefetch={false} aria-label={`Search for ${term}`}>{term}</Link>
+                    {meaning && <span> — {meaning}</span>}
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
           )}
 
-          {layers.trans && verse.translation && (
-            <section className="verse-section">
-              <SectionLabel text="Translation" />
-              <p className="verse-translation">{withRefs(verse.translation)}</p>
-            </section>
-          )}
-
-          {layers.purport && verse.purports.map((purport) => (
-            <section className="verse-section" key={purport.label}>
-              <SectionLabel text={purport.label} />
-              <div className="verse-purport">
-                {purport.paragraphs.map((para, i) => <p key={i}>{withRefs(para)}</p>)}
+          {verse.purports.map((purport, n) => (
+            <section className="asp-vs-part" key={n} aria-labelledby={`asp-vs-purport-${n}`}>
+              <h2 id={`asp-vs-purport-${n}`} className="asp-vs-label">{purport.label.replace(" · ", " by ")}</h2>
+              <div className="asp-vs-purport">
+                {purport.paragraphs.map((paragraph, i) => <p key={i}>{withRefs(paragraph)}</p>)}
               </div>
             </section>
           ))}
 
-          {verse.url && (
-            <a className="verse-vedabase" href={verse.url} target="_blank" rel="noopener noreferrer">Open in Vedabase ↗</a>
+          {!verse.translation && verse.url && (
+            <p className="asp-vs-part">
+              <a className="asp-btn-ghost" href={verse.url} target="_blank" rel="noopener noreferrer">Read on Vedabase ↗</a>
+            </p>
           )}
-        </motion.article>
 
-        {/* Prev/next footer */}
-        <div className="verse-foot-nav">
-          <button type="button" onClick={() => go(prevId)} disabled={!prevId}>← Previous verse</button>
-          <button type="button" onClick={() => go(nextId)} disabled={!nextId}>Next verse →</button>
+          {acharyas}
+
+          <p className="asp-vs-end">Ask senior devotees when something is unclear.</p>
         </div>
-      </div>
+      </main>
+      <SiteFooter />
 
-      {/* Cross-reference preview */}
-      <AnimatePresence>
-        {xref && (
-          <>
-            <motion.div className="xref-scrim" onClick={() => setXref(null)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
-            <motion.div className="xref-sheet" role="dialog" aria-label={`${xref.ref} preview`}
-              initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: 0.28, ease: EASE.decelerate }}>
-              <div className="xref-head">
-                <span className="xref-chip">{xref.ref}</span>
-                <button className="xref-close" onClick={() => setXref(null)} aria-label="Close preview">&times;</button>
-              </div>
-              {xref.loading ? (
-                <p className="xref-muted">Loading…</p>
-              ) : xref.verse ? (
-                <>
-                  <div className="passage-label" style={{ marginBottom: 10 }}>
-                    <span>{xref.verse.reference} · Translation</span>
-                    {xref.verse.note && <span className="passage-label-note">{xref.verse.note}</span>}
-                  </div>
-                  {xref.verse.translation && <p className="xref-translation">{xref.verse.translation}</p>}
-                  <div className="xref-actions">
-                    <Link className="verse-vedabase" href={`/verse/${xref.verse.id}`} onClick={() => setXref(null)}>Read this verse →</Link>
-                    {xref.verse.url && <a className="verse-vedabase" href={xref.verse.url} target="_blank" rel="noopener noreferrer">Open in Vedabase ↗</a>}
-                  </div>
-                </>
-              ) : (
-                <p className="xref-muted">Couldn&rsquo;t load that reference.</p>
-              )}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      <style jsx>{`
-        .verse-page { min-height: 100vh; }
-        .verse-wrap { max-width: 680px; margin: 0 auto; padding: 96px clamp(20px, 4vw, 40px) 80px; }
-        .verse-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-        .verse-back { font-family: var(--font-body), sans-serif; font-size: 14px; font-weight: 500; color: var(--accent-strong); text-decoration: none; }
-        .verse-back:hover { text-decoration: underline; }
-        .verse-nav { display: flex; gap: 8px; }
-        .verse-nav button { width: 40px; height: 40px; border-radius: var(--radius-full); border: 1px solid var(--border-hair); background: var(--surface-raised); color: var(--ink-muted); cursor: pointer; font-size: 16px; transition: border-color var(--dur-2) var(--ease-standard), color var(--dur-2) var(--ease-standard); }
-        .verse-nav button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-strong); }
-        .verse-nav button:disabled { opacity: 0.35; cursor: default; }
-
-        .layer-toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
-        .layer-chip { font-family: var(--font-body), sans-serif; font-size: 0.8rem; font-weight: 500; padding: 6px 14px; min-height: 34px; border-radius: var(--radius-full); border: 1px solid var(--border-hair); background: var(--surface-raised); color: var(--ink-subtle); cursor: pointer; transition: all var(--dur-2) var(--ease-standard); }
-        .layer-chip.on { background: var(--accent-tint); border-color: transparent; color: var(--accent-strong); }
-        .layer-chip:active { transform: scale(0.97); }
-
-        .verse-card { background: var(--surface-raised); border: 1px solid var(--border-hair); border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); padding: clamp(24px, 4vw, 40px); }
-        .verse-scripture { font-family: var(--font-body), sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-subtle); text-align: center; margin-bottom: 10px; }
-        .verse-citation { font-family: var(--font-display), Georgia, serif; font-size: clamp(1.5rem, 3.4vw, 1.9rem); font-weight: 600; color: var(--ink-strong); text-align: center; letter-spacing: -0.01em; margin: 0; }
-        .verse-chapter-title { font-family: var(--font-display), Georgia, serif; font-size: 1.05rem; font-style: italic; color: var(--ink-muted); text-align: center; margin: 6px 0 0; }
-        .verse-provenance { font-family: var(--font-body), sans-serif; font-size: 12px; font-style: italic; color: var(--ink-subtle); text-align: center; margin: 8px 0 0; }
-
-        .verse-deva { font-size: 1.2rem; line-height: 2; font-weight: 500; color: var(--ink-strong); text-align: center; margin: 28px 0 0; }
-        .verse-translit { font-family: var(--font-display), Georgia, serif; font-size: 1.05rem; color: var(--ink-muted); line-height: 1.8; text-align: center; margin: 12px 0 0; }
-
-        .verse-section { margin-top: 32px; }
-        .synonyms { margin-top: 12px; font-size: 0.95rem; line-height: 1.9; color: var(--ink-muted); }
-        .syn-term { font-size: 0.95rem; font-weight: 600; color: var(--accent-strong); text-decoration: none; }
-        .syn-term:hover { text-decoration: underline; }
-        .syn-gloss { color: var(--ink-muted); }
-        .syn-sep { color: var(--ink-subtle); }
-
-        .verse-translation { font-family: var(--font-display), Georgia, serif; font-size: 1.25rem; font-weight: 600; line-height: 1.55; color: var(--ink-strong); margin-top: 12px; }
-        .verse-purport { margin-top: 12px; font-size: var(--type-body-size); line-height: 1.75; color: var(--ink); }
-        .verse-purport p { margin: 0 0 16px; }
-        .verse-purport p:last-child { margin-bottom: 0; }
-
-        .xref { display: inline; background: none; border: none; padding: 0; font: inherit; color: var(--accent-strong); font-weight: 600; cursor: pointer; }
-        .xref:hover { text-decoration: underline; }
-
-        .verse-vedabase { display: inline-block; margin-top: 24px; font-family: var(--font-body), sans-serif; font-size: 0.9rem; font-weight: 600; color: var(--accent-strong); text-decoration: none; }
-        .verse-vedabase:hover { text-decoration: underline; }
-
-        .verse-foot-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
-        .verse-foot-nav button { font-family: var(--font-body), sans-serif; font-size: 0.85rem; font-weight: 500; color: var(--ink-muted); background: none; border: none; cursor: pointer; padding: 8px 0; }
-        .verse-foot-nav button:hover:not(:disabled) { color: var(--accent-strong); }
-        .verse-foot-nav button:disabled { opacity: 0.35; cursor: default; }
-
-        .xref-scrim { position: fixed; inset: 0; z-index: 200; background: color-mix(in srgb, var(--ink-strong) 32%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
-        .xref-sheet { position: fixed; z-index: 201; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); max-height: 80vh; overflow-y: auto; background: var(--surface-raised); border: 1px solid var(--border-hair); border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); padding: var(--space-5); }
-        .xref-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
-        .xref-chip { font-family: var(--font-body), sans-serif; font-size: 0.78rem; font-weight: 600; color: var(--accent-strong); background: var(--accent-tint); padding: 3px 11px; border-radius: var(--radius-full); }
-        .xref-close { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border-hair); background: transparent; color: var(--ink-muted); font-size: 20px; cursor: pointer; line-height: 1; }
-        .xref-translation { font-family: var(--font-display), Georgia, serif; font-size: 1.15rem; line-height: 1.5; color: var(--ink-strong); margin: 0; }
-        .xref-actions { display: flex; gap: var(--space-4); margin-top: var(--space-4); }
-        .xref-actions .verse-vedabase { margin-top: 0; }
-        .xref-muted { color: var(--ink-muted); font-size: 0.95rem; }
-        @media (max-width: 640px) {
-          .xref-sheet { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: 100%; max-height: 85vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-        }
-      `}</style>
-    </div>
-  );
-}
-
-function SectionLabel({ text }: { text: string }) {
-  return (
-    <div className="section-label-row">
-      <span className="section-label-line" />
-      <span className="section-label-text">{text}</span>
-      <style jsx>{`
-        .section-label-row { display: flex; align-items: center; gap: 10px; }
-        .section-label-line { width: 20px; height: 2px; background: var(--accent); border-radius: 1px; opacity: 0.55; }
-        .section-label-text { font-family: var(--font-body), sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-subtle); }
-      `}</style>
+      {preview && (
+        <PopUp labelledBy="asp-vs-preview" className="asp-vs-preview" onClose={() => setPreview(null)}>
+          <div className="asp-pop-head">
+            <h2 id="asp-vs-preview">{preview.verse?.reference ?? preview.ref}</h2>
+            <CloseButton onClose={() => setPreview(null)} />
+          </div>
+          <div className="asp-vs-preview-body" aria-live="polite">
+            {preview.state === "loading" && <p className="asp-vs-preview-line">One moment…</p>}
+            {preview.state === "missing" && <p className="asp-vs-preview-line">This verse could not be opened here.</p>}
+            {preview.verse && (
+              <>
+                {preview.verse.note && <p className="asp-vs-preview-line">{preview.verse.note}</p>}
+                {preview.verse.translation && <p className="asp-vs-preview-words">{preview.verse.translation}</p>}
+                <Link className="asp-btn-ghost" href={`/verse/${preview.verse.id}`} onClick={() => setPreview(null)}>
+                  Open this verse
+                </Link>
+              </>
+            )}
+          </div>
+        </PopUp>
+      )}
     </div>
   );
 }

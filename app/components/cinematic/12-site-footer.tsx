@@ -13,7 +13,8 @@ const GITHUB_URL = "https://github.com/asksrilaprabhupada/nextjs-boilerplate";
 
 export default function SiteFooter({ showName = false }: { showName?: boolean }) {
   const { openModal } = useSiteModals();
-  const year = new Date().getFullYear();
+  // The year the site opens to everyone, and from then on the current one.
+  const year = Math.max(2027, new Date().getFullYear());
 
   return (
     <footer className="asp-foot">

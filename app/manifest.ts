@@ -15,8 +15,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Search Śrīla Prabhupāda's books, lectures and letters. Nothing added. Nothing invented.",
     start_url: "/",
     display: "standalone",
-    background_color: "#16120c",
-    theme_color: "#16120c",
+    background_color: "#fbf8f1",
+    theme_color: "#fbf8f1",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

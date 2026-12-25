@@ -6,18 +6,25 @@
  * app defaults to the light theme; a no-flash script in layout.tsx applies a
  * saved dark choice before paint.
  *
- * `variant="scene"` is the redesign's header button: a 40 px light-on-dark
- * circle (app/redesign.css .asp-hdr-btn) with the design's moon icon.
+ * `variant="scene"` is the redesign's header button: a 40 px circle
+ * (app/redesign.css .asp-hdr-btn) with the design's moon icon.
  */
 "use client";
 
 import { useEffect, useState } from "react";
 
+/** The phone browser's own bar takes the colour of the page's first screen. */
+function tintBrowserBar(dark: boolean) {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#16120c" : "#fbf8f1");
+}
+
 export default function ThemeToggle({ variant = "default" }: { variant?: "default" | "scene" }) {
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
+    const now = document.documentElement.classList.contains("dark");
+    setDark(now);
+    tintBrowserBar(now);
   }, []);
 
   const toggle = () => {
@@ -25,6 +32,7 @@ export default function ThemeToggle({ variant = "default" }: { variant?: "defaul
     document.documentElement.classList.toggle("dark", next);
     try { localStorage.setItem("theme", next ? "dark" : "light"); } catch { /* ignore */ }
     setDark(next);
+    tintBrowserBar(next);
   };
 
   if (variant === "scene") {

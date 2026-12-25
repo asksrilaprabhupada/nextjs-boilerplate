@@ -4,6 +4,15 @@ The owner designed and approved a new look for the site in a design canvas. This
 
 Read this whole file before you change anything.
 
+## Changed on 25 December 2026: the website is light
+
+The owner: "convert the entire page from darkmode to light mode". Every screen is now morning ivory with gold and violet. The dark look described below lives on only behind the moon button (Warm Evening). Where a sentence below says "dark", read it as the evening look.
+
+- The colours of both looks are the `--asp-scene-…` values at the top of `app/redesign.css`. Use them; do not write a ground or type colour into a screen.
+- `designs/Ask`, `PhoneAsk`, `Main`, `PhoneEntry` and `Logo` are the light versions. Pictures named `/_blob/…` in them live in the design canvas; the website uses `public/images/redesign/`. The other files here still show the earlier dark look. Their light versions stand only in the canvas, because they hold pages from books that are not free to copy into this repository.
+- The Ask page was redrawn (section 3 is history): his photograph in an arch, a larger Ask button, ten example questions in a window that only fill the box, a microphone window, "What you are searching" with two devotees and the true numbers, and the river at sunrise with the previous ācāryas and "Go and find out". See `app/ask-home.css` and `app/components/cinematic/19` and `22` to `28`.
+- The page of a single verse has the same look (`app/verse.css`, `app/components/verse/`), and ends with what the previous ācāryas wrote on that verse.
+
 ## What is in this folder
 
 - `designs/*.dc.html`: the approved screens. Each file is HTML with inline styles, a `<style>` block inside `<helmet>`, and a small script. Copy colours, sizes, spacing, fonts, shadows and animations from them **exactly**.
