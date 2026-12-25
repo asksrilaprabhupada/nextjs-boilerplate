@@ -23,10 +23,10 @@
  * .asp-dark is from the first redesign and now only means "a scene".
  * The parts that exist only on the Ask page are in app/ask-home.css.
  *
- * The two text-gradient animations the owner asked for by name (the logotype
- * glint "asp-foil" and the doorway title "asp-shine") and the letters' gold →
- * ink settle are kept as designed: small, text-only, and stopped by reduced
- * motion.
+ * The logotype glint "asp-foil", which the owner asked for by name, and the
+ * letters' gold → ink settle are kept as designed: small, text-only, and stopped
+ * by reduced motion. The shine on the doorway title is a second colouring of the
+ * same letters that comes and goes (opacity), so the title itself stands still.
  */
 
 :root {
@@ -559,9 +559,11 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   touch-action: none;
   overscroll-behavior: none;
   top: 0;
-  right: 0;
   bottom: 0;
   left: 0;
+  /* Not "right: 0": the scrollbar that comes back when the doorway opens would
+     make it narrower, and the photograph would jump while it fades. */
+  width: 100vw;
   z-index: 1000;
   min-height: 100%;
   background: var(--asp-scene);
@@ -576,8 +578,13 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 @media (max-width: 767px) { .asp-door-set-L { display: none; } }
 @media (min-width: 768px) { .asp-door-set-P { display: none; } }
 
+/* NOTHING IN THE DOORWAY MOVES: it animates opacity and nothing else. No
+   transform, no size, no background position (tests/doorway.test.ts). */
+@keyframes asp-melt { from { opacity: 0; } to { opacity: 1; } }
+
 /* The photographs fill the upper four fifths; the name and the verse stand on
-   the ground below them, so no word ever covers a face. */
+   the ground below them, so no word ever covers a face. A photograph melts in
+   out of focus (its soft form is in the page) and then comes into focus. */
 .asp-ph {
   position: absolute;
   top: 0;
@@ -586,10 +593,7 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   left: 0;
   overflow: hidden;
   isolation: isolate;
-  opacity: 0;
-  will-change: transform, opacity;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+  animation: asp-melt 2.6s cubic-bezier(0.4, 0, 0.3, 1) both;
 }
 .asp-ph-img {
   position: absolute;
@@ -600,193 +604,39 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   background-size: cover;
   background-repeat: no-repeat;
 }
+.asp-ph-sharp { opacity: 0; }
+.asp-ph[data-sharp] .asp-ph-sharp { animation: asp-melt 3s cubic-bezier(0.4, 0, 0.3, 1) 1.2s both; }
+.asp-ph-first[data-sharp] .asp-ph-sharp { animation-duration: 2.2s; animation-delay: 0.3s; }
 /* This scan carries the black edge of its negative: drawn a little larger, the
    edge stays outside the frame. */
 .asp-ph-img[data-edge] { top: -4%; right: -4%; bottom: -4%; left: -4%; }
-.asp-ph-grade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.asp-ph-grade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; mix-blend-mode: soft-light; }
 /* The first photo loads at once — but only the one this screen width shows. */
 @media (min-width: 768px) {
-  .asp-door-set-L .asp-ph-first .asp-ph-img { background-image: url("/images/redesign/photos/with-disciples.webp"); }
+  .asp-door-set-L .asp-ph-first .asp-ph-sharp { background-image: url("/images/redesign/photos/with-disciples.webp"); }
 }
 @media (max-width: 767px) {
-  .asp-door-set-P .asp-ph-first .asp-ph-img { background-image: url("/images/redesign/photos/folded-hands.webp"); }
+  .asp-door-set-P .asp-ph-first .asp-ph-sharp { background-image: url("/images/redesign/photos/folded-hands.webp"); }
 }
 
-/* Landscape set: 35 s for five photographs. A photograph only fades in and grows
-   by 4.5% while it stands, at one even speed: nothing pushes, drifts or shakes. */
-@keyframes asp-Lp0 {
-  0% { opacity: 1; transform: scale(1); }
-  26.857% { opacity: 1; transform: scale(1.045); }
-  26.886% { opacity: 0; transform: scale(1.045); }
-  99.971% { opacity: 0; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1); }
+/* A warm light that passes over the photograph while it changes. */
+@keyframes asp-door-pass {
+  0%, 100% { opacity: 0; }
+  38% { opacity: 1; }
 }
-@keyframes asp-Lp1 {
-  0% { opacity: 0; transform: scale(1); }
-  20% { opacity: 0; transform: scale(1); }
-  26.857% { opacity: 1; transform: scale(1.01149); }
-  46.857% { opacity: 1; transform: scale(1.045); }
-  46.886% { opacity: 0; transform: scale(1.045); }
-  100% { opacity: 0; transform: scale(1); }
+.asp-door-pass {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 85% 75% at 50% 34%, rgba(255, 236, 196, 0.62), rgba(255, 214, 150, 0.3) 48%, rgba(255, 214, 150, 0) 100%);
+  animation: asp-door-pass 4.4s ease-in-out both;
 }
-@keyframes asp-Lp2 {
-  0% { opacity: 0; transform: scale(1); }
-  40% { opacity: 0; transform: scale(1); }
-  46.857% { opacity: 1; transform: scale(1.01149); }
-  66.857% { opacity: 1; transform: scale(1.045); }
-  66.886% { opacity: 0; transform: scale(1.045); }
-  100% { opacity: 0; transform: scale(1); }
-}
-@keyframes asp-Lp3 {
-  0% { opacity: 0; transform: scale(1); }
-  60% { opacity: 0; transform: scale(1); }
-  66.857% { opacity: 1; transform: scale(1.01149); }
-  86.857% { opacity: 1; transform: scale(1.045); }
-  86.886% { opacity: 0; transform: scale(1.045); }
-  100% { opacity: 0; transform: scale(1); }
-}
-@keyframes asp-Lp4 {
-  0% { opacity: 1; transform: scale(1.03351); }
-  6.857% { opacity: 0; transform: scale(1.045); }
-  6.886% { opacity: 0; transform: scale(1); }
-  80% { opacity: 0; transform: scale(1); }
-  86.857% { opacity: 1; transform: scale(1.01149); }
-  100% { opacity: 1; transform: scale(1.03351); }
-}
-@keyframes asp-Lleak {
-  0% { opacity: 0; transform: translate3d(-35%, 0, 0); }
-  20% { opacity: 0; transform: translate3d(-35%, 0, 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  23.714% { opacity: 0.85; transform: translate3d(0, 0, 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  27.429% { opacity: 0; transform: translate3d(35%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(35%, 0, 0); }
-}
-@keyframes asp-Lbloom {
-  0% { opacity: 0; transform: scale(1); }
-  60% { opacity: 0; transform: scale(1); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  63.12% { opacity: 0.92; transform: scale(1.06); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  67.429% { opacity: 0; transform: scale(1.12); }
-  100% { opacity: 0; transform: scale(1.12); }
-}
-@keyframes asp-Lflare {
-  0% { opacity: 0; transform: translate3d(-60%, 0, 0); }
-  80% { opacity: 0; transform: translate3d(-60%, 0, 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  83.714% { opacity: 1; transform: translate3d(0, 0, 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  87.429% { opacity: 0; transform: translate3d(60%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(60%, 0, 0); }
-}
-.asp-Lp0 { animation: asp-Lp0 35s linear -4s infinite; }
-.asp-Lp1 { animation: asp-Lp1 35s linear -4s infinite; }
-.asp-Lp2 { animation: asp-Lp2 35s linear -4s infinite; }
-.asp-Lp3 { animation: asp-Lp3 35s linear -4s infinite; }
-.asp-Lp4 { animation: asp-Lp4 35s linear -4s infinite; }
-.asp-Lleak { animation: asp-Lleak 35s linear -4s infinite; }
-.asp-Lbloom { animation: asp-Lbloom 35s linear -4s infinite; }
-.asp-Lflare { animation: asp-Lflare 35s linear -4s infinite; }
-
-/* Portrait set: 42 s for six photographs, in the same calm way. */
-@keyframes asp-Pp0 {
-  0% { opacity: 1; transform: scale(1); }
-  22.381% { opacity: 1; transform: scale(1.045); }
-  22.405% { opacity: 0; transform: scale(1.045); }
-  99.976% { opacity: 0; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1); }
-}
-@keyframes asp-Pp1 {
-  0% { opacity: 0; transform: scale(1); }
-  16.667% { opacity: 0; transform: scale(1); }
-  22.381% { opacity: 1; transform: scale(1.01149); }
-  39.048% { opacity: 1; transform: scale(1.045); }
-  39.071% { opacity: 0; transform: scale(1.045); }
-  100% { opacity: 0; transform: scale(1); }
-}
-@keyframes asp-Pp2 {
-  0% { opacity: 0; transform: scale(1); }
-  33.333% { opacity: 0; transform: scale(1); }
-  39.048% { opacity: 1; transform: scale(1.01149); }
-  55.714% { opacity: 1; transform: scale(1.045); }
-  55.738% { opacity: 0; transform: scale(1.045); }
-  100% { opacity: 0; transform: scale(1); }
-}
-@keyframes asp-Pp3 {
-  0% { opacity: 0; transform: scale(1); }
-  50% { opacity: 0; transform: scale(1); }
-  55.714% { opacity: 1; transform: scale(1.01149); }
-  72.381% { opacity: 1; transform: scale(1.045); }
-  72.405% { opacity: 0; transform: scale(1.045); }
-  100% { opacity: 0; transform: scale(1); }
-}
-@keyframes asp-Pp4 {
-  0% { opacity: 0; transform: scale(1); }
-  66.667% { opacity: 0; transform: scale(1); }
-  72.381% { opacity: 1; transform: scale(1.01149); }
-  89.048% { opacity: 1; transform: scale(1.045); }
-  89.071% { opacity: 0; transform: scale(1.045); }
-  100% { opacity: 0; transform: scale(1); }
-}
-@keyframes asp-Pp5 {
-  0% { opacity: 1; transform: scale(1.03351); }
-  5.714% { opacity: 0; transform: scale(1.045); }
-  5.738% { opacity: 0; transform: scale(1); }
-  83.333% { opacity: 0; transform: scale(1); }
-  89.048% { opacity: 1; transform: scale(1.01149); }
-  100% { opacity: 1; transform: scale(1.03351); }
-}
-@keyframes asp-Pleak {
-  0% { opacity: 0; transform: translate3d(-35%, 0, 0); }
-  16.667% { opacity: 0; transform: translate3d(-35%, 0, 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  19.762% { opacity: 0.85; transform: translate3d(0, 0, 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  22.857% { opacity: 0; transform: translate3d(35%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(35%, 0, 0); }
-}
-@keyframes asp-Pbloom {
-  0% { opacity: 0; transform: scale(1); }
-  50% { opacity: 0; transform: scale(1); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  52.6% { opacity: 0.92; transform: scale(1.06); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  56.19% { opacity: 0; transform: scale(1.12); }
-  100% { opacity: 0; transform: scale(1.12); }
-}
-@keyframes asp-Pflare {
-  0% { opacity: 0; transform: translate3d(-60%, 0, 0); }
-  83.333% { opacity: 0; transform: translate3d(-60%, 0, 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  86.429% { opacity: 1; transform: translate3d(0, 0, 0); animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  89.524% { opacity: 0; transform: translate3d(60%, 0, 0); }
-  100% { opacity: 0; transform: translate3d(60%, 0, 0); }
-}
-.asp-Pp0 { animation: asp-Pp0 42s linear -4s infinite; }
-.asp-Pp1 { animation: asp-Pp1 42s linear -4s infinite; }
-.asp-Pp2 { animation: asp-Pp2 42s linear -4s infinite; }
-.asp-Pp3 { animation: asp-Pp3 42s linear -4s infinite; }
-.asp-Pp4 { animation: asp-Pp4 42s linear -4s infinite; }
-.asp-Pp5 { animation: asp-Pp5 42s linear -4s infinite; }
-.asp-Pleak { animation: asp-Pleak 42s linear -4s infinite; }
-.asp-Pbloom { animation: asp-Pbloom 42s linear -4s infinite; }
-.asp-Pflare { animation: asp-Pflare 42s linear -4s infinite; }
-
-.asp-fx { position: absolute; z-index: 3; opacity: 0; mix-blend-mode: screen; pointer-events: none; will-change: transform, opacity; }
-.asp-fx-leak {
-  top: -10%;
-  left: -10%;
-  width: 120%;
-  height: 120%;
-  background: radial-gradient(ellipse 45% 70% at 30% 45%, rgba(255, 120, 40, 0.75), rgba(255, 120, 40, 0) 60%),
-    radial-gradient(ellipse 35% 55% at 55% 60%, rgba(255, 190, 90, 0.6), rgba(255, 190, 90, 0) 65%),
-    radial-gradient(ellipse 30% 45% at 75% 30%, rgba(214, 70, 90, 0.35), rgba(214, 70, 90, 0) 70%);
-}
-.asp-fx-bloom {
-  top: -30%;
-  left: -30%;
-  width: 160%;
-  height: 160%;
-  background: radial-gradient(ellipse 40% 40% at 53% 42%, rgba(255, 248, 230, 0.95), rgba(255, 226, 170, 0.55) 45%, rgba(255, 226, 170, 0) 100%);
-}
-.asp-fx-flare {
-  left: -20%;
-  right: -20%;
-  top: 38%;
-  height: 140px;
-  background: radial-gradient(ellipse 50% 6% at 50% 50%, rgba(255, 255, 255, 0.95), rgba(170, 200, 255, 0.55) 40%, rgba(170, 200, 255, 0) 100%),
-    radial-gradient(ellipse 18% 45% at 50% 50%, rgba(255, 214, 150, 0.55), rgba(255, 214, 150, 0) 100%);
-}
+.dark .asp-door-pass { background: radial-gradient(ellipse 85% 75% at 50% 34%, rgba(214, 160, 84, 0.42), rgba(150, 96, 40, 0.22) 48%, rgba(150, 96, 40, 0) 100%); }
 
 .asp-door-scrim { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
 /* --door-veil is the ground the words stand on, laid over the photograph. */
@@ -799,44 +649,9 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 .dark .asp-door-scrim-2 { background: radial-gradient(90% 46% at 50% 92%, rgba(77, 60, 34, 0.6), rgba(77, 60, 34, 0) 78%); }
 .asp-door .asp-grain { z-index: 4; opacity: 0.07; }
 
-@keyframes asp-sweep {
-  0% { transform: translateX(-80%); }
-  55%, 100% { transform: translateX(260%); }
-}
-.asp-sweep {
-  position: absolute;
-  z-index: 4;
-  top: -30%;
-  left: 0;
-  width: 60%;
-  height: 160%;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgba(255, 250, 236, 0) 0%, rgba(255, 250, 236, 0.12) 30%, rgba(255, 250, 236, 0.34) 50%, rgba(255, 250, 236, 0.12) 70%, rgba(255, 250, 236, 0) 100%);
-  animation: asp-sweep 11s ease-in-out infinite;
-}
-
-.dark .asp-sweep { opacity: 0.36; }
-
-@keyframes asp-up {
-  from { opacity: 0; transform: translate3d(0, 40%, 0); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes asp-shine {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 100% 50%; }
-}
-@keyframes asp-rule {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-@keyframes asp-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.asp-up1 { animation: asp-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both; }
-.asp-shine { animation: asp-up 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both, asp-shine 16s ease-in-out 1.6s infinite alternate; }
-.asp-rule-grow { animation: asp-rule 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.9s both; }
-.asp-in { animation: asp-in 1.1s ease 1.1s both; }
+/* The light at the foot of the screen breathes, like a lamp. */
+@keyframes asp-door-breathe { from { opacity: 0.55; } to { opacity: 1; } }
+.asp-door-scrim-2 { animation: asp-door-breathe 7s ease-in-out infinite alternate; }
 
 .asp-door-copy {
   position: relative;
@@ -850,6 +665,10 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   text-align: center;
   pointer-events: none;
 }
+/* The words come when their fonts are here, so they never shift on the screen. */
+.asp-door-copy > * { opacity: 0; }
+.asp-door-copy[data-ready] > * { opacity: 1; transition: opacity 1.8s ease 0.2s; }
+.asp-door-copy[data-ready] > .asp-door-verses { transition-delay: 0.9s; }
 /* A soft light of the ground behind the name, where it still meets the photograph. */
 .asp-door-light { position: relative; width: 0; height: 0; }
 .asp-door-light span {
@@ -892,22 +711,36 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   letter-spacing: -0.02em;
   line-height: 1.08;
   padding-bottom: 0.06em;
-  background-image: linear-gradient(100deg, #2b2112 0%, #8a6414 22%, #2b2112 40%, #51409a 58%, #a2771f 78%, #2b2112 100%);
-  background-size: 300% 100%;
+  background-image: linear-gradient(100deg, #2b2112 6%, #4a3a86 54%, #a2771f 98%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-.dark .asp-door-title { background-image: linear-gradient(100deg, #fff8e8 0%, #f3dfa6 22%, #fff8e8 40%, #e6dcff 58%, #d9b76a 78%, #fff8e8 100%); }
+/* The shine: the same letters in gold, coming and going over the first ones. */
+.asp-door-title::after {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  background-image: linear-gradient(100deg, #8a6414 4%, #b98a2c 34%, #2b2112 62%, #51409a 98%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: asp-melt 8s ease-in-out 2s infinite alternate both;
+}
+.dark .asp-door-title::after { background-image: linear-gradient(100deg, #d9b76a 4%, #f3dfa6 34%, #fff8e8 62%, #c7b8fb 98%); }
+.dark .asp-door-title { background-image: linear-gradient(100deg, #fff8e8 10%, #e6dcff 52%, #d9b76a 96%); }
 .asp-door-rule {
   width: 120px;
   height: 1px;
   margin: 0.4vh auto 1.6vh;
   background: linear-gradient(90deg, rgba(var(--asp-hairline), 0), rgba(var(--asp-hairline), 0.9), rgba(var(--asp-hairline), 0));
 }
-.asp-door-verse { position: relative; max-width: min(92vw, 152vh, 2600px); margin: 0 auto; }
-.asp-door-verses { display: grid; }
-.asp-v { grid-area: 1 / 1; align-self: end; opacity: 0; }
+.asp-door-verses { display: grid; max-width: min(92vw, 152vh, 2600px); margin: 0 auto; }
+/* A verse goes first, then the next one comes, in the same place. */
+.asp-v { grid-area: 1 / 1; align-self: end; opacity: 0; transition: opacity 1s ease; }
+.asp-v[data-on] { opacity: 1; transition: opacity 1.8s ease 1.9s; }
 .asp-v-text {
   margin: 0;
   font-family: var(--asp-serif);
@@ -923,6 +756,7 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   font-weight: 600;
   letter-spacing: 0.24em;
   text-transform: uppercase;
+  text-wrap: balance;
   color: var(--asp-scene-gold);
 }
 .asp-hit {
@@ -952,7 +786,7 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   .asp-door-ask::after { width: 40px; }
   .asp-door-title { font-size: 38px; }
   .asp-door-rule { margin: 6px auto 14px; }
-  .asp-door-verse { max-width: 640px; }
+  .asp-door-verses { max-width: 640px; }
   .asp-v-text { font-size: 16px; text-wrap: wrap; }
   .asp-v-src { margin-top: 16px; font-size: 11px; }
 }
@@ -1805,17 +1639,12 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
   .asp-glint,
   .asp-cta-glint,
   .asp-medal-glint,
-  .asp-sweep,
-  .asp-scrollcue-line,
-  .asp-fx { display: none !important; }
+  .asp-scrollcue-line { display: none !important; }
   /* The doorway rests on its first photograph. */
-  .asp-Lp0,
-  .asp-Pp0 { opacity: 1 !important; transform: none !important; }
-  .asp-door .asp-up1,
-  .asp-door .asp-shine,
-  .asp-door .asp-in,
+  .asp-ph,
+  .asp-ph[data-sharp] .asp-ph-sharp { opacity: 1 !important; }
+  .asp-door-title::after { display: none; }
   .asp-rise { opacity: 1 !important; transform: none !important; }
-  .asp-rule-grow { transform: none !important; }
   .asp-ch { opacity: 1 !important; transform: none !important; }
   .asp-tw-line[data-phase="out"] { opacity: 1; transform: none; }
   /* The sun is already up, and still. */

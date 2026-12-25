@@ -15,7 +15,7 @@ import sitemap from "@/app/sitemap";
 import entrance from "@/public/data/entrance-quotes.json";
 import lineage from "@/public/data/lineage.json";
 import questions from "@/public/data/self-typing-questions.json";
-import { DOORWAY_DATE_KEY, DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
+import { DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
 
 const ROOT = process.cwd();
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -123,19 +123,15 @@ describe("only transform and opacity move", () => {
     const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduced).toContain("animation: none !important");
     expect(reduced).toContain("transition: none !important");
-    expect(reduced).toMatch(/\.asp-Lp0,\s*\.asp-Pp0 \{ opacity: 1 !important/);
+    expect(reduced).toMatch(/\.asp-ph,\s*\.asp-ph\[data-sharp\] \.asp-ph-sharp \{ opacity: 1 !important/);
   });
 
   it("loads the doorway's portrait and landscape sets by screen width", () => {
     expect(CSS).toContain("@media (max-width: 767px) { .asp-door-set-L { display: none; } }");
     expect(CSS).toContain("@media (min-width: 768px) { .asp-door-set-P { display: none; } }");
     // The first photo of each set is fetched only under its own width rule…
-    expect(CSS).toMatch(/@media \(min-width: 768px\) \{\s*\.asp-door-set-L \.asp-ph-first \.asp-ph-img \{ background-image: url\("\/images\/redesign\/photos\/with-disciples\.webp"\)/);
-    expect(CSS).toMatch(/@media \(max-width: 767px\) \{\s*\.asp-door-set-P \.asp-ph-first \.asp-ph-img \{ background-image: url\("\/images\/redesign\/photos\/folded-hands\.webp"\)/);
-    // …and the rest only for the set the screen shows, after the first paint.
-    const door = read("app/components/cinematic/16-doorway.tsx");
-    expect(door).toContain('image={i > 0 && loadRest("L")}');
-    expect(door).toContain('image={i > 0 && loadRest("P")}');
+    expect(CSS).toMatch(/@media \(min-width: 768px\) \{\s*\.asp-door-set-L \.asp-ph-first \.asp-ph-sharp \{ background-image: url\("\/images\/redesign\/photos\/with-disciples\.webp"\)/);
+    expect(CSS).toMatch(/@media \(max-width: 767px\) \{\s*\.asp-door-set-P \.asp-ph-first \.asp-ph-sharp \{ background-image: url\("\/images\/redesign\/photos\/folded-hands\.webp"\)/);
   });
 });
 
@@ -212,37 +208,22 @@ describe("hidden pages and the way to Advanced", () => {
 });
 
 describe("when the doorway shows", () => {
-  function decide(pathname: string, search: string, stored?: string) {
+  function decide(pathname: string, search: string) {
     const attrs: Record<string, string> = {};
-    const store = new Map<string, string>(stored ? [[DOORWAY_DATE_KEY, stored]] : []);
     const fakeDocument = { documentElement: { setAttribute: (key: string, value: string) => { attrs[key] = value; } } };
-    const fakeStorage = {
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => { store.set(key, value); },
-    };
-    new Function("location", "document", "localStorage", "URLSearchParams", DOORWAY_DECISION_SCRIPT)(
-      { pathname, search },
-      fakeDocument,
-      fakeStorage,
-      URLSearchParams,
-    );
-    return { door: attrs["data-door"], stored: store.get(DOORWAY_DATE_KEY) };
+    new Function("location", "document", "URLSearchParams", DOORWAY_DECISION_SCRIPT)({ pathname, search }, fakeDocument, URLSearchParams);
+    return attrs["data-door"];
   }
-  const now = new Date();
-  const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
 
-  it("shows on the first arrival of the day and remembers the date", () => {
-    expect(decide("/", "")).toEqual({ door: "show", stored: today });
-  });
-
-  it("shows at most once a day per device", () => {
-    expect(decide("/", "", today).door).toBe("skip");
-    expect(decide("/", "", "1999-1-1").door).toBe("show");
+  it("shows every time somebody arrives at the front page", () => {
+    expect(decide("/", "")).toBe("show");
+    expect(decide("/", "?utm_source=letter")).toBe("show");
+    expect(DOORWAY_DECISION_SCRIPT).not.toContain("localStorage");
   });
 
   it("is skipped by ?entrance=0 and never runs off the home page", () => {
-    expect(decide("/", "?entrance=0").door).toBe("skip");
-    expect(decide("/search", "?q=x").door).toBeUndefined();
+    expect(decide("/", "?entrance=0")).toBe("skip");
+    expect(decide("/search", "?q=x")).toBeUndefined();
   });
 });
 

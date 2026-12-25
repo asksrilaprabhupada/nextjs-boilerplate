@@ -726,20 +726,30 @@
   transition: background 220ms, border-color 220ms;
 }
 .asp-ac:hover { background: var(--river-card-lit); border-color: rgba(217, 183, 106, 0.6); }
-.asp-ac[aria-pressed="true"] { background: var(--river-card-on); border-color: var(--river-card-on-line); }
 .asp-ac > svg { flex-shrink: 0; width: 34px; height: 53px; transform-origin: 50% 80%; transition: opacity 1100ms ease, transform 1100ms cubic-bezier(0.16, 1, 0.3, 1); }
 [data-wait="true"] .asp-ac > svg { opacity: 0; transform: scale(0.6); }
 .asp-ac > span { min-width: 0; }
 .asp-ac-n { display: block; font-family: var(--asp-serif); font-weight: 500; font-size: 50px; line-height: 1.05; font-variant-numeric: lining-nums tabular-nums; }
 .asp-ac-name { display: block; margin-top: 4px; font-size: 15.5px; line-height: 1.35; color: var(--river-soft); overflow-wrap: anywhere; }
-.asp-ac-books { margin-top: 14px; min-height: 224px; padding: 30px 36px; border-radius: 20px; background: var(--river-panel); border: 1px solid rgba(var(--asp-hairline), 0.28); }
-.asp-ac-books h4 { margin: 0; font-family: var(--asp-serif); font-weight: 600; font-size: 30px; line-height: 1.15; color: var(--river-gold); }
-.asp-ac-books p { margin: 14px 0 0; font-size: 16.5px; line-height: 1.6; color: var(--river-soft); }
-.asp-ac-books b { font-weight: 600; color: var(--river-ink); }
-.asp-ac-rest { margin: 10px auto 0; max-width: 96ch; text-align: center; font-size: 16.5px; line-height: 1.75; color: var(--river-text); }
-.asp-ac-books + .asp-ac-rest { margin-top: 40px; }
-.asp-ac-rest b { font-weight: 600; color: var(--river-gold); }
-.asp-ac-how { margin: 18px auto 0; text-align: center; font-size: 14px; line-height: 1.6; color: var(--river-muted); }
+.asp-wall-more { margin-top: 30px; text-align: center; }
+
+/* The window with an ācārya's books. Its title and its foot stay; the list
+   between them scrolls. */
+.asp-bk { max-width: 860px; }
+.asp-bk[open] { display: flex; flex-direction: column; overflow: hidden; }
+/* One height for every ācārya, so nothing jumps on the way to the next one. */
+.asp-bk-paged { height: min(680px, calc(100% - 48px)); }
+.asp-bk .asp-pop-sub { margin-bottom: 0; }
+.asp-bk-scroll { flex: 1 1 auto; min-height: 0; margin-top: 14px; padding: 0 16px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--pop-line); }
+.asp-bk-scroll:focus { outline: none; }
+.asp-bk-scroll:focus-visible { outline: 2px solid var(--asp-scene-focus); outline-offset: -2px; border-radius: 6px; }
+.asp-bk .asp-bk-kind { margin: 24px 0 4px; text-align: left; font-family: var(--asp-sans); font-weight: 600; font-size: 13px; line-height: 1.4; letter-spacing: 0.14em; text-transform: uppercase; color: var(--asp-scene-gold); }
+.asp-bk-books { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+.asp-bk-books li { padding: 11px 0; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; border-bottom: 1px solid rgba(var(--asp-hairline), 0.22); font-family: var(--asp-serif); font-weight: 500; font-size: 21px; line-height: 1.25; color: var(--asp-scene-ink); }
+.asp-bk-books li > span:first-child { min-width: 0; overflow-wrap: break-word; }
+.asp-bk-vol { flex-shrink: 0; font-family: var(--asp-sans); font-weight: 400; font-size: 14px; color: var(--ask-text); }
+.asp-bk-note { margin: 20px 0 6px; font-size: 14px; line-height: 1.55; color: var(--ask-text); }
+.asp-bk-foot { flex-shrink: 0; padding: 14px 16px 0; display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--pop-line); }
 
 /* ───────────────────────── the promise ───────────────────────── */
 
@@ -875,11 +885,14 @@
   .asp-ac > svg { width: 24px; height: 38px; }
   .asp-ac-n { font-size: 34px; }
   .asp-ac-name { font-size: 13.5px; }
-  .asp-ac-books { margin-top: 8px; min-height: 300px; padding: 20px 18px; }
-  .asp-ac-books h4 { font-size: 24px; }
-  .asp-ac-books p { margin-top: 12px; font-size: 15px; }
-  .asp-ac-rest { font-size: 15px; }
-  .asp-ac-books + .asp-ac-rest { margin-top: 28px; }
+  .asp-wall-more { margin-top: 22px; }
+  .asp-bk-paged { height: 82%; }
+  .asp-bk-scroll { padding: 0 10px; margin-top: 10px; }
+  .asp-bk .asp-bk-kind { margin-top: 18px; font-size: 12px; }
+  .asp-bk-books { grid-template-columns: minmax(0, 1fr); }
+  .asp-bk-books li { padding: 9px 0; font-size: 19px; }
+  .asp-bk-vol { font-size: 13.5px; }
+  .asp-bk-foot { padding: 12px 10px 0; }
 
   .asp-trust { padding-top: 56px; padding-bottom: 72px; }
   .asp-trust .asp-h2 { font-size: 34px; }

@@ -61,7 +61,7 @@ writes a word a devotee reads.
 
 The whole website is light (the owner, 25 December 2026): morning ivory, soft gold and lavender, gentle gradients, clean spacing, rounded corners, subtle shadows, and elegant typography. The overall feel is spiritual, warm, clean, and modern. The dark look exists only behind the moon button in the header ("Warm Evening", `.dark`, kept in localStorage `theme`); the device's own dark setting does not switch it on. All ambient animation is gated behind prefers-reduced-motion.
 
-Cinematic redesign (2026-11, docs/redesign/): every screen opens on a scene with the in-flow header — face medallion (natural colours by day, gold in the evening), gold divider, "Ask / Śrīla Prabhupāda" logotype — and paper sections below. A scene takes its ground, type and lines from the `--asp-scene-…` values at the top of `app/redesign.css` (ivory in `:root`, #16120c in `.dark`; the class name `.asp-dark` now only means "a scene"). Shared styles and keyframes live in `app/redesign.css`, the Ask page's own in `app/ask-home.css`, the verse page's in `app/verse.css`. Large screens (from 1800 px) enlarge the whole page with `--asp-zoom`. Rules: animate only transform and opacity, never a CSS filter; grain is the PNG tile `public/images/redesign/grain.png`; no `overflow:hidden` around moving text; everything stops under reduced motion; phone layout below 768 px, desktop/iPad from 768 px. There is no audio anywhere on the site. The wide tab, the filters, the ācārya cards and the answer page's All/Books/Talks/Letters are styled in `app/advanced.css`, which takes every surface and text colour from shared values (`--asp-paper`, `--asp-card`, `--asp-scene…`, `--asp-tab-…`; what is not defined falls back to the dark band). The doorway shows on arrival only, at most once a day per device (localStorage `asp-door-date`), decided before paint into `<html data-door>`; every internal link home carries `?entrance=0`. His Journey, Features and How it works are hidden: 307 to `/` in next.config.ts, out of the sitemap, files kept.
+Cinematic redesign (2026-11, docs/redesign/): every screen opens on a scene with the in-flow header — face medallion (natural colours by day, gold in the evening), gold divider, "Ask / Śrīla Prabhupāda" logotype — and paper sections below. A scene takes its ground, type and lines from the `--asp-scene-…` values at the top of `app/redesign.css` (ivory in `:root`, #16120c in `.dark`; the class name `.asp-dark` now only means "a scene"). Shared styles and keyframes live in `app/redesign.css`, the Ask page's own in `app/ask-home.css`, the verse page's in `app/verse.css`. Large screens (from 1800 px) enlarge the whole page with `--asp-zoom`. Rules: animate only transform and opacity, never a CSS filter; grain is the PNG tile `public/images/redesign/grain.png`; no `overflow:hidden` around moving text; everything stops under reduced motion; phone layout below 768 px, desktop/iPad from 768 px. There is no audio anywhere on the site. The wide tab, the filters, the ācārya cards and the answer page's All/Books/Talks/Letters are styled in `app/advanced.css`, which takes every surface and text colour from shared values (`--asp-paper`, `--asp-card`, `--asp-scene…`, `--asp-tab-…`; what is not defined falls back to the dark band). The doorway shows every time somebody arrives at "/" (the owner, 25 December 2026; before that once a day), decided before paint into `<html data-door>`; every internal link home carries `?entrance=0`, which skips it. **Nothing in the doorway moves**: it animates opacity and nothing else, its words wait for their fonts, and a photograph takes its turn only when it is loaded (`tests/doorway.test.ts`). His Journey, Features and How it works are hidden: 307 to `/` in next.config.ts, out of the sitemap, files kept.
 
 ### Search pipeline (app/api/search/route.ts)
 
@@ -121,7 +121,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 13-site-modals.tsx     (provider: seva modal with India/International toggle + one Bug/Idea/General feedback form, mailto submit)
 │   │   │   ├── 14-photo-slot.tsx      (path-addressed photo slot: placeholder until the exact file exists; useImageAvailable for bg swaps)
 │   │   │   ├── 15-brand.tsx           (logo: face medallion, divider, foil logotype)
-│   │   │   ├── 16-doorway.tsx         (doorway: landscape/portrait photo sets with film transitions, verse every 9 s, once a day)
+│   │   │   ├── 16-doorway.tsx         (doorway: photographs that stand still and melt from one to the next, each with its verse; on every arrival)
 │   │   │   ├── 17-self-typing.tsx     (self-typing questions from public/data/self-typing-questions.json; CSS delays, 2 state changes per question)
 │   │   │   ├── 18-books-tab.tsx       (the wide tab under the question: Śrīla Prabhupāda | the previous ācāryas, button "Advanced"; picture credits)
 │   │   │   ├── 19-ask-home.tsx        (home: doorway, his photograph in an arch, question box with Enter/Ask/microphone, then 24, 25 and the trust cards)
@@ -130,7 +130,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 22-pop-up.tsx          (the shared window, the browser's own <dialog>; the ten example questions, which only fill the box)
 │   │   │   ├── 23-voice-window.tsx    (the microphone window over 01-use-voice-question)
 │   │   │   ├── 24-library-part.tsx    ("What you are searching": two devotees, the true numbers counting up)
-│   │   │   ├── 25-acharya-scene.tsx   (the river at sunrise, the ācāryas' names and book counts, "Go and find out" → Advanced)
+│   │   │   ├── 25-acharya-scene.tsx   (the river at sunrise, "Go and find out" → Advanced; each ācārya's lamp opens a window with the list of their books)
 │   │   │   ├── 26-river-drawing.tsx · 27-devotees-drawing.tsx · 28-count-up.tsx (drawings and the counting number)
 │   │   │   └── 29-header-search.tsx   ("Ask another question" in the header, on the answer and on a verse)
 │   │   ├── results/
@@ -167,6 +167,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 34-advanced-filters.ts     (the rules of the four filters, used by server and page)
 │   │   ├── 35-ask-page.ts             (what the Ask page says: example questions, the ācāryas' books as counted in the library)
 │   │   ├── 36-verse-commentaries.ts   (the ācāryas' commentaries on one verse, joined in reading order)
+│   │   ├── 37-doorway-photos.ts       (the doorway's two photo sets, their soft forms, and how long each stands)
 │   │   ├── search-v2/                 # THE SEARCH ENGINE — the only one
 │   │   │   ├── pipeline.ts            (joins every stage)
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
