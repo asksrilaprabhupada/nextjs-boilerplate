@@ -43,6 +43,10 @@ export const isLong = (text: string): boolean => text.length > FOLD_CUTOFF_CHARS
 
 const asTheyAre = (words: string): ReactNode => words;
 
+/** "phala-" at the end of a printed line and "puṣpāṇi" on the next are one word. */
+const cutInAWord = (text: string, end: number, start: number): boolean =>
+  /\p{L}-$/u.test(text.slice(0, end)) && text.slice(end, start).includes("\n") && /^(?!(?:and|or)\b)\p{L}/u.test(text.slice(start, start + 4));
+
 /** One line of a block, with its Sanskrit words in italics and the light on the closest line. */
 function pieces(text: string, spans: Span[], terms: Span[], line: Span | null, print: (words: string) => ReactNode): ReactNode {
   const out: ReactNode[] = [];
@@ -56,8 +60,8 @@ function pieces(text: string, spans: Span[], terms: Span[], line: Span | null, p
     else { flush(); out.push(node); }
   };
   spans.forEach((span, n) => {
-    // Where the stored text cuts a sentence, one space joins it again.
-    if (n > 0) put(spans[n - 1].end, span.start, <Fragment key={`s${span.start}`}>{" "}</Fragment>);
+    // Where the stored text cuts a sentence, one space joins it again; a word cut after its hyphen needs none.
+    if (n > 0 && !cutInAWord(text, spans[n - 1].end, span.start)) put(spans[n - 1].end, span.start, <Fragment key={`s${span.start}`}>{" "}</Fragment>);
     const cuts = new Set([span.start, span.end]);
     for (const { start, end } of line ? [...terms, line] : terms) {
       for (const at of [start, end]) if (at > span.start && at < span.end) cuts.add(at);

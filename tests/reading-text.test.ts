@@ -44,13 +44,14 @@ describe("not one word is changed", () => {
     COMMENTARY,
     TALK,
     verses: `${VERSE.join("\n")}\n\n“Where forests shine, birds sing.” [Vana 1.2]\n\n4\n\nThe rest follows.`,
+    "numbers": "12. The gardener said: Come early.\n\n1. That you water the trees.\n2) That you sweep the path.",
     "odd signs": "He said: \"A & B < C\"...\n\n[end]\n\n  12) What?\n— yes — no",
     empty: "",
   };
   for (const [name, text] of Object.entries(texts)) {
     it(`prints every sign of the stored text in its order: ${name}`, () => {
       for (const talk of [false, true]) {
-        const html = print({ text, talk, queryTerms: ["garden", "forest"] });
+        const html = print({ text: answerWords(text), talk, queryTerms: ["garden", "forest"] });
         expect(signs(plain(html))).toBe(signs(text));
         // Two words never become one where the stored text was cut or a line begins.
         const between = plain(html.replace(/<br\/>|<\/p>|<\/span>/g, " "));
@@ -141,6 +142,23 @@ describe("the arrangement of a passage", () => {
     // Paragraphs are joined only where the second goes on in the middle of a sentence.
     expect(kept("The garden is the home of the\n\nKokila sings there.")).toHaveLength(2);
     expect(kept("The garden is the home\n\nof all birds.")).toEqual([["prose", ["The garden is the home of all birds."]]]);
+  });
+
+  it("keeps the speakers of a play and the items of a list apart where the paragraphs are those of the printed page", () => {
+    const kept = (text: string) => readingForm(text, { linesKept: true }).blocks.map((b) => wordsOf(text)(b).join(" "));
+    // Not every new speaker begins with a capital letter: in the Sanskrit of a play none does.
+    const play = ["Gardener: I will close the gate now. (Exits)", "mālinī (vihasya): sakhi, paśya paśya, vanaṁ śobhate |", "Mālinī: Friend, look at the forest."];
+    expect(kept(play.join("\n\n"))).toEqual(play);
+    // A Sanskrit heading and its English below it are two lines, not one sentence.
+    expect(kept("vanasya mahimā\n\nthe greatness of the forest")).toHaveLength(2);
+    expect(kept("Look! The birds are making\n\nnests in the garden of the village.")).toEqual(["Look! The birds are making nests in the garden of the village."]);
+    const list = ["21. watering the trees of the garden", "22. sweeping the path", "23. singing with the birds"];
+    expect(kept(answerWords(list.join("\n\n")))).toEqual(list);
+  });
+
+  it("prints a word whole that the end of a printed line has cut", () => {
+    const text = "The village has a wish-\nfulfilling tree, phala- and puṣpa-\nand shade for\nall who come.";
+    expect(plain(print({ text, linesKept: true }))).toBe("The village has a wish-fulfilling tree, phala- and puṣpa- and shade for all who come.");
   });
 
   it("sets the script and the transliteration of a verse line by line", () => {

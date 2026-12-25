@@ -2,7 +2,7 @@
  * 09-purport-format.ts — What is not printed of a stored text
  *
  * Two pure helpers for the answer page: the closing line of a chapter's purports
- * and stray signs of the copying are left out. No word of a passage is touched.
+ * and broken spacing are left out. No word and no number of a passage is touched.
  */
 
 /**
@@ -20,23 +20,14 @@ export function stripPurportBoilerplate(text: string): string {
 }
 
 /**
- * Strips MECHANICAL artifacts from displayed text — a leaked leading paragraph
- * number at the start of a line (a stray "42)" / "42." / "42]") and broken
- * intra-line whitespace — without touching wording. Works line by line and
- * PRESERVES the "\n" boundaries and line count, so character offsets computed
- * against the cleaned string stay valid for matched-line highlighting. This is
- * cleanup ONLY: it never drops, reorders, hides, or judges a passage. Parenthesised
- * list markers like "(1)" are left intact (only bare leading enumerators are stray).
+ * Leaves out broken spacing inside a line, and nothing else. Every "\n" stays.
+ * A number at the start of a line is printed: in the library it is the number of
+ * a verse ("25. Seeing Your mouth …") or of a point in a list or a letter.
  */
 export function cleanDisplayText(text: string): string {
   if (!text) return "";
   return text
     .split("\n")
-    .map((line) =>
-      line
-        .replace(/^(\s*)\d{1,4}[)\].]\s+/, "$1") // leaked leading enumerator
-        .replace(/[ \t]{2,}/g, " ")              // collapse broken whitespace
-        .replace(/[ \t]+$/g, ""),                // trailing whitespace
-    )
+    .map((line) => line.replace(/[ \t]{2,}/g, " ").replace(/[ \t]+$/g, ""))
     .join("\n");
 }

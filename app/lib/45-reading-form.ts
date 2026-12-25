@@ -325,6 +325,11 @@ function goesOn(first: string, second: string, sure = false): boolean {
   return !sure && /^\p{L}/u.test(next) && (NEEDS_MORE.test(first) || (first.endsWith(",") && first.length > SHORT_LINE));
 }
 
+/** The words next to a cut are English. A speaker of a Sanskrit play and a Sanskrit heading begin with a small letter too. */
+const inEnglish = (words: string[]): boolean => words.reduce((sum, word) => sum + points(word), 0) < 0;
+const englishGoesOn = (first: string, second: string): boolean => inEnglish((first.match(WORD) ?? []).slice(-8))
+  && (NEEDS_MORE.test(first) || inEnglish((second.split(":")[0].match(WORD) ?? []).slice(0, 8)));
+
 /* ── the whole passage ────────────────────────────────────────────────────── */
 
 export interface ReadingOptions {
@@ -387,12 +392,13 @@ function joinCut(text: string, blocks: ReadingBlock[], linesKept: boolean): Read
     const before = joined[joined.length - 1];
     if (before && !block.speaker && before.kind === block.kind && before.lines.length && block.lines.length) {
       const last = before.lines[before.lines.length - 1];
-      if (block.kind === "prose" && goesOn(wordsOf(last), wordsOf(block.lines[0]), linesKept)) {
+      const [first, second] = [wordsOf(last), wordsOf(block.lines[0])];
+      if (block.kind === "prose" && goesOn(first, second, linesKept) && (!linesKept || englishGoesOn(first, second))) {
         last.push(...block.lines[0]);
         before.lines.push(...block.lines.slice(1));
         continue;
       }
-      if (block.kind === "verse" && !whole(before) && !whole(block) && before.lines.length + block.lines.length <= 4 && !/\|\||॥/.test(wordsOf(last))) {
+      if (block.kind === "verse" && !whole(before) && !whole(block) && before.lines.length + block.lines.length <= 4 && !/\|\||॥/.test(first)) {
         before.lines.push(...block.lines);
         continue;
       }
@@ -402,13 +408,16 @@ function joinCut(text: string, blocks: ReadingBlock[], linesKept: boolean): Read
   return joined;
 }
 
-/** Lines that carry no teaching: a tape's "[end]" and times, a lost number, the address at the foot of a letter. */
+/**
+ * Lines that carry no teaching: a tape's "[end]" and times, a lost number, the address at the foot of a letter.
+ * "26 Second Avenue" is a line of an address; "26. rising up" is a point of a list.
+ */
 function noteTheRest(text: string, blocks: ReadingBlock[]): ReadingBlock[] {
   const wordsOf = (block: ReadingBlock) => block.lines.flat().map((s) => text.slice(s.start, s.end)).join(" ");
   const small = (block: ReadingBlock) => block.kind === "prose" && !block.speaker && block.lines.length === 1
     && /^(?:\[[^\]]{1,30}\]|\(?\d{1,3}[.)]?)$/.test(wordsOf(block));
   const address = (block: ReadingBlock) => block.kind === "prose" && !block.speaker && block.lines.length > 0
-    && wordsOf(block).length < 48 && /^[\p{Lu}\d]/u.test(wordsOf(block)) && !/[.?!:;”"][”"]?$/.test(wordsOf(block).replace(/\b(?:[A-Z]\.)+$/, ""));
+    && wordsOf(block).length < 48 && /^(?!\d{1,4}[.)\]]\s)[\p{Lu}\d]/u.test(wordsOf(block)) && !/[.?!:;”"][”"]?$/.test(wordsOf(block).replace(/\b(?:[A-Z]\.)+$/, ""));
   const out: ReadingBlock[] = [];
   for (let i = 0; i < blocks.length;) {
     let j = i;
