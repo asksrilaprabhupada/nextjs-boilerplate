@@ -6,22 +6,24 @@
  * find out", opens a small window that takes a question to the ācāryas' books
  * (/advanced). Below it one sentence of a previous ācārya, whose name comes when
  * asked for, and a wall of twelve lamps: each ācārya with the number of their
- * books in the library, and the books themselves when a name is chosen.
+ * books in the library. A name opens a window with the list of these books, and
+ * from there one can go on to the next ācārya; the other writers have one window
+ * together. So the page itself stays short (the owner, 25 December 2026).
  *
  * Every number and book comes from app/lib/35-ask-page.ts.
  */
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ACHARYA_BOOKS, ACHARYA_WORDS } from "@/app/lib/35-ask-page";
+import { ACHARYA_BOOKS, ACHARYA_WORDS, OTHER_WRITERS, type LibraryBook } from "@/app/lib/35-ask-page";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
 import { useSeen } from "@/app/hooks/03-use-seen";
 import { CloseButton, PopUp, QuestionList } from "./22-pop-up";
 import CountUp from "./28-count-up";
 import RiverDrawing from "./26-river-drawing";
 
-const JIVA = 3;
+const MORE_WRITERS = OTHER_WRITERS.oneBookEach.length + OTHER_WRITERS.otherSchools.length;
 
 const ARROW = (
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -105,17 +107,118 @@ function OneOfThemWrote() {
   );
 }
 
+function BookList({ title, books }: { title: string; books: readonly LibraryBook[] }) {
+  return (
+    <>
+      <h3 className="asp-bk-kind">{title}</h3>
+      <ul className="asp-bk-books">
+        {books.map((book) => {
+          const [name, volumes] = typeof book === "string" ? [book, 1] : book;
+          return (
+            <li key={name}>
+              <span>{name}</span>
+              {volumes > 1 && <span className="asp-bk-vol">{volumes} volumes</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+/** The window of the wall: a title, a list that scrolls by itself, a foot. */
+function BooksWindow({
+  title,
+  sub,
+  onClose,
+  foot,
+  children,
+}: {
+  title: string;
+  sub: string;
+  onClose: () => void;
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <PopUp labelledBy="asp-bk-h" className={foot ? "asp-bk asp-bk-paged" : "asp-bk"} onClose={onClose}>
+      <div className="asp-pop-head">
+        <h2 id="asp-bk-h" aria-live="polite">{title}</h2>
+        <CloseButton onClose={onClose} />
+      </div>
+      <p className="asp-pop-sub">{sub}</p>
+      {/* A new list starts at its top: the key makes it a new box. */}
+      <div key={title} className="asp-bk-scroll" role="group" aria-labelledby="asp-bk-h" tabIndex={0} data-first="">
+        {children}
+        <p className="asp-bk-note">Every volume counts as one book. A book with two writers stands under both names.</p>
+      </div>
+      {foot}
+    </PopUp>
+  );
+}
+
+function AcharyaBooksWindow({ which, onWhich, onClose }: { which: number; onWhich: (i: number) => void; onClose: () => void }) {
+  const acharya = ACHARYA_BOOKS[which];
+  const before = (which + ACHARYA_BOOKS.length - 1) % ACHARYA_BOOKS.length;
+  const after = (which + 1) % ACHARYA_BOOKS.length;
+  return (
+    <BooksWindow
+      title={acharya.name}
+      sub={acharya.volumes === 1 ? "1 book in the library" : `${acharya.volumes} books in the library`}
+      onClose={onClose}
+      foot={
+        <div className="asp-bk-foot">
+          <button type="button" className="asp-line-btn" aria-label={`Previous: ${ACHARYA_BOOKS[before].name}`} onClick={() => onWhich(before)}>
+            <span aria-hidden="true">‹</span> Previous
+          </button>
+          <button type="button" className="asp-line-btn" aria-label={`Next: ${ACHARYA_BOOKS[after].name}`} onClick={() => onWhich(after)}>
+            Next <span aria-hidden="true">›</span>
+          </button>
+        </div>
+      }
+    >
+      {acharya.parts.map((part) => (
+        <BookList key={part.kind} title={part.kind} books={part.books} />
+      ))}
+    </BooksWindow>
+  );
+}
+
+function OtherWritersWindow({ onClose }: { onClose: () => void }) {
+  return (
+    <BooksWindow title={`${MORE_WRITERS} more writers`} sub="Their books are in the library too." onClose={onClose}>
+      <h3 className="asp-bk-kind">One book each</h3>
+      <ul className="asp-bk-books">
+        {OTHER_WRITERS.oneBookEach.map((name) => <li key={name}><span>{name}</span></li>)}
+      </ul>
+      <h3 className="asp-bk-kind">On the Upaniṣads, from other schools</h3>
+      <ul className="asp-bk-books">
+        {OTHER_WRITERS.otherSchools.map(([name, books]) => (
+          <li key={name}>
+            <span>{name}</span>
+            <span className="asp-bk-vol">{books === 1 ? "1 book" : `${books} books`}</span>
+          </li>
+        ))}
+      </ul>
+      <h3 className="asp-bk-kind">Without a named writer</h3>
+      <ul className="asp-bk-books">
+        <li><span>{OTHER_WRITERS.withoutAName} books</span></li>
+      </ul>
+    </BooksWindow>
+  );
+}
+
 function WallOfLamps() {
-  const [chosen, setChosen] = useState(JIVA);
+  const [open, setOpen] = useState<number | "others" | null>(null);
   const { ref, waiting } = useSeen<HTMLDivElement>();
-  const acharya = ACHARYA_BOOKS[chosen];
+  const close = () => setOpen(null);
   return (
     <>
       <h3>Whose books are here</h3>
       <p className="asp-wall-sub">Choose a name to see the books.</p>
       <div ref={ref} className="asp-wall" data-wait={waiting ? "true" : undefined}>
         {ACHARYA_BOOKS.map((a, i) => (
-          <button key={a.name} type="button" className="asp-ac" aria-pressed={i === chosen} onClick={() => setChosen(i)}>
+          <button key={a.name} type="button" className="asp-ac" aria-haspopup="dialog" onClick={() => setOpen(i)}>
             <svg aria-hidden="true" viewBox="-16 -34 32 50" style={{ transitionDelay: `${i * 70}ms` }}>
               <g className="dv-fl" style={{ transformOrigin: "0px 0px", animationDelay: `-${(i * 0.7) % 3.8}s` }}>
                 <circle cx="0" cy="-10" r="16" fill="#ffdf94" fillOpacity="0.14" />
@@ -132,22 +235,13 @@ function WallOfLamps() {
           </button>
         ))}
       </div>
-      <div className="asp-ac-books" role="status">
-        <h4>{acharya.name}</h4>
-        {acharya.parts.map((part) => (
-          <p key={part.kind}><b>{part.kind}: </b>{part.books}</p>
-        ))}
+      <div className="asp-wall-more">
+        <button type="button" className="asp-line-btn" aria-haspopup="dialog" onClick={() => setOpen("others")}>
+          And {MORE_WRITERS} more writers
+        </button>
       </div>
-      <p className="asp-ac-rest">
-        <b>One book each: </b>Bilvamaṅgala Ṭhākura, Dhyānacandra Gosvāmī, Govinda dāsa, Govindadeva Kavi, Jagadānanda
-        Paṇḍita, Jayadeva Gosvāmī, Murāri Gupta, Narahari Sarakāra, Nayanānanda dāsa, Pujārī Gosvāmī, Rāghava Gosvāmī,
-        Rāmānanda Rāya, Vopadeva and Śrīnivāsa Ācārya.
-      </p>
-      <p className="asp-ac-rest">
-        <b>On the Upaniṣads, from other schools: </b>Ranga Rāmānuja 10, Madhvācārya 1, Vedānta Deśika 1.{" "}
-        <b>Without a named writer: </b>3.
-      </p>
-      <p className="asp-ac-how">Every volume counts as one book. A book with two writers stands under both names.</p>
+      {typeof open === "number" && <AcharyaBooksWindow which={open} onWhich={setOpen} onClose={close} />}
+      {open === "others" && <OtherWritersWindow onClose={close} />}
     </>
   );
 }

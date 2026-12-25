@@ -88,6 +88,8 @@ Designs: the header at the top of every design file, and `Logo.dc.html`.
 
 ### 2. Doorway (lock screen)
 
+**Changed by the owner on 25 December 2026, and this wins over the text below:** the photographs went up and down "like a glitch". Now nothing in the doorway moves. A photograph stands still, melts in out of focus over about four seconds and comes into focus; its verse changes with it, and both stand 9 to 20 seconds, by the length of the verse. Only opacity is animated. The doorway shows on every arrival at `/`, not once a day. Code: `app/components/cinematic/16-doorway.tsx`, `app/lib/37-doorway-photos.ts`.
+
 Designs: `Main.dc.html` (desktop/iPad), `PhoneEntry.dc.html` (phone). Code today: the doorway inside `app/components/cinematic/01-cinematic-home.tsx`, with photos from `app/lib/server/01-lockscreen-images.ts`.
 
 **Layout:**

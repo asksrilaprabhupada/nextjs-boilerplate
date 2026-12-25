@@ -39,11 +39,14 @@ export const LIBRARY_NUMBERS = [
   { n: 6700, plus: true, label: "Letters", desc: "His letters to disciples, friends and world leaders, each with its date and place." },
 ] as const;
 
+/** The name of a book; with a number, it stands in so many volumes. */
+export type LibraryBook = string | readonly [name: string, volumes: number];
+
 export interface AcharyaBooks {
   name: string;
   /** Volumes in the library: own books and commentaries together. */
   volumes: number;
-  parts: readonly { kind: "Own books" | "Commentaries"; books: string }[];
+  parts: readonly { kind: "Own books" | "Commentaries"; books: readonly LibraryBook[] }[];
 }
 
 export const ACHARYA_BOOKS: readonly AcharyaBooks[] = [
@@ -51,94 +54,222 @@ export const ACHARYA_BOOKS: readonly AcharyaBooks[] = [
     name: "Śrīla Rūpa Gosvāmī",
     volumes: 13,
     parts: [
-      { kind: "Own books", books: "Bhakti-rasāmṛta-sindhu (2 volumes), Dāna-keli-kaumudī, Haṁsadūta, Kṛṣṇa-janma-tithi-vidhi, Laghu-bhāgavatāmṛta, Lalita-mādhava, Mathurā-māhātmya, Rādhā-kṛṣṇa-gaṇoddeśa-dīpikā, Stavamālā, Uddhava-sandeśa, Ujjvala-nīlamaṇi, Vidagdha-mādhava." },
+      {
+        kind: "Own books",
+        books: [
+          ["Bhakti-rasāmṛta-sindhu", 2], "Dāna-keli-kaumudī", "Haṁsadūta", "Kṛṣṇa-janma-tithi-vidhi",
+          "Laghu-bhāgavatāmṛta", "Lalita-mādhava", "Mathurā-māhātmya", "Rādhā-kṛṣṇa-gaṇoddeśa-dīpikā",
+          "Stavamālā", "Uddhava-sandeśa", "Ujjvala-nīlamaṇi", "Vidagdha-mādhava",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Sanātana Gosvāmī",
     volumes: 13,
     parts: [
-      { kind: "Own books", books: "Bṛhad-bhāgavatāmṛta (3 volumes), Hari-bhakti-vilāsa (6 volumes), Kṛṣṇa-līlā-stava." },
-      { kind: "Commentaries", books: "Bṛhad-vaiṣṇava-toṣaṇī on Śrīmad-Bhāgavatam (Canto 10) (3 volumes)." },
+      {
+        kind: "Own books",
+        books: [
+          ["Bṛhad-bhāgavatāmṛta", 3], ["Hari-bhakti-vilāsa", 6], "Kṛṣṇa-līlā-stava",
+        ],
+      },
+      {
+        kind: "Commentaries",
+        books: [
+          ["Bṛhad-vaiṣṇava-toṣaṇī on Śrīmad-Bhāgavatam (Canto 10)", 3],
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Raghunātha dāsa Gosvāmī",
     volumes: 5,
     parts: [
-      { kind: "Own books", books: "Dāna-keli-cintāmaṇi, Manaḥ-śikṣā, Muktā-carita, Stavāvalī, Vilāpa-kusumāñjali." },
+      {
+        kind: "Own books",
+        books: [
+          "Dāna-keli-cintāmaṇi", "Manaḥ-śikṣā", "Muktā-carita", "Stavāvalī", "Vilāpa-kusumāñjali",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Jīva Gosvāmī",
     volumes: 34,
     parts: [
-      { kind: "Own books", books: "Bhagavat-sandarbha, Bhakti-sandarbha, Gāyatrī-vyākhyā, Gopāla-campū (2 volumes), Gopāla-virudāvalī, Kṛṣṇa-sandarbha, Mādhava-mahotsava, Paramātma-sandarbha, Prīti-sandarbha, Rādhā-kṛṣṇa-arcana-dīpikā, Saṅkalpa-kalpavṛkṣa, Tattva-sandarbha, Yogasāra-stotra." },
-      { kind: "Commentaries", books: "Bhakti-rasāmṛta-sindhu (2 volumes), Brahma-saṁhitā, Dig-darśanī-ṭīkā, Laghu-vaiṣṇava-toṣaṇī on Śrīmad-Bhāgavatam (Canto 10) (3 volumes), Krama-sandarbha on Śrīmad-Bhāgavatam (Cantos 1 to 12) (13 volumes), Ujjvala-nīlamaṇi." },
+      {
+        kind: "Own books",
+        books: [
+          "Bhagavat-sandarbha", "Bhakti-sandarbha", "Gāyatrī-vyākhyā", ["Gopāla-campū", 2], "Gopāla-virudāvalī",
+          "Kṛṣṇa-sandarbha", "Mādhava-mahotsava", "Paramātma-sandarbha", "Prīti-sandarbha",
+          "Rādhā-kṛṣṇa-arcana-dīpikā", "Saṅkalpa-kalpavṛkṣa", "Tattva-sandarbha", "Yogasāra-stotra",
+        ],
+      },
+      {
+        kind: "Commentaries",
+        books: [
+          ["Bhakti-rasāmṛta-sindhu", 2], "Dig-darśanī-ṭīkā on Brahma-saṁhitā",
+          ["Laghu-vaiṣṇava-toṣaṇī on Śrīmad-Bhāgavatam (Canto 10)", 3],
+          ["Krama-sandarbha on Śrīmad-Bhāgavatam (Cantos 1 to 12)", 13], "Ujjvala-nīlamaṇi",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Prabodhānanda Sarasvatī",
     volumes: 9,
     parts: [
-      { kind: "Own books", books: "Āścarya-rāsa-prabandha, Caitanya-candrāmṛta, Kāma-gāyatrī, Explanation of the Mantra, Navadvīpa-śataka, Rādhā-rasa-sudhā-nidhi, Saṅgīta-mādhava, Śruti-stuti-vākya, Vṛndāvana-mahimāmṛta." },
-      { kind: "Commentaries", books: "Gīta-govinda." },
+      {
+        kind: "Own books",
+        books: [
+          "Āścarya-rāsa-prabandha", "Caitanya-candrāmṛta", "Kāma-gāyatrī: Explanation of the Mantra",
+          "Navadvīpa-śataka", "Rādhā-rasa-sudhā-nidhi", "Saṅgīta-mādhava", "Śruti-stuti-vākya",
+          "Vṛndāvana-mahimāmṛta",
+        ],
+      },
+      {
+        kind: "Commentaries",
+        books: [
+          "Gīta-govinda",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Kavi Karṇapūra",
     volumes: 5,
     parts: [
-      { kind: "Own books", books: "Ānanda-vṛndāvana-campū, Caitanya-candrodaya, Caitanya-carita-mahākāvya, Gaura-gaṇoddeśa-dīpikā, Kṛṣṇāhnika-kaumudī." },
+      {
+        kind: "Own books",
+        books: [
+          "Ānanda-vṛndāvana-campū", "Caitanya-candrodaya", "Caitanya-carita-mahākāvya", "Gaura-gaṇoddeśa-dīpikā",
+          "Kṛṣṇāhnika-kaumudī",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Kṛṣṇadāsa Kavirāja Gosvāmī",
     volumes: 2,
     parts: [
-      { kind: "Own books", books: "Govinda-līlāmṛta." },
-      { kind: "Commentaries", books: "Kṛṣṇa-karṇāmṛta." },
+      {
+        kind: "Own books",
+        books: [
+          "Govinda-līlāmṛta",
+        ],
+      },
+      {
+        kind: "Commentaries",
+        books: [
+          "Kṛṣṇa-karṇāmṛta",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Narottama dāsa Ṭhākura",
     volumes: 1,
     parts: [
-      { kind: "Own books", books: "Prema-bhakti-candrikā." },
+      {
+        kind: "Own books",
+        books: [
+          "Prema-bhakti-candrikā",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Viśvanātha Cakravartī Ṭhākura",
     volumes: 34,
     parts: [
-      { kind: "Own books", books: "Bhāgavatāmṛta-kaṇā, Bhakti-rasāmṛta-sindhu-bindu, Camatkāra-candrikā, Defining Parakīya and Defeating Svakīya, Kṛṣṇa-bhāvanāmṛta, Mādhurya-kādambinī, Mantrārtha-dīpikā, Nikuñja-keli-virudāvalī, Prema-sampuṭikā, Rāga-vartma-candrikā, Rūpa-cintāmaṇi, Saṅkalpa-kalpadruma, Stavāmṛta-laharī, Surata-kathāmṛta, Ujjvala-nīlamaṇi-kiraṇa, Vraja-rīti-cintāmaṇi." },
-      { kind: "Commentaries", books: "Bhagavad-gītā, Sārārtha-varṣiṇī, Bhakti-rasāmṛta-sindhu (2 volumes), Gopāla-tāpanī Upaniṣad, Sārārtha-darśinī on Śrīmad-Bhāgavatam (Cantos 1 to 12) (12 volumes), Ujjvala-nīlamaṇi, Vidagdha-mādhava." },
+      {
+        kind: "Own books",
+        books: [
+          "Bhāgavatāmṛta-kaṇā", "Bhakti-rasāmṛta-sindhu-bindu", "Camatkāra-candrikā",
+          "Defining Parakīya and Defeating Svakīya", "Kṛṣṇa-bhāvanāmṛta", "Mādhurya-kādambinī",
+          "Mantrārtha-dīpikā", "Nikuñja-keli-virudāvalī", "Prema-sampuṭikā", "Rāga-vartma-candrikā",
+          "Rūpa-cintāmaṇi", "Saṅkalpa-kalpadruma", "Stavāmṛta-laharī", "Surata-kathāmṛta",
+          "Ujjvala-nīlamaṇi-kiraṇa", "Vraja-rīti-cintāmaṇi",
+        ],
+      },
+      {
+        kind: "Commentaries",
+        books: [
+          "Sārārtha-varṣiṇī on Bhagavad-gītā", ["Bhakti-rasāmṛta-sindhu", 2], "Gopāla-tāpanī Upaniṣad",
+          ["Sārārtha-darśinī on Śrīmad-Bhāgavatam (Cantos 1 to 12)", 12], "Ujjvala-nīlamaṇi", "Vidagdha-mādhava",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Baladeva Vidyābhūṣaṇa",
     volumes: 14,
     parts: [
-      { kind: "Own books", books: "Aiśvarya-kādambinī, Prameya-ratnāvalī, Siddhānta-darpaṇa, Siddhānta-ratna, Vedānta-syamantaka." },
-      { kind: "Commentaries", books: "Bhagavad-gītā, Gītā-bhūṣaṇa, Gopāla-tāpanī Upaniṣad, Īśopaniṣad, Laghu-bhāgavatāmṛta, Vaiṣṇava-ānandinī on Śrīmad-Bhāgavatam (Canto 10), Stavamālā, Tattva-sandarbha, Viṣṇu-sahasra-nāma-stotra, Brahma-sūtras (Vedānta-sūtra), Govinda-bhāṣya." },
+      {
+        kind: "Own books",
+        books: [
+          "Aiśvarya-kādambinī", "Prameya-ratnāvalī", "Siddhānta-darpaṇa", "Siddhānta-ratna",
+          "Vedānta-syamantaka",
+        ],
+      },
+      {
+        kind: "Commentaries",
+        books: [
+          "Gītā-bhūṣaṇa on Bhagavad-gītā", "Gopāla-tāpanī Upaniṣad", "Īśopaniṣad", "Laghu-bhāgavatāmṛta",
+          "Vaiṣṇava-ānandinī on Śrīmad-Bhāgavatam (Canto 10)", "Stavamālā", "Tattva-sandarbha",
+          "Viṣṇu-sahasra-nāma-stotra", "Govinda-bhāṣya on Brahma-sūtras (Vedānta-sūtra)",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Bhaktivinoda Ṭhākura",
     volumes: 24,
     parts: [
-      { kind: "Own books", books: "Āmnāya-sūtra, Bhajana-rahasya, Bhakti-tattva-viveka, Bhaktyāloka, Caitanya-śikṣāmṛta, Daśa-mūla-tattva, Datta-kaustubha, Gaurāṅga-līlā-smaraṇa-maṅgala-stotra, Godruma-candra-bhajanopadeśa, Harināma-cintāmaṇi, Jaiva-dharma, Kṛṣṇa-saṁhitā, Navadvīpa-bhāva-taraṅga, Navadvīpa-dhāma-māhātmya, Pīyūṣa-varṣiṇī-vṛtti, Prema-pradīpa, Sammodana-bhāṣya, Svaniyama-dvādaśaka, Tattva-sūtra, Tattva-viveka." },
-      { kind: "Commentaries", books: "Bhagavad-gītā, Rasika-rañjana and Vidvad-rañjana, Brahma-saṁhitā, Caitanya Upaniṣad, Īśopaniṣad." },
+      {
+        kind: "Own books",
+        books: [
+          "Āmnāya-sūtra", "Bhajana-rahasya", "Bhakti-tattva-viveka", "Bhaktyāloka", "Caitanya-śikṣāmṛta",
+          "Daśa-mūla-tattva", "Datta-kaustubha", "Gaurāṅga-līlā-smaraṇa-maṅgala-stotra",
+          "Godruma-candra-bhajanopadeśa", "Harināma-cintāmaṇi", "Jaiva-dharma", "Kṛṣṇa-saṁhitā",
+          "Navadvīpa-bhāva-taraṅga", "Navadvīpa-dhāma-māhātmya", "Pīyūṣa-varṣiṇī-vṛtti", "Prema-pradīpa",
+          "Sammodana-bhāṣya", "Svaniyama-dvādaśaka", "Tattva-sūtra", "Tattva-viveka",
+        ],
+      },
+      {
+        kind: "Commentaries",
+        books: [
+          "Rasika-rañjana and Vidvad-rañjana on Bhagavad-gītā", "Brahma-saṁhitā", "Caitanya Upaniṣad",
+          "Īśopaniṣad",
+        ],
+      },
     ],
   },
   {
     name: "Śrīla Bhaktisiddhānta Sarasvatī Ṭhākura",
     volumes: 1,
     parts: [
-      { kind: "Commentaries", books: "Śrī Brahma-saṁhitā." },
+      {
+        kind: "Commentaries",
+        books: [
+          "Śrī Brahma-saṁhitā",
+        ],
+      },
     ],
   },
 ];
+
+/** The writers without a lamp of their own, for the last window of the wall. */
+export const OTHER_WRITERS = {
+  oneBookEach: [
+    "Bilvamaṅgala Ṭhākura", "Dhyānacandra Gosvāmī", "Govinda dāsa", "Govindadeva Kavi", "Jagadānanda Paṇḍita",
+    "Jayadeva Gosvāmī", "Murāri Gupta", "Narahari Sarakāra", "Nayanānanda dāsa", "Pujārī Gosvāmī", "Rāghava Gosvāmī",
+    "Rāmānanda Rāya", "Vopadeva", "Śrīnivāsa Ācārya",
+  ],
+  otherSchools: [["Ranga Rāmānuja", 10], ["Madhvācārya", 1], ["Vedānta Deśika", 1]],
+  withoutAName: 3,
+} as const;
 
 /** Words of the previous ācāryas about the mind; the writer is shown on asking. */
 export const ACHARYA_WORDS: readonly { text: string; writer: string; place: string }[] = [
