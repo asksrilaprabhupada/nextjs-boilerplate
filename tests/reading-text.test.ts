@@ -95,8 +95,24 @@ describe("the arrangement of a passage", () => {
     const said = "Śrīla Prabhupāda: The garden is for the\n\nDevotee: people who come?";
     expect(readingForm(said, { talk: true }).blocks.map((b) => b.speaker && said.slice(b.speaker.start, b.speaker.end)))
       .toEqual(["Śrīla Prabhupāda:", "Devotee:"]);
+    // The hour of a day is nobody's name.
+    expect(readingForm("At 7:30 we walk in the garden.", { talk: true }).blocks[0].speaker).toBeUndefined();
     expect(formOf("The garden is…\n\nopen to all.")).toHaveLength(2);
     expect(formOf("It is said:\n\nopen to all.")).toHaveLength(2);
+  });
+
+  it("never joins two paragraphs that are really separate", () => {
+    // The last letter of "khaṇḍa" or "Kṛṣṇa" is not the English word "a".
+    for (const first of ["The river is praised in the Kāśī-khaṇḍa", "Everything here is meant for the service of Kṛṣṇa"]) {
+      expect(formOf(`${first}\n\nThis is also said elsewhere.`)).toEqual([["prose", [first]], ["prose", ["This is also said elsewhere."]]]);
+    }
+    // The greeting of a letter and the name under it stand on lines of their own.
+    expect(formOf("Dear Friend,\n\nPlease accept my greetings.")).toEqual([["prose", ["Dear Friend,"]], ["prose", ["Please accept my greetings."]]]);
+    // A sentence that was really cut is still one.
+    expect(formOf("He who bathes in the river every single morning before the rising of the\n\nSun is never tired."))
+      .toEqual([["prose", ["He who bathes in the river every single morning before the rising of the Sun is never tired."]]]);
+    expect(formOf("This is told by Vyāsa, by his son who walked alone in the forest, by Sūta,\n\nŚaunaka and the others."))
+      .toEqual([["prose", ["This is told by Vyāsa, by his son who walked alone in the forest, by Sūta, Śaunaka and the others."]]]);
   });
 
   it("leaves Sanskrit words inside an English sentence in their sentence", () => {

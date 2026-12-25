@@ -307,7 +307,10 @@ const LONGEST_TRANSLATION = 900;
 
 /* ── a sentence that was cut in two ───────────────────────────────────────── */
 
-const NEEDS_MORE = /(?:,|\b(?:the|of|and|to|in|a|an|by|with|for|is|are|was|were|his|her|their|its|from|or|as|that|this|on|at|be|who|which))$/i;
+/** Not `\b`: for it "ḍ" is no letter, and the end of "khaṇḍa" would be the English word "a". */
+const NEEDS_MORE = /(?<![\p{L}\p{M}\p{N}'’-])(?:the|of|and|to|in|a|an|by|with|for|is|are|was|were|his|her|their|its|from|or|as|that|this|on|at|be|who|which)$/iu;
+/** "Dear Friend," and "Your ever well-wisher," are short and end there; a sentence cut after a comma is long. */
+const SHORT_LINE = 60;
 
 /** True when the second paragraph goes on with the sentence of the first. */
 function goesOn(first: string, second: string, line = false): boolean {
@@ -315,7 +318,7 @@ function goesOn(first: string, second: string, line = false): boolean {
   const next = second.replace(/^[“"‘'(\[]+/, "");
   if (/^\p{Ll}/u.test(next) && !/^\p{L}{1,3}[).]\s/u.test(next)) return true;
   // A line end inside a paragraph was made on purpose: "Your ever well-wisher," and the name under it.
-  return !line && NEEDS_MORE.test(first) && /^\p{L}/u.test(next);
+  return !line && /^\p{L}/u.test(next) && (NEEDS_MORE.test(first) || (first.endsWith(",") && first.length > SHORT_LINE));
 }
 
 /* ── the whole passage ────────────────────────────────────────────────────── */
@@ -338,7 +341,7 @@ export function readingForm(text: string, options: ReadingOptions = {}): Reading
     let start = paragraph.start;
     {
       const name = text.slice(start, paragraph.end).match(options.talk ? SPEAKER_LINE_RE : SPEAKER_IN_BOOK);
-      if (name && name[0].length <= 60 && !COUNTED.test(name[0])) {
+      if (name && name[0].length <= 60 && !COUNTED.test(name[0]) && !/^\d/.test(text.slice(start + name[0].length))) {
         speaker = { start, end: start + name[0].length };
         start = speaker.end + (text.slice(speaker.end, paragraph.end).match(/^\s*/)?.[0].length ?? 0);
       }
