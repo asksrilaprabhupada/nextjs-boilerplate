@@ -1,5 +1,9 @@
 /**
- * privacy/page.tsx — What this website keeps, in plain words
+ * privacy/page.tsx — What this website saves, in plain words
+ *
+ * First the owner's own words and the button to say no, then the facts in short
+ * (the owner, 25 December 2026: say that questions and answers are saved to develop
+ * this further, and no long page). A website open to everyone has to say this.
  *
  * It says what the code does and nothing else: whoever changes what is kept
  * (app/lib/40-visits.ts, 42-keep-answers.ts, server/visits) or which service gets
@@ -16,7 +20,7 @@ import "../privacy.css";
 
 export const metadata: Metadata = {
   title: "Privacy — Ask Śrīla Prabhupāda",
-  description: "What this website keeps, for how long, and how to switch it off.",
+  description: "What this website saves, for how long, and how to switch it off.",
 };
 
 const { name, address, email } = RESPONSIBLE;
@@ -26,47 +30,44 @@ export default function Privacy() {
     <div className="asp-page">
       <SiteHeader />
       <main className="asp-privacy">
-        <h1>What we keep</h1>
+        <h1>What we save</h1>
         <p className="asp-privacy-lead">
-          We keep the questions that are asked and the answers that are shown, so that the answers can be checked and made better.
-          We do not keep who asked.
+          We save the questions that are asked here and the answers that are shown, so that we can develop this website further.
+          We do not save who asked.
         </p>
-        <p>Please do not write names or private matters into a question.</p>
-
-        <h2>What is saved</h2>
-        <ul>
-          <li>the question, the topics it was about, and the time it was asked</li>
-          <li>the answer that was shown</li>
-          <li>how often this website is opened each day, as one number</li>
-        </ul>
-
-        <h2>What is not saved</h2>
-        <ul>
-          <li>your name, your e-mail address or your internet address</li>
-          <li>your country or your device</li>
-          <li>what you read or press, or which questions came from the same person</li>
-          <li>the recording when you ask by voice</li>
-        </ul>
-        <p>There is no account, no advertising, and no cookie that follows you.</p>
-
-        <h2>How long, and where</h2>
         <p>
-          On our own server in Germany, for {KEPT_MONTHS} months. Then it is deleted. A backup copy can live up to a month longer.
+          If you are uncomfortable with that, press this button, and your questions are not saved. You are also free not to use
+          this website.
         </p>
-
-        <h2>Who else receives your question</h2>
-        <p>
-          To find passages, the words of your question, without your internet address, are sent to three services: Google corrects the spelling and picks topics,
-          Voyage AI compares meanings, and Cohere puts the passages in order. The website itself runs at Vercel, which sees
-          your internet address, as every website host does. If our own listener for spoken questions is not available, your browser&apos;s own one is used.
-        </p>
-
-        <h2>Your choice</h2>
-        <p>If you do not want your questions to be saved, press this button. Your visits are not counted then either.</p>
         <PrivacyChoice />
-        <p>The “do not track” setting of a browser does not do this by itself, because nothing here follows you.</p>
+
+        <h2>In short</h2>
+        <ul>
+          <li>
+            <strong>Saved:</strong> the question with its topics and its time, the answer, and one number a day: how often this website was
+            opened.
+          </li>
+          <li>
+            <strong>Not saved:</strong> your name, your internet address, your device, what you read or press, and your voice. So please do
+            not write names or private matters into a question.
+          </li>
+          <li>
+            <strong>Where and how long:</strong> on our own server in Germany, for {KEPT_MONTHS} months. A backup copy can live up to a
+            month longer.
+          </li>
+          <li>
+            <strong>Who helps with a search:</strong>{" "}
+            Google, Voyage AI and Cohere receive the words of your question, without your internet
+            address. Vercel runs this website and sees your internet address, as every website host does. If our own listener for spoken
+            questions is not available, your browser&apos;s own one is used.
+          </li>
+          <li>
+            <strong>Your rights:</strong> you may ask what is saved and have it deleted; please tell us the question and the day, because we
+            do not know who asked it. You may also complain to a data protection authority.
+          </li>
+        </ul>
         <p>
-          You may ask us what is saved, and ask us to delete it. As we do not know who asked a question, please tell us the question and the day.
+          Nothing here follows you, so a browser&apos;s “do not track” setting changes nothing. The button above does.
         </p>
 
         <h2>Who is responsible</h2>

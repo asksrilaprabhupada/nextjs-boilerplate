@@ -102,7 +102,7 @@ The owner, 25 December 2026: keep the questions and the answers exactly as they 
 - **What is told.** `/api/search` hands over the question, its corrected spelling, topics and filters, and each answer as the very JSON that was sent (`42-keep-answers.ts`). When somebody arrives, the page sends one empty message to `/api/visit` (`41-tell.ts`), and one is added to the day's number. Moving inside the site, a reload and the Back button do not count. Somebody who comes twice counts twice: counting people once would need their address or a cookie.
 - **Never in the way.** Everything is handed over after the response (`40-visits.ts`, `after()`), and a visit book that is slow, broken or not there changes nothing for a visitor.
 - **Never kept, and never handed over:** anything about who asked. No name, internet address, country, device, cookie, page or click, and nothing that would show that two questions came from one person. A test holds the exact list of fields (`tests/visits.test.ts`). `mayKeep` in `40-visits.ts` keeps nothing of robots and scripts, or after the button on `/privacy`. Every other question is kept (the owner, 25 December 2026: "store all data of question and answers"), also from a browser that says "do not track": nobody is followed, and `/privacy` says so.
-- **Told to visitors:** a line under the question box, `/privacy`, a link in the footer. Whoever keeps something more changes `/privacy` in the same commit. Kept for 12 months (`KEPT_MONTHS` in `44-privacy.ts`, `VISITS_KEEP_MONTHS` on the server: change both).
+- **Told to visitors**, in the owner's words and short (25 December 2026: "we mention that I am saving questions and answers … for developing this further"): a line under the question box, `/privacy`, a link in the footer. Whoever keeps something more changes `/privacy` in the same commit. Kept for 12 months (`KEPT_MONTHS` in `44-privacy.ts`, `VISITS_KEEP_MONTHS` on the server: change both).
 - **`/review`** is the owner's private page: numbers, the list of questions, each exact answer printed by the same components as on the site (`01-narrative-response.tsx`, `06-acharya-card.tsx`; an older answer they can no longer print shows its words), Good / Partly / Wrong, a note, "does not fit" on a passage, and an Excel file. The password is checked on our server; the browser holds a cookie no script can read.
 
 ### Asking by voice
@@ -220,7 +220,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen; 04 one question of the review page)
 │   ├── types/01-speech.d.ts           (Web Speech API types)
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
-│   ├── review/page.tsx                (the owner's private page; noindex) · privacy/page.tsx ("What we keep")
+│   ├── review/page.tsx                (the owner's private page; noindex) · privacy/page.tsx ("What we save")
 │   ├── search/page.tsx                (dynamic: reads ?q server-side → SearchExperience; noindex)
 │   ├── journey/page.tsx · features/page.tsx · how-it-works/page.tsx
 │   ├── fonts/                        (the three fonts, open licence; a build asks no other server)

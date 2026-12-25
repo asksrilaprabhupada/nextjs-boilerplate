@@ -48,8 +48,8 @@ test("the note under the question box leads to a page where somebody can say no"
   await listen(page);
   await page.setViewportSize(PHONE);
   await page.goto("/?entrance=0");
-  await page.getByText("saved without your name").getByRole("link", { name: "Privacy" }).click();
-  await expect(page.getByRole("heading", { name: "What we keep" })).toBeVisible();
+  await page.getByText("to develop this website further").getByRole("link", { name: "Read more" }).click();
+  await expect(page.getByRole("heading", { name: "What we save" })).toBeVisible();
   expect(await sideways(page)).toBe(0);
 
   await page.getByRole("button", { name: "Do not save my questions" }).click();

@@ -6,7 +6,7 @@
  * privacy must stand on the first screen of every device.
  */
 import { expect, test } from "@playwright/test";
-import { SCREENS } from "./fixtures/screens";
+import { resize, SCREENS } from "./fixtures/screens";
 
 const PARTS = [".asp-portrait", ".asp-ask-line", ".asp-word", ".asp-box", ".asp-ex", ".asp-keeps"];
 
@@ -15,7 +15,7 @@ test("the photograph, the name and the whole search box stand on every screen", 
   await page.goto("/?entrance=0");
   await page.evaluate(() => document.fonts.ready);
   for (const { name, width, height } of SCREENS) {
-    await page.setViewportSize({ width, height });
+    await resize(page, width, height);
     const seen = await page.evaluate((parts) => {
       const box = (selector: string) => {
         const { top, bottom, left, right } = document.querySelector(selector)!.getBoundingClientRect();

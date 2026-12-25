@@ -4,6 +4,8 @@
  * The size of the window without the browser's own bars, on the devices the
  * website is made for. "low laptop" is the owner's own screen.
  */
+import type { Page } from "@playwright/test";
+
 export const SCREENS = [
   { name: "low laptop", width: 1365, height: 600 },
   { name: "laptop with a big task bar", width: 1280, height: 559 },
@@ -22,3 +24,12 @@ export const SCREENS = [
   { name: "large phone", width: 440, height: 800 },
   { name: "phone sideways", width: 844, height: 340 },
 ] as const;
+
+/**
+ * Changes the size of the window and waits until the page has followed. Under
+ * reduced motion every change takes 0.01 ms, so a new zoom arrives one frame later.
+ */
+export async function resize(page: Page, width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+}
