@@ -1,0 +1,28 @@
+# /etc/systemd/system/listen.service
+[Unit]
+Description=Turns spoken questions into text
+After=network.target
+
+[Service]
+User=listen
+WorkingDirectory=/opt/listen
+EnvironmentFile=/etc/listen.env
+ExecStart=/opt/listen/venv/bin/python listen.py
+Restart=on-failure
+RestartSec=5
+# The database comes first: less processor time when both are busy, and a firm
+# limit on memory, so a fault here can never push the database out.
+Nice=10
+CPUWeight=20
+MemoryMax=4500M
+OOMScoreAdjust=800
+# It needs nothing but its own files.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
