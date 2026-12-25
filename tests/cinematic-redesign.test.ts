@@ -49,6 +49,8 @@ const LIVE_FILES = [
   "app/components/results/04-citation-bar.tsx",
   "app/components/results/05-search-failure.tsx",
   "app/components/results/06-acharya-card.tsx",
+  "app/components/results/09-shelf-filters.tsx",
+  "app/components/results/10-acharya-dig-deeper.tsx",
   "app/components/verse/01-verse-view.tsx",
   "app/components/verse/02-verse-acharyas.tsx",
   "app/components/visits/02-privacy-choice.tsx",

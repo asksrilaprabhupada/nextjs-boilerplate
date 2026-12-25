@@ -31,7 +31,7 @@ export interface BookOption extends FilterOption {
 
 /**
  * One kind of text of one book: which filters it fits. The page needs these to
- * offer only choices that lead somewhere.
+ * offer only choices that lead somewhere, and Dig Deeper to sort what was found.
  */
 export interface FilterFit {
   by: string[];
@@ -78,6 +78,8 @@ export interface AdvancedPassage {
   url: string | null;
   /** "words": the link opens these very words; "book": the page of the book. */
   opens: "words" | "book" | null;
+  /** Which filters it fits, for Dig Deeper. Missing in answers kept from before 26 December 2026. */
+  fit?: FilterFit;
 }
 
 export interface AdvancedResults {

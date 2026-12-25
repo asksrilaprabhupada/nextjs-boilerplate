@@ -6,16 +6,15 @@
  * events, then shows the Answer (cinematic redesign: dark band with "You
  * asked" and the devotee's own question, the two faces that lead to the ācāryas,
  * then the passages from components/results/01-narrative-response). Dig Deeper
- * opens as its own screen from the answer's card (#dig-deeper, so the phone's
- * Back returns to the answer). How a question is asked once, for this page and
- * for Advanced, and how the answer is kept is app/lib/38-answer-store.ts. It
- * never falls back to sample
- * verses, and nothing here is written by a model: the old "Ask next"
- * suggestions (planner-written questions) are no longer shown.
+ * opens as its own screen from the answer's card (05-use-dig-deeper). How a
+ * question is asked once, for this page and for Advanced, and how the answer is
+ * kept is app/lib/38-answer-store.ts. It never falls back to sample verses, and
+ * nothing here is written by a model: the old "Ask next" suggestions
+ * (planner-written questions) are no longer shown.
  */
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
@@ -24,25 +23,21 @@ import BooksTab from "./18-books-tab";
 import HeaderSearch from "./29-header-search";
 import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-narrative-response";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
-import DigDeeperPage, { type DigSource } from "../results/03-cinematic-dig-deeper";
+import HisDigDeeper from "../results/03-cinematic-dig-deeper";
 import SearchFailure from "../results/05-search-failure";
 import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
+import { useDigDeeper } from "@/app/hooks/05-use-dig-deeper";
 import { answerSearchParams, buildSearchHref } from "@/app/lib/22-search-navigation";
 import { askQuestion } from "@/app/lib/38-answer-store";
 import type { SearchResults } from "@/app/lib/types/01-search";
-
-const DIG_HASH = "#dig-deeper";
 
 export default function SearchExperience({ q }: { q: string }) {
   const router = useRouter();
   // One request brings his answer and the ācāryas' passages, so Advanced opens at once.
   const { phase, failureKind, stage, answer: results, searchingAgain, again } =
     useAnswerStream<SearchResults>(answerSearchParams(q));
-  const [digOpen, setDigOpen] = useState(false);
-  const [digSource, setDigSource] = useState<DigSource | null>(null);
+  const dig = useDigDeeper();
   const [view, setView] = useState<AnswerView>(FIRST_VIEW);
-  const answerScrollRef = useRef(0);
-  const pushedDigRef = useRef(false);
 
   const onSearch = useCallback(
     (next: string) => {
@@ -54,53 +49,6 @@ export default function SearchExperience({ q }: { q: string }) {
     [router],
   );
 
-  // Dig Deeper lives at #dig-deeper so Back (or a swipe) returns to the answer.
-  useEffect(() => {
-    const sync = () => {
-      const open = window.location.hash === DIG_HASH;
-      if (!open) pushedDigRef.current = false;
-      setDigOpen(open);
-      if (!open) {
-        const y = answerScrollRef.current;
-        requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior }));
-      }
-    };
-    sync();
-    window.addEventListener("popstate", sync);
-    window.addEventListener("hashchange", sync);
-    return () => {
-      window.removeEventListener("popstate", sync);
-      window.removeEventListener("hashchange", sync);
-    };
-  }, []);
-
-  const openDigDeeper = useCallback((source?: DigSource) => {
-    answerScrollRef.current = window.scrollY;
-    setDigSource(source ?? null);
-    if (window.location.hash !== DIG_HASH) {
-      window.history.pushState(window.history.state, "", `${window.location.pathname}${window.location.search}${DIG_HASH}`);
-      pushedDigRef.current = true;
-    }
-    setDigOpen(true);
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }, []);
-
-  const closeDigDeeper = useCallback(() => {
-    if (window.location.hash === DIG_HASH && pushedDigRef.current) {
-      // We added this history entry, so stepping back returns to the answer.
-      pushedDigRef.current = false;
-      window.history.back();
-      return;
-    }
-    if (window.location.hash === DIG_HASH) {
-      // Arrived straight on #dig-deeper (a reload): drop the hash in place.
-      window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
-    }
-    setDigOpen(false);
-    const y = answerScrollRef.current;
-    requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior }));
-  }, []);
-
   // A new search starts at the top; an answer waits for its reader there.
   useEffect(() => {
     if (phase === "loading") window.scrollTo({ top: 0 });
@@ -108,18 +56,8 @@ export default function SearchExperience({ q }: { q: string }) {
 
   const showAnswer = (phase === "ready" || phase === "completing") && !!results;
 
-  if (showAnswer && results && digOpen) {
-    return (
-      <DigDeeperPage
-        key={`${results.query}:${digSource ?? "all"}`}
-        q={results.query || q}
-        list={results.additional || []}
-        totalCount={results.additionalCount}
-        truncated={results.additionalTruncated}
-        initialSource={digSource}
-        onBack={closeDigDeeper}
-      />
-    );
+  if (showAnswer && results && dig.open) {
+    return <HisDigDeeper key={results.query} q={results.query || q} results={results} initialChoice={dig.choice} onBack={dig.close} />;
   }
 
   return (
@@ -183,7 +121,7 @@ export default function SearchExperience({ q }: { q: string }) {
             view={view}
             onView={setView}
             onSearch={onSearch}
-            onOpenDigDeeper={openDigDeeper}
+            onOpenDigDeeper={dig.show}
           />
 
           <SiteFooter />
