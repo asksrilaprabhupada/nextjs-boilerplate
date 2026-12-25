@@ -4,16 +4,20 @@
  * Designs: docs/redesign/designs/Main.dc.html (computer and iPad) and
  * PhoneEntry.dc.html (phone). A full-screen photograph, "Ask" and "Śrīla
  * Prabhupāda" at the bottom centre in a soft light, a thin gold rule, and one
- * verse in small italic with its speaker and source in gold. The photographs
- * keep to the upper part of the screen, so the words never lie over a face.
- * Ivory by day, dark in Warm Evening. No button: a tap or click anywhere (or
- * Enter / Space) opens the site.
+ * verse in small italic with its speaker and source in gold. Ivory by day, dark
+ * in Warm Evening. No button: a tap or click anywhere (or Enter / Space) opens
+ * the site.
+ *
+ * HIS WHOLE HEAD IS ALWAYS SEEN, on every screen, above the words. Each
+ * photograph says where his head is (app/lib/37-doorway-photos.ts), and the style
+ * sheet works out its size and place from that and from the screen's own width
+ * and height (.asp-ph-fit in app/redesign.css; tests/e2e/doorway.spec.ts).
  *
  * NOTHING MOVES HERE (the owner, 25 December 2026: the photos went up and down
  * "like a glitch"). Only light changes, that is opacity, never a position or a
- * size. A photograph melts in out of focus and then comes into focus, a warm
- * light passes over it, and its verse follows. Photograph and verse change
- * together, in one rhythm (standingTime in app/lib/37-doorway-photos.ts).
+ * size. Every five seconds the next photograph melts in over the one before. A
+ * verse stands while two to four of them pass, long enough to be read, and
+ * changes together with one of them.
  *
  * Two things used to make it jump, and both are kept out here:
  * - the words were painted before their fonts had arrived, and the whole block
@@ -34,9 +38,17 @@
  */
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import quotesFile from "@/public/data/entrance-quotes.json";
-import { LANDSCAPE, PORTRAIT, standingTime, type DoorwayPhoto } from "@/app/lib/37-doorway-photos";
+import {
+  LANDSCAPE,
+  LONG_VERSE,
+  PHOTO_MS,
+  PORTRAIT,
+  SMALL_SCREEN,
+  photosPerVerse,
+  type DoorwayPhoto,
+} from "@/app/lib/37-doorway-photos";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -46,14 +58,13 @@ const VERSES: readonly Verse[] = (quotesFile as { quotes: Verse[] }).quotes;
 /** The words wait this long for their fonts, then they appear anyway. */
 const FONTS_AT_MOST_MS = 2500;
 
-function pick(n: number, avoid: readonly number[]): number {
-  let i = Math.floor(Math.random() * n);
-  let guard = 0;
-  while (avoid.includes(i) && guard < 50) {
-    i = Math.floor(Math.random() * n);
-    guard += 1;
-  }
-  return i;
+/** A verse at random, not one of the last shown, and none too long for this screen. */
+function pickVerse(recent: readonly number[]): number {
+  const small = window.matchMedia(SMALL_SCREEN).matches;
+  const fits = VERSES.map((_, i) => i).filter((i) => !small || VERSES[i].text.length <= LONG_VERSE);
+  const fresh = fits.filter((i) => !recent.includes(i));
+  const from = fresh.length > 0 ? fresh : fits;
+  return from[Math.floor(Math.random() * from.length)];
 }
 
 /** Resolves when the photograph can be drawn at once; false when it never came. */
@@ -67,26 +78,29 @@ function loadPhoto(src: string): Promise<boolean> {
 }
 
 function Photo({ photo, first, sharp }: { photo: DoorwayPhoto; first: boolean; sharp: boolean }) {
-  const edge = photo.edge ? "" : undefined;
+  const soft = { backgroundImage: `url("${photo.soft}")` };
+  const { x, top, chin } = photo.head;
+  const place = { "--shape": photo.shape, "--head-x": x, "--head-top": top, "--head-chin": chin } as CSSProperties;
   return (
     <div className={`asp-ph${first ? " asp-ph-first" : ""}`} data-sharp={sharp ? "" : undefined}>
-      <div className="asp-ph-img" data-edge={edge} style={{ backgroundImage: `url("${photo.soft}")`, backgroundPosition: photo.position }} />
-      <div
-        className="asp-ph-img asp-ph-sharp"
-        data-edge={edge}
-        style={{ backgroundImage: first ? undefined : `url("${photo.src}")`, backgroundPosition: photo.position }}
-      />
+      <div className="asp-ph-back" style={soft} />
+      <div className="asp-ph-fit" style={place}>
+        <div className="asp-ph-img" style={soft} />
+        <div className="asp-ph-img asp-ph-sharp" style={first ? undefined : { backgroundImage: `url("${photo.src}")` }} />
+      </div>
       <div className="asp-ph-grade" style={{ background: photo.grade }} />
     </div>
   );
 }
 
-/** What stands on the screen: the photograph, the one under it, and the verse. */
+/** What stands on the screen: the photograph, the one under it, and the verse
+ *  with the number of photographs it still stands for. */
 interface Standing {
   turn: number;
   photo: number;
   under: number;
   verse: number;
+  left: number;
   recent: readonly number[];
 }
 
@@ -96,7 +110,7 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
   const [wide, setWide] = useState<boolean | null>(null);
   const [wordsReady, setWordsReady] = useState(false);
   const [photoReady, setPhotoReady] = useState(false);
-  const [now, setNow] = useState<Standing>({ turn: 0, photo: 0, under: 0, verse: -1, recent: [] });
+  const [now, setNow] = useState<Standing>({ turn: 0, photo: 0, under: 0, verse: -1, left: 0, recent: [] });
   const hitRef = useRef<HTMLButtonElement>(null);
   const openedRef = useRef(false);
 
@@ -131,9 +145,9 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
     if (!mounted) return;
     let gone = false;
     const isWide = window.matchMedia("(min-width: 768px)").matches;
-    const verse = Math.floor(Math.random() * VERSES.length);
+    const verse = pickVerse([]);
     setWide(isWide);
-    setNow((n) => ({ ...n, verse, recent: [verse] }));
+    setNow((n) => ({ ...n, verse, left: photosPerVerse(VERSES[verse].text), recent: [verse] }));
     void loadPhoto((isWide ? LANDSCAPE : PORTRAIT)[0].src).then((came) => {
       if (!gone && came) setPhotoReady(true);
     });
@@ -148,8 +162,8 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
     };
   }, [mounted]);
 
-  // The next photograph and the next verse, together. Under reduced motion the
-  // first photograph and the first verse simply stay.
+  // The next photograph, and the next verse with it when the one that stands has
+  // had its time. Under reduced motion the first ones simply stay.
   const { turn, photo, verse } = now;
   useEffect(() => {
     if (!mounted || leaving || wide === null || verse < 0) return;
@@ -157,7 +171,7 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
     let gone = false;
     const photos = wide ? LANDSCAPE : PORTRAIT;
     const stood = new Promise<void>((resolve) => {
-      window.setTimeout(resolve, standingTime(VERSES[verse].text));
+      window.setTimeout(resolve, PHOTO_MS);
     });
     const nextPhoto = (async () => {
       for (let step = 1; step < photos.length; step += 1) {
@@ -170,19 +184,16 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
     void Promise.all([nextPhoto, stood]).then(([next]) => {
       if (gone) return;
       setNow((n) => {
-        const words = pick(VERSES.length, n.recent);
-        return {
-          turn: n.turn + 1,
-          photo: next,
-          under: n.photo,
-          verse: words,
-          recent: [...n.recent, words].slice(-12),
-        };
+        const photos = { turn: n.turn + 1, photo: next, under: n.photo };
+        if (n.left > 1) return { ...n, ...photos, left: n.left - 1 };
+        const words = pickVerse(n.recent);
+        return { ...photos, verse: words, left: photosPerVerse(VERSES[words].text), recent: [...n.recent, words].slice(-12) };
       });
     });
     return () => {
       gone = true;
     };
+    // `verse` only says that the first one is chosen.
   }, [mounted, leaving, wide, turn, photo, verse]);
 
   // Enter or Space opens the site even when focus is elsewhere.
@@ -215,7 +226,6 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
       <div aria-hidden="true" className="asp-layer" style={{ overflow: "hidden" }}>
         <div className="asp-door-set asp-door-set-L">{set(LANDSCAPE, wide === true)}</div>
         <div className="asp-door-set asp-door-set-P">{set(PORTRAIT, wide === false)}</div>
-        {turn > 0 && <div key={turn} className="asp-door-pass" />}
         <div className="asp-door-scrim asp-door-scrim-1" />
         <div className="asp-door-scrim asp-door-scrim-2" />
         <div className="asp-door-scrim asp-door-scrim-3" />
@@ -237,7 +247,7 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
             height and the name above never shifts when the verse changes. */}
         <div className="asp-door-verses" aria-live="off">
           {VERSES.map((v, i) => (
-            <div key={`${i}-${v.source}`} className="asp-v" aria-hidden={i === verse ? undefined : true} data-on={i === verse ? "" : undefined}>
+            <div key={`${i}-${v.source}`} className="asp-v" data-long={v.text.length > LONG_VERSE ? "" : undefined} aria-hidden={i === verse ? undefined : true} data-on={i === verse ? "" : undefined}>
               <p className="asp-v-text">{v.text}</p>
               <p className="asp-v-src">— {v.source}</p>
             </div>
