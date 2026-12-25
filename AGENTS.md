@@ -61,6 +61,15 @@ Therefore, in any code that asks the library:
   and keep an old signature working until the old website is gone.
 - No corpus, index or embedding change belongs in this repository.
 
+## What is kept of a visit
+
+- Visits, questions and exact answers go to a database of their own, never into
+  the library (`server/visits`, "The visit book" in `CLAUDE.md`).
+- Handing them over never slows a search and never breaks one.
+- No name, no internet address, no cookie that knows a visitor again. Whoever
+  keeps something more says so on `/privacy` in the same change.
+- No stored question or answer belongs in this repository, not even as a test.
+
 ## Secrets
 
 This repository is public. No key, no address of the library, no server name and

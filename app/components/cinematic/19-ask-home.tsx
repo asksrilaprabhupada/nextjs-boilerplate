@@ -23,6 +23,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
 import { VOICE_MESSAGES } from "@/app/lib/32-voice-question";
@@ -289,6 +290,7 @@ export default function AskHome() {
                 </svg>
                 Example questions
               </button>
+              <p className="asp-keeps">Questions and answers are saved without your name. <Link href="/privacy" prefetch={false}>Privacy</Link></p>
             </div>
           </div>
 

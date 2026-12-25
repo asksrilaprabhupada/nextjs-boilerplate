@@ -1,0 +1,197 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   review.css — The owner's private page (/review), loaded by that page only
+
+   Calm and light like the rest of the website: the same paper, cards and type
+   (--asp-…), dark only in Warm Evening. The two chart colours were checked for
+   contrast and for colour-blind readers on both papers. Phone below 768 px.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.rv-page {
+  --rv-a: #6b57c9;            /* visitors, and every single series */
+  --rv-b: #b0883a;            /* questions */
+  --rv-track: var(--asp-well);
+  --rv-good: #2f7a4f;
+  --rv-partly: #8a6414;
+  --rv-wrong: #a8433a;
+}
+.dark .rv-page {
+  --rv-a: #8f7be6;
+  --rv-b: #c4962f;
+  --rv-good: #7fc79b;
+  --rv-partly: #e0bd6a;
+  --rv-wrong: #ee9c92;
+}
+
+.rv-body { max-width: 1080px; margin: 0 auto; padding: 8px 32px 72px; }
+.rv-body[hidden] { display: none; }
+.rv-page h1 { margin: 20px 0 0; font-family: var(--asp-serif); font-weight: 600; font-size: 46px; line-height: 1.1; letter-spacing: -0.02em; color: var(--asp-ink-strong); outline: none; }
+.rv-page h2 { margin: 0; font-family: var(--asp-serif); font-weight: 600; font-size: 25px; line-height: 1.2; color: var(--asp-ink-strong); }
+.rv-note { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--asp-muted); }
+.rv-empty { margin: 40px 0; text-align: center; color: var(--asp-muted); }
+.rv-foot { margin: 12px 0 0; font-size: 14px; color: var(--asp-muted); }
+.rv-page [aria-busy="true"] { opacity: 0.6; }
+
+.rv-trouble { max-width: 1016px; margin: 0 auto 8px; padding: 14px 20px; border-radius: 14px; border: 1px solid var(--asp-line-firm); background: var(--asp-card); font-size: 15px; }
+.rv-trouble button, .rv-back, .rv-did button { border: 0; padding: 0; background: none; font: inherit; color: var(--asp-violet-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rv-back { min-height: 44px; text-decoration: none; font-weight: 500; }
+
+/* ── signing in ── */
+.rv-signin { max-width: 420px; margin: 40px auto 0; display: flex; flex-direction: column; }
+.rv-signin label { margin: 26px 0 8px; font-size: 14px; font-weight: 500; }
+.rv-signin input, .rv-find input, .rv-judge textarea {
+  width: 100%; min-height: 50px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--asp-line-firm);
+  background: var(--asp-card); color: var(--asp-ink); font: inherit; font-size: 17px;
+}
+.rv-signin .asp-btn-primary { margin-top: 18px; justify-content: center; }
+.rv-wrong { min-height: 1.6em; margin: 14px 0 0; font-size: 15px; color: var(--rv-wrong); }
+
+/* ── what to show ── */
+.rv-tabs { display: flex; gap: 28px; margin-top: 22px; border-bottom: 1px solid var(--asp-line); }
+.rv-tabs button { position: relative; min-height: 48px; padding: 0; border: 0; background: none; font: inherit; font-size: 18px; color: var(--asp-muted); cursor: pointer; }
+.rv-tabs button[aria-pressed="true"] { color: var(--asp-ink-strong); font-weight: 600; }
+.rv-tabs button[aria-pressed="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--rv-a); }
+.rv-choose { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 20px; }
+.rv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-chips button { min-height: 40px; padding: 0 16px; border-radius: 9999px; border: 1px solid var(--asp-line-firm); background: var(--asp-card); color: var(--asp-ink); font: inherit; font-size: 15px; cursor: pointer; }
+.rv-chips button[aria-pressed="true"] { border-color: var(--rv-a); background: var(--asp-violet-tint); color: var(--asp-violet-strong); font-weight: 500; }
+.rv-chips small { font-size: 13px; opacity: 0.85; }
+.rv-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; cursor: pointer; }
+.rv-switch input { width: 20px; height: 20px; margin: 0; accent-color: var(--rv-a); }
+
+/* ── the numbers ── */
+.rv-numbers { display: flex; flex-direction: column; gap: 24px; margin-top: 24px; }
+.rv-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.rv-tile, .rv-card, .rv-chart { border: 1px solid var(--asp-line); border-radius: 18px; background: var(--asp-card); }
+.rv-tile { display: flex; flex-direction: column; align-items: flex-start; padding: 18px 20px; text-align: left; font: inherit; color: var(--asp-ink); }
+button.rv-tile { cursor: pointer; }
+button.rv-tile:hover { border-color: var(--rv-a); }
+.rv-tile span { font-size: 15px; color: var(--asp-muted); }
+.rv-tile strong { margin-top: 2px; font-weight: 600; font-size: 32px; line-height: 1.2; color: var(--asp-ink-strong); }
+.rv-tile small { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--asp-muted); }
+.rv-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.rv-card, .rv-chart { margin: 0; padding: 22px 24px; min-width: 0; }
+.rv-big { margin: 10px 0 0; font-weight: 600; font-size: 32px; line-height: 1.2; color: var(--asp-ink-strong); }
+
+.rv-counted { margin: 14px 0 0; padding: 0; list-style: none; }
+.rv-counted li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 7px 0; font-size: 15px; line-height: 1.4; }
+.rv-counted li > span, .rv-counted button { min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.rv-counted button { border: 0; padding: 0; background: none; font: inherit; color: var(--asp-ink); text-decoration: underline; text-decoration-color: var(--asp-line-firm); text-underline-offset: 3px; cursor: pointer; }
+.rv-counted b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rv-counted li > i { grid-column: 1 / -1; display: block; height: 4px; border-radius: 4px; background: var(--rv-track); }
+.rv-counted li > i > i { display: block; height: 100%; border-radius: 4px; background: var(--rv-a); }
+
+.rv-more > summary, .rv-table > summary, .rv-did > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; color: var(--asp-violet-strong); }
+.rv-more > summary::before, .rv-did > summary::before { content: "＋"; margin-right: 8px; }
+.rv-more[open] > summary::before, .rv-did[open] > summary::before { content: "－"; }
+.rv-more > .rv-two { margin: 8px 0 16px; }
+
+/* ── bars ── */
+.rv-chart figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.rv-legend { display: flex; gap: 18px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--asp-muted); }
+.rv-legend li { display: inline-flex; align-items: center; gap: 8px; }
+.rv-legend span { width: 12px; height: 12px; border-radius: 3px; }
+.rv-chart [data-series="0"] { background: var(--rv-a); }
+.rv-chart [data-series="1"] { background: var(--rv-b); }
+.rv-plot { position: relative; margin-top: 26px; padding-left: 40px; }
+.rv-lines { position: absolute; inset: 0 0 auto 0; height: 200px; }
+.rv-lines span { position: absolute; left: 0; right: 0; height: 0; border-bottom: 1px solid var(--asp-line); font-size: 12px; line-height: 0; color: var(--asp-muted); font-variant-numeric: tabular-nums; }
+/* The number stands left of its line. */
+.rv-lines span::first-line { line-height: 0; }
+.rv-lines span { border-image: linear-gradient(90deg, transparent 40px, var(--asp-line) 40px) 1; }
+.rv-bars { position: relative; display: flex; height: 200px; border-radius: 4px; touch-action: pan-y; }
+.rv-group { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-radius: 6px 6px 0 0; }
+.rv-group[data-active] { background: var(--asp-violet-tint); }
+.rv-bar { flex: none; width: clamp(2px, 34%, 22px); border-radius: 4px 4px 0 0; }
+.rv-names { display: flex; height: 26px; font-size: 12px; color: var(--asp-muted); }
+.rv-names span { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; }
+.rv-names em { font-style: normal; white-space: nowrap; padding-top: 6px; }
+.rv-names span:last-child:not(:first-child) { justify-content: flex-end; }
+.rv-tip { position: absolute; bottom: calc(100% + 6px); z-index: 2; transform: translateX(-50%); display: flex; flex-direction: column; min-width: 132px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--asp-line-firm); background: var(--asp-card); box-shadow: 0 8px 24px var(--asp-scene-shadow); font-size: 14px; line-height: 1.55; pointer-events: none; }
+.rv-tip > span { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.rv-tip strong { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+.rv-tip i { width: 9px; height: 9px; border-radius: 2px; }
+.rv-table table { border-collapse: collapse; font-size: 14px; }
+.rv-table th, .rv-table td { padding: 5px 28px 5px 0; text-align: left; font-weight: 400; border-bottom: 1px solid var(--asp-line); font-variant-numeric: tabular-nums; }
+.rv-table thead th { font-weight: 600; }
+
+/* ── the questions ── */
+.rv-find { display: flex; gap: 10px; margin-top: 20px; }
+.rv-find .asp-btn-ghost { min-height: 50px; padding: 0 24px; }
+.rv-list .rv-chips { margin-top: 14px; }
+.rv-rows { margin: 20px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--asp-line); }
+.rv-rows li { border-bottom: 1px solid var(--asp-line); }
+.rv-rows button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; padding: 16px 8px; border: 0; background: none; text-align: left; font: inherit; color: var(--asp-ink); cursor: pointer; }
+.rv-rows button:hover { background: var(--asp-violet-tint); }
+.rv-words { font-family: var(--asp-serif); font-weight: 600; font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; color: var(--asp-ink-strong); }
+.rv-meta { margin: 0; grid-column: 1 / -1; font-size: 14px; line-height: 1.5; color: var(--asp-muted); }
+.rv-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: flex-start; gap: 6px; }
+.rv-badge { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 5px; border-radius: 9999px; border: 1px solid var(--asp-line-firm); font-size: 13px; white-space: nowrap; color: var(--asp-muted); }
+.rv-badge i { font-style: normal; font-weight: 700; }
+[data-mark="good"] { --rv-mark: var(--rv-good); }
+[data-mark="partly"] { --rv-mark: var(--rv-partly); }
+[data-mark="wrong"] { --rv-mark: var(--rv-wrong); }
+.rv-badge[data-mark] { border-color: var(--rv-mark); color: var(--rv-mark); font-weight: 500; }
+.rv-after { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 22px; }
+
+/* ── one question ── */
+.rv-one { padding-bottom: 0; }
+.rv-one h1 { margin: 6px 0 10px; font-size: 40px; overflow-wrap: anywhere; }
+.rv-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 20px; margin: 14px 0 0; font-size: 15px; }
+.rv-facts dt { color: var(--asp-muted); }
+.rv-facts dd { margin: 0; }
+.rv-did { margin-top: 8px; }
+.rv-did ol, .rv-did ul { margin: 4px 0 12px; padding: 0; list-style: none; font-size: 15px; line-height: 1.8; }
+.rv-did time { display: inline-block; min-width: 52px; color: var(--asp-muted); font-variant-numeric: tabular-nums; }
+.rv-did h3 { margin: 14px 0 0; font-size: 15px; font-weight: 600; }
+.rv-exact-head { margin: 22px 0 12px; padding-top: 22px; border-top: 1px solid var(--asp-line); font-size: 12px; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: var(--asp-violet); }
+/* The answer as the visitor saw it, without the parts that are the same under every answer. */
+.rv-exact { padding-bottom: 140px; }
+.rv-exact .asp-disc-short, .rv-exact .asp-disc-full, .rv-exact .asp-advcard, .rv-exact .asp-credits { display: none; }
+.rv-exact .asp-answer-main { padding-top: 0; }
+.rv-exact .asp-pick { margin-top: 12px; }
+.rv-acharyas { max-width: 960px; margin: 0 auto; padding-top: 16px; border-radius: 24px; background: var(--asp-paper); }
+.rv-unfit { margin-top: 18px; min-height: 40px; padding: 0 16px; border-radius: 9999px; border: 1px dashed var(--asp-line-firm); background: none; font: inherit; font-size: 14px; color: var(--asp-muted); cursor: pointer; }
+.rv-unfit[aria-pressed="true"] { border: 1px solid var(--rv-wrong); color: var(--rv-wrong); font-weight: 500; }
+.rv-old { max-width: 760px; margin: 0 auto; padding: 0 32px; }
+.rv-old p { white-space: pre-line; }
+
+.rv-judge { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 12px 32px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--asp-line-firm); background: var(--asp-card); box-shadow: 0 -8px 24px var(--asp-scene-shadow); }
+.rv-judge-row, .rv-judge-note { max-width: 1016px; margin: 0 auto; }
+.rv-judge-row { display: flex; align-items: center; gap: 8px; }
+.rv-judge textarea { display: block; margin-bottom: 10px; padding: 12px 16px; line-height: 1.5; resize: vertical; }
+.rv-marks { display: flex; gap: 8px; }
+.rv-marks button, .rv-quiet { min-height: 46px; padding: 0 18px; border-radius: 9999px; border: 1px solid var(--asp-line-firm); background: var(--asp-card); font: inherit; font-size: 15px; color: var(--asp-ink); cursor: pointer; white-space: nowrap; }
+.rv-marks i { font-style: normal; font-weight: 700; color: var(--rv-mark); }
+.rv-marks button[aria-pressed="true"] { border: 2px solid var(--rv-mark); color: var(--rv-mark); font-weight: 600; }
+.rv-quiet { border-color: transparent; color: var(--asp-violet-strong); }
+.rv-saved { margin-left: auto; font-size: 14px; color: var(--asp-muted); }
+
+@media (max-width: 767px) {
+  .rv-body { padding: 0 18px 56px; }
+  .rv-page h1 { margin-top: 10px; font-size: 34px; }
+  .rv-one h1 { margin-top: 0; font-size: 30px; }
+  .rv-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .rv-tile { padding: 14px 16px; }
+  .rv-tile strong { font-size: 26px; }
+  .rv-two { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .rv-numbers { gap: 14px; margin-top: 18px; }
+  .rv-card, .rv-chart { padding: 18px 16px; }
+  .rv-plot { padding-left: 30px; }
+  .rv-lines span { border-image: linear-gradient(90deg, transparent 30px, var(--asp-line) 30px) 1; }
+  .rv-lines, .rv-bars { height: 160px; }
+  .rv-chips button { padding: 0 14px; }
+  .rv-rows button { grid-template-columns: minmax(0, 1fr); padding: 14px 2px; gap: 4px; }
+  .rv-badges { justify-content: flex-start; }
+  .rv-badges:empty { display: none; }
+  .rv-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rv-facts dd + dt { margin-top: 8px; }
+  .rv-trouble { margin: 0 18px 8px; }
+  .rv-judge { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .rv-judge-row { flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+  .rv-marks { flex: 1 1 100%; gap: 6px; }
+  .rv-marks button { flex: 1 1 0; padding: 0 6px; }
+  .rv-quiet { min-height: 40px; padding: 0 10px; }
+  .rv-saved { margin-left: 0; order: 1; }
+  .rv-exact { padding-bottom: 170px; }
+  .rv-old { padding: 0 18px; }
+}

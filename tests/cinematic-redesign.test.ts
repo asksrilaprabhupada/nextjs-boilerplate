@@ -51,6 +51,12 @@ const LIVE_FILES = [
   "app/components/results/06-acharya-card.tsx",
   "app/components/verse/01-verse-view.tsx",
   "app/components/verse/02-verse-acharyas.tsx",
+  "app/components/visits/02-privacy-choice.tsx",
+  "app/components/review/01-review-page.tsx",
+  "app/components/review/02-bar-chart.tsx",
+  "app/components/review/03-numbers.tsx",
+  "app/components/review/04-question-list.tsx",
+  "app/components/review/05-one-question.tsx",
 ];
 
 function keyframeBodies(css: string): string[] {

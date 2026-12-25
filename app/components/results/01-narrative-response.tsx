@@ -24,6 +24,10 @@
  * on a computer, five on a phone (app/advanced.css). Nothing is left out of the
  * page: what is folded away is said in the button, and a passage keeps its place
  * in the order of the whole answer whatever is chosen.
+ *
+ * The owner's private page /review prints a stored answer with this same
+ * component, so the owner sees what the visitor saw. There, and only there,
+ * `under` puts something below each passage.
  */
 "use client";
 
@@ -42,6 +46,7 @@ import {
 import { stripPurportBoilerplate } from "@/app/lib/09-purport-format";
 import { countSources, sourceOf } from "@/app/lib/31-dig-deeper";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
+import { useAnswerTold } from "@/app/hooks/04-use-answer-told";
 import type { SearchPassage, SearchResults } from "@/app/lib/types/01-search";
 
 /** The words a card shows, as copied with its reference. */
@@ -85,7 +90,7 @@ const SOURCE_TABS: readonly { source: DigSource | null; name: string }[] = [
   { source: "letter", name: "Letters" },
 ];
 
-function PassageCard({ p, index, queryTerms, hidden }: { p: SearchPassage; index: number; queryTerms: string[]; hidden: boolean }) {
+function PassageCard({ p, index, queryTerms, hidden, under }: { p: SearchPassage; index: number; queryTerms: string[]; hidden: boolean; under?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const lead = index === 0;
   const n = String(index + 1).padStart(2, "0");
@@ -104,7 +109,7 @@ function PassageCard({ p, index, queryTerms, hidden }: { p: SearchPassage; index
             {p.purportLabel && <p className="asp-passage-label">{p.purportLabel}</p>}
             <div className="asp-body" dangerouslySetInnerHTML={{ __html: open ? purportFull : preview.previewHtml }} />
             {preview.truncated && (
-              <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <button type="button" className="asp-fold-btn" data-tell="read" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                 {open ? "Show less ↑" : "Read the full purport ↓"}
               </button>
             )}
@@ -121,7 +126,7 @@ function PassageCard({ p, index, queryTerms, hidden }: { p: SearchPassage; index
       <>
         <div className="asp-body" dangerouslySetInnerHTML={{ __html: open ? fullHtml : preview.previewHtml }} />
         {preview.truncated && (
-          <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <button type="button" className="asp-fold-btn" data-tell="read" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             {open ? "Show less ↑" : "Read in full ↓"}
           </button>
         )}
@@ -136,6 +141,7 @@ function PassageCard({ p, index, queryTerms, hidden }: { p: SearchPassage; index
       style={{ animationDelay: `${300 + Math.min(index, 6) * 70}ms` }}
       aria-label={`Passage ${index + 1}`}
       data-passage-type={p.type}
+      data-nr={index + 1}
       hidden={hidden}
       tabIndex={-1}
     >
@@ -152,6 +158,7 @@ function PassageCard({ p, index, queryTerms, hidden }: { p: SearchPassage; index
         </p>
       )}
       <CitationBar passage={p} copyText={fullTextFor(p)} glint={lead} />
+      {under}
     </article>
   );
 }
@@ -163,6 +170,8 @@ interface Props {
   onSearch: (q: string) => void;
   /** Opens the Dig Deeper screen, optionally on one source. */
   onOpenDigDeeper: (source?: DigSource) => void;
+  /** Only on /review: what stands below a passage, by its place in the answer. */
+  under?: (index: number) => ReactNode;
 }
 
 /** "Show the other 13 passages", for one width of the screen. */
@@ -171,12 +180,13 @@ function OtherPassages({ total, shown, className }: { total: number; shown: numb
   return <span className={className}>Show the other {others === 1 ? "passage" : `${others} passages`}</span>;
 }
 
-export default function NarrativeResponse({ results, view, onView, onSearch, onOpenDigDeeper }: Props) {
+export default function NarrativeResponse({ results, view, onView, onSearch, onOpenDigDeeper, under }: Props) {
   const passages = results.passages || [];
   const queryTerms = results.queryTerms || [];
   const additional = results.additional || [];
   const listRef = useRef<HTMLDivElement>(null);
   const [touched, setTouched] = useState(false);
+  const told = useAnswerTold<HTMLElement>("prabhupada", results.requestId, passages.length);
 
   const counts = countSources(passages);
   const tabs = SOURCE_TABS.filter((tab) => tab.source === null || counts[tab.source] > 0);
@@ -195,7 +205,7 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
   };
 
   return (
-    <main className="asp-answer-main asp-sec">
+    <main className="asp-answer-main asp-sec" {...told}>
       <div className="asp-answer-col">
         <aside aria-label="Read in full" className="asp-disc-short">
           <BookIcon />
@@ -251,13 +261,14 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
                   index={i}
                   queryTerms={queryTerms}
                   hidden={view.source !== null && sourceOf(p.type) !== view.source}
+                  under={under?.(i)}
                 />
               ))}
             </div>
 
             {folded && (
               <div className={`asp-others${passages.length > OPENING.computer ? "" : " asp-only-phone"}`}>
-                <button type="button" className="asp-btn-ghost" onClick={showWhole}>
+                <button type="button" className="asp-btn-ghost" data-tell="whole" onClick={showWhole}>
                   {passages.length > OPENING.computer && (
                     <OtherPassages className="asp-not-phone" total={passages.length} shown={OPENING.computer} />
                   )}

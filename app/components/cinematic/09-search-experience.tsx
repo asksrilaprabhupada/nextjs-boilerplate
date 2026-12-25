@@ -117,6 +117,7 @@ export default function SearchExperience({ q }: { q: string }) {
         totalCount={results.additionalCount}
         truncated={results.additionalTruncated}
         initialSource={digSource}
+        requestId={results.requestId}
         onBack={closeDigDeeper}
       />
     );

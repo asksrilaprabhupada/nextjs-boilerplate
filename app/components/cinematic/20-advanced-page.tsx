@@ -24,6 +24,7 @@ import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import SearchFailure from "../results/05-search-failure";
 import SearchReportLine from "../results/07-search-report";
 import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
+import { useAnswerTold } from "@/app/hooks/04-use-answer-told";
 import { answerSearchParams, buildSearchHref } from "@/app/lib/22-search-navigation";
 import { advancedSearchParams, buildAdvancedHref } from "@/app/lib/33-advanced-address";
 import { isFiltered } from "@/app/lib/34-advanced-filters";
@@ -52,6 +53,7 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
   const searching = phase === "loading" || searchingAgain;
   const found = answer?.passages.length ?? 0;
   const answerHref = buildSearchHref(q);
+  const told = useAnswerTold<HTMLElement>("acharyas", answer?.requestId, Math.min(found, cards));
 
   return (
     <div className="asp-page asp-adv-page">
@@ -68,7 +70,7 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
         <div aria-hidden="true" className="asp-adv-fade" />
       </section>
 
-      <main className="asp-adv-main asp-sec">
+      <main className="asp-adv-main asp-sec" {...told}>
         <div className="asp-adv-col">
           {answer && (
             <AdvancedFilterBar
@@ -103,7 +105,7 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
                 </p>
               )}
               {found > cards && (
-                <button type="button" className="asp-btn-ghost asp-adv-more" onClick={() => setCards((n) => n + CARDS_AT_ONCE)}>
+                <button type="button" className="asp-btn-ghost asp-adv-more" data-tell="whole" onClick={() => setCards((n) => n + CARDS_AT_ONCE)}>
                   Show {Math.min(CARDS_AT_ONCE, found - cards)} more
                 </button>
               )}

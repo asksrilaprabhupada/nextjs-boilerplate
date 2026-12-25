@@ -7,6 +7,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import SiteModalsProvider from "./components/cinematic/13-site-modals";
+import VisitTeller from "./components/visits/01-visit-teller";
 import { SITE_URL } from "@/app/lib/20-site";
 import { DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
 import { KEPT_ANSWER_SCRIPT } from "@/app/lib/38-answer-store";
@@ -139,6 +140,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: DOORWAY_DECISION_SCRIPT }} />
         {/* A reloaded answer that this tab still has: no Searching screen for it. */}
         <script dangerouslySetInnerHTML={{ __html: KEPT_ANSWER_SCRIPT }} />
+        {/* Shows nothing: tells our own server which page was opened and what was read. */}
+        <VisitTeller />
         {/* Garden Wash Background */}
         <div
           style={{

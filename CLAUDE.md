@@ -6,7 +6,8 @@ Instructions for Claude Code
 
 The website reads from the library's own PostgreSQL database (Hostinger, Germany)
 through one small read-only service. Supabase is gone from the code: no client, no
-migrations, no saved search history, no thumbs votes. Reports in `docs/` that
+migrations, no thumbs votes. Visits, questions and the exact answers are kept in a
+database of their own, apart from the books (see "The visit book"). Reports in `docs/` that
 describe Supabase are history; see `docs/README.md`.
 
 Project: Ask Śrīla Prabhupāda
@@ -67,7 +68,7 @@ Cinematic redesign (2026-11, docs/redesign/): every screen opens on a scene with
 
 **ONE ENGINE, ONE ROAD.** No flag, environment variable, `mode=` parameter or question classifier selects another one. A `mode=` in an old link is ignored.
 
-GET `/api/search?q=…` (JSON) or `?stream=1` (SSE: `stage` events understood → searching → reranking → verifying → weaving, then `result`, then `done`). `route.ts` is the request boundary only. The server stores nothing: no question, no answer, no cache; its log holds one line of numbers per search, without the question. The last eight answers stay in the visitor's own browser tab (sessionStorage) and go when the tab closes.
+GET `/api/search?q=…` (JSON) or `?stream=1` (SSE: `stage` events understood → searching → reranking → verifying → weaving, then `result`, then `done`). `route.ts` is the request boundary only. The website itself keeps no cache, and its log holds one line of numbers per search, without the question. The question and the exact answers go to the visit book after the visitor has everything (see "The visit book"). The last eight answers stay in the visitor's own browser tab (sessionStorage) and go when the tab closes.
 
 **ONE QUESTION, ONE SEARCH** (the owner, 25 December 2026: "It should happen in one shot"). The page asks `?both=1&stream=1` once and gets both answers through one stream: `result` (Śrīla Prabhupāda's words) and `acharyas` (the previous ācāryas'; `acharyas_failure` if only that search failed). `app/lib/38-answer-store.ts` keeps them for the tab, a degraded answer too, so going to Advanced and back, or a phone that loads the page anew, never searches again. **The Searching screen shows for a new question only, never on Advanced.** The search starts when the question is sent, before the next page is there; `?warm=1` (204, asks no paid service) wakes the server up when somebody is about to ask.
 
@@ -94,6 +95,16 @@ The database listens to nobody but its own server. In front of it stands a small
 
 To change a function: edit `database/website-functions.sql`, have it loaded on the server (it replaces only its own functions), then deploy the website. Keep an old signature working until the old website is gone.
 
+### The visit book (what is kept of a visit)
+
+The owner, 25 December 2026: keep the visits, the questions and the answers exactly as they were seen, to review them. They live in a database of their own (`visits`) behind a small service of their own (`server/visits`: README, setup, check); its login has no rights in the library, and the library's none here. The website reaches it at `<LIBRARY_API_URL>/visits/` with the same key; no new setting.
+
+- **What is told.** `/api/search` hands over the question, how it was understood and each answer as the very JSON that was sent (`42-keep-answers.ts`). The page tells `/api/visit` which page was opened and what happened to an answer (`41-tell.ts`, marks in the HTML: `data-answer`, `data-shelf`, `data-nr`, `data-tell`). Whoever changes a card keeps these marks.
+- **Never in the way.** Everything is handed over after the response (`40-visits.ts`, `after()`), and a visit book that is slow, broken or not there changes nothing for a visitor.
+- **Never kept:** a name, an internet address, a cookie that knows a visitor again. The address is used on our server only, to make a mark that changes every night. Nothing is kept of robots, of a browser that says "do not track", or after the button on `/privacy`.
+- **Told to visitors:** a line under the question box, `/privacy`, a link in the footer. Whoever keeps something more changes `/privacy` in the same commit. Kept for 12 months (`KEPT_MONTHS` in `44-privacy.ts`, `VISITS_KEEP_MONTHS` on the server: change both).
+- **`/review`** is the owner's private page: numbers, the list of questions, each exact answer printed by the same components as on the site (`01-narrative-response.tsx`, `06-acharya-card.tsx`; an older answer they can no longer print shows its words), Good / Partly / Wrong, a note, "does not fit" on a passage, and an Excel file. The password is checked on our server; the browser holds a cookie no script can read.
+
 ### Asking by voice
 
 The microphone (`app/hooks/01-use-voice-question.ts`) records, stops by itself after two quiet seconds, and sends the recording to `/api/listen`, which passes it to `<LIBRARY_API_URL>/listen` (`server/listen`, our own server). The text is shown in the box and never searched at once, so a wrong name can be corrected. Nothing is kept or logged. The listener writes one question at a time and lets two wait; when it is busy (503) the page asks again twice by itself. While `/listen/health` does not answer, the browser's own listener is used instead.
@@ -112,6 +123,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   └── heic/route.ts          (HEIC/HEVC + mismatch normalization to JPEG)
 │   │   ├── search/route.ts            (request boundary only: check → pipeline → JSON or SSE)
 │   │   ├── listen/route.ts            (a spoken question → text, through our own listener; keeps nothing)
+│   │   ├── visit/route.ts             (what a page tells the visit book; always 204)
+│   │   ├── review/route.ts            (the one address of the review page: sign-in and passing on)
 │   │   └── verse/route.ts             (single verse by id, or by textual cross-reference)
 │   ├── components/
 │   │   ├── cinematic/                 # THE LIVE UI FAMILY
@@ -121,7 +134,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 09-search-experience.tsx (SSE orchestrator: Searching → Answer → Dig Deeper at #dig-deeper)
 │   │   │   ├── 10-search-loader.tsx   (Searching screen, for a new question only: the question, a sunrise that rises with the real SSE stages, one word, Cancel)
 │   │   │   ├── 11-site-header.tsx     (in-flow header: logo left, a screen-specific control right; no nav)
-│   │   │   ├── 12-site-footer.tsx     (three links: Support the seva · Send feedback · GitHub)
+│   │   │   ├── 12-site-footer.tsx     (four links: Support the seva · Send feedback · GitHub · Privacy)
 │   │   │   ├── 13-site-modals.tsx     (provider: seva modal with India/International toggle + one Bug/Idea/General feedback form, mailto submit)
 │   │   │   ├── 14-photo-slot.tsx      (path-addressed photo slot: placeholder until the exact file exists; useImageAvailable for bg swaps)
 │   │   │   ├── 15-brand.tsx           (logo: face medallion, divider, foil logotype)
@@ -148,6 +161,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── verse/
 │   │   │   ├── 01-verse-view.tsx      (one verse: script, translation, word meanings, purport; swipe; a window for each reference)
 │   │   │   └── 02-verse-acharyas.tsx  (server, streamed after the verse: the previous ācāryas on this verse)
+│   │   ├── visits/01-visit-teller.tsx (in the layout: tells opened pages and presses inside an answer) · 02-privacy-choice.tsx (the button on /privacy)
+│   │   ├── review/                    (the owner's page: 01 the page and its password, 02 bar chart, 03 numbers, 04 list, 05 one question with its exact answer)
 │   │   ├── layout/03-theme-toggle.tsx (light/warm-evening toggle, used by the site header)
 │   │   ├── search/05-search-progress.tsx
 │   │   └── landing/ · lockscreen/ · overlays/ · feedback/ · search/01-04 (retained earlier generation, unmounted)
@@ -176,6 +191,11 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 37-doorway-photos.ts       (the doorway's two photo sets, their soft forms, and how long each stands)
 │   │   ├── 38-answer-store.ts         (asks once for both answers and keeps them for the tab)
 │   │   ├── 39-search-report.ts        ("How this search went" in plain words)
+│   │   ├── 40-visits.ts               (who is counted, and handing a record to the visit book; server only)
+│   │   ├── 41-tell.ts                 (what a page tells about an answer; browser only)
+│   │   ├── 42-keep-answers.ts         (the question and its exact answers, on their way to the visit book)
+│   │   ├── 43-review.ts               (the contract of the review page, numbers in words)
+│   │   ├── 44-privacy.ts              (who is responsible, how long things are kept)
 │   │   ├── search-v2/                 # THE SEARCH ENGINE — the only one
 │   │   │   ├── pipeline.ts            (joins every stage)
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
@@ -197,15 +217,17 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── types/01-search.ts         (shared server↔client search contract + SSE stage events)
 │   │   ├── types/02-advanced.ts       (the same for Advanced; the two contracts share no passage type)
 │   │   └── server/01-lockscreen-images.ts (validated build-time photo discovery + normalization)
-│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen)
+│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen; 04 tells how far an answer was seen; 05 one question of the review page)
 │   ├── types/01-speech.d.ts           (Web Speech API types)
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
+│   ├── review/page.tsx                (the owner's private page; noindex) · privacy/page.tsx ("What we keep")
 │   ├── search/page.tsx                (dynamic: reads ?q server-side → SearchExperience; noindex)
 │   ├── journey/page.tsx · features/page.tsx · how-it-works/page.tsx
 │   ├── fonts/                        (the three fonts, open licence; a build asks no other server)
 │   ├── globals.css                    (design tokens, light + warm-evening themes, motion-safe gating)
 │   ├── advanced.css                   (the faces, the filters, the ācārya cards, and the answer page's tabs)
 │   ├── redesign.css                   (the colours of both looks, shared styles + keyframes; reduced-motion block at the end)
+│   ├── review.css · privacy.css       (only those two pages)
 │   ├── ask-home.css · verse.css       (only the Ask page and the shared windows; only the page of a verse)
 │   ├── manifest.ts · apple-icon.png   (app icons: gold face medallion on a dark rounded square)
 │   ├── advanced/page.tsx              (dynamic: reads ?q and the filters; without a question it goes home; noindex)
@@ -231,6 +253,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   └── social-share-v2.jpg         (sub-300 KiB Open Graph/Twitter derivative)
 │   └── videos/lockscreen/             (optional admin video upload)
 ├── server/listen/                      (the listener on our server: speech → text, names put right; README has the setup)
+├── server/visits/                      (the visit book on our server: its database, its service, its check; README has the setup)
 ├── database/website-functions.sql     (the only questions the website may ask the library)
 ├── scripts/verify-release.mjs         (asks a real deployment real questions: SITE=<url>)
 ├── scripts/build-redesign-assets.py   (makes grain.png and the app icons once; outputs are committed)
@@ -244,6 +267,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 - Upload Śrīla Prabhupāda photos to `public/images/lockscreen/`, commit, and redeploy. Valid photos are byte-checked and added to the intro automatically; no manifest edit is needed. Corrupt or unsupported files fail the build with the exact filename.
 - Upload the /journey chapter photos and the landing Moments photos by their exact filenames per `public/images/journey/README.md` and `public/images/moments/README.md` (path-addressed slots — placeholders are replaced automatically on redeploy, no code change).
 - Fill in the real account details in `app/lib/19-seva-config.ts` (India and international rows). Any row left empty shows "Add in project" with its Copy button disabled; a filled row turns solid and copyable on its own.
+- Before the site opens to everyone: put the real name and address into `RESPONSIBLE` in `app/lib/44-privacy.ts` (shown on `/privacy`), and let a lawyer look at `/privacy`.
 - Set the real inbox in `FEEDBACK_EMAIL` (`app/components/cinematic/13-site-modals.tsx`) — every form currently composes a mail to a placeholder address.
 - Replace the labelled sample voices in `app/components/cinematic/01-cinematic-home.tsx` (VOICES array) with real quotes, and drop the "Sample — a real voice will appear here" lines.
 - Add or edit entrance verses in `public/data/entrance-quotes.json` (bhāva/prema only; verify wording and citations against Vedabase before shipping).
