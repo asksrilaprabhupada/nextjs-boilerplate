@@ -281,7 +281,7 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
                 <p className="asp-advcard-sub">
                   {`The same question, searched in ${ACHARYA_VOLUMES} books of the previous ācāryas in English translation. It opens on its own page, apart from Śrīla Prabhupāda's words.`}
                 </p>
-                <Link className="asp-advcard-link" href={buildAdvancedHref(results.query)} prefetch={false}>
+                <Link className="asp-advcard-link" href={buildAdvancedHref(results.query)} prefetch>
                   Open Advanced
                   <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M5 12h14M13 6l6 6-6 6" />

@@ -17,43 +17,85 @@ const COMPUTER = { width: 1366, height: 768 };
 const QUESTION = `q=${encodeURIComponent(RESPONSIVE_TEST_QUERY)}`;
 const VISVANATHA = "Śrīla Viśvanātha Cakravartī Ṭhākura";
 
+/** How the quiet search for the other page goes: answered, answered later, or failing. */
+interface Ahead { until?: Promise<void>; fails?: boolean }
+
 /** Each shelf gets its own answer; the asked addresses are remembered. */
-async function answerBoth(page: Page, advanced = resultEventStream(ADVANCED_RESULT)): Promise<URLSearchParams[]> {
+async function answerBoth(page: Page, advanced = resultEventStream(ADVANCED_RESULT), ahead: Ahead = {}): Promise<URLSearchParams[]> {
   const asked: URLSearchParams[] = [];
   await page.route("**/api/search?**", async (route) => {
     const params = new URL(route.request().url()).searchParams;
     asked.push(params);
+    const theirs = params.get("shelf") === "acharyas";
+    if (!params.has("stream")) {
+      // Asked ahead, as plain JSON.
+      await ahead.until;
+      await route.fulfill(ahead.fails
+        ? { status: 503, json: { error: "made to fail" } }
+        : { json: theirs ? ADVANCED_RESULT : CLEAN_RESPONSIVE_SEARCH_RESULT });
+      return;
+    }
     await route.fulfill({
       status: 200,
       contentType: "text/event-stream",
       headers: { "cache-control": "no-cache, no-transform", connection: "close" },
-      body: params.get("shelf") === "acharyas" ? advanced : resultEventStream(CLEAN_RESPONSIVE_SEARCH_RESULT),
+      body: theirs ? advanced : resultEventStream(CLEAN_RESPONSIVE_SEARCH_RESULT),
     });
   });
   return asked;
 }
 
+const shelves = (asked: URLSearchParams[]) => asked.map((p) => p.get("shelf") ?? "his").sort();
+
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("the tab leads from the answer to Advanced and back, and nothing is searched twice", async ({ page }) => {
+test("Advanced is ready with the answer, and nothing is searched twice", async ({ page }) => {
   const asked = await answerBoth(page);
   await page.goto(`/search?${QUESTION}`);
   const tab = page.getByRole("navigation", { name: "Whose books are shown" });
   await expect(tab.locator("[aria-current=page]")).toContainText("Prabhupāda");
-  expect(asked.every((p) => !p.has("shelf"))).toBe(true);
+  await expect.poll(() => shelves(asked)).toEqual(["acharyas", "his"]);
 
+  // From here on no search can be answered: what is shown was ready before the press.
+  await page.unrouteAll({ behavior: "wait" });
+  await page.route("**/api/search?**", (route) => { asked.push(new URL(route.request().url()).searchParams); return route.abort(); });
   await tab.getByRole("link", { name: /Advanced/ }).click();
   await expect(page).toHaveURL(/\/advanced\?q=/);
   await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
   await expect(page.getByRole("article").first()).toContainText("Translated by HH Bhanu Swami");
   await expect(tab.locator("[aria-current=page]")).toContainText("ācāryas");
-  const before = asked.length;
 
   await tab.getByRole("link", { name: /Prabhupāda/ }).click();
   await expect(page).toHaveURL(/\/search\?q=/);
   await expect(page.getByRole("article").first()).toBeVisible();
-  expect(asked).toHaveLength(before);
+  expect(shelves(asked)).toEqual(["acharyas", "his"]);
+});
+
+test("a quick press on Advanced waits without the Searching screen", async ({ page }) => {
+  let release!: () => void;
+  const until = new Promise<void>((resolve) => { release = resolve; });
+  const asked = await answerBoth(page, undefined, { until });
+  try {
+    await page.goto(`/search?${QUESTION}`);
+    await page.getByRole("link", { name: "Open Advanced" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "The passages are coming" })).toBeVisible();
+    await expect(page.getByRole("progressbar")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
+  expect(shelves(asked)).toEqual(["acharyas", "his"]);
+});
+
+test("when the quiet search fails, the answer stays and Advanced searches itself", async ({ page }) => {
+  const asked = await answerBoth(page, undefined, { fails: true });
+  await page.goto(`/search?${QUESTION}`);
+  await expect(page.getByRole("article").first()).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "not available" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open Advanced" }).click();
+  await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
+  expect(asked.filter((p) => p.has("shelf") && p.has("stream"))).toHaveLength(1);
 });
 
 test("computer: several ticks make one search, and the address keeps them", async ({ page }) => {

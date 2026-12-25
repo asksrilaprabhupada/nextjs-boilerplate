@@ -5,6 +5,9 @@
  * Advanced): open the SSE stream, pass on its real stage events, deliver the
  * result once. A stream that never started earns exactly one plain-fetch retry;
  * a stream that died mid-search is terminal and says so honestly.
+ *
+ * `prepareAnswer` asks for an answer nobody has opened yet: the ācāryas' passages
+ * are searched together with Śrīla Prabhupāda's, so that Advanced opens at once.
  */
 "use client";
 
@@ -27,21 +30,44 @@ export interface AnswerStream<T> {
   failureKind: FailureKind;
   stage: SearchStageEvent | null;
   answer: T | null;
+  /** The answer was asked for ahead and is on its way: no waiting screen is needed. */
+  coming: boolean;
   retry: () => void;
 }
 
 /**
  * The last whole answers, in this tab's memory only: going to Advanced and back
- * shows them at once instead of searching (and paying) again.
+ * shows them at once instead of searching (and paying) again. Two for a question.
  */
-const RECENT_MAX = 12;
+const RECENT_MAX = 24;
 const recent = new Map<string, unknown>();
+
+/** Asked for ahead and not here yet. */
+const preparing = new Map<string, Promise<unknown>>();
 
 function remember(params: string, answer: { degraded?: boolean }): void {
   if (answer.degraded) return;
   recent.delete(params);
   recent.set(params, answer);
   if (recent.size > RECENT_MAX) recent.delete(recent.keys().next().value!);
+}
+
+/**
+ * Search now, for a page that may be opened next. Quiet: a failure or an answer
+ * with a missing part is not kept, and the page then searches for itself.
+ */
+export function prepareAnswer(params: string): void {
+  if (recent.has(params) || preparing.has(params)) return;
+  const answer = fetch(`/api/search?${params}`)
+    .then(async (res) => {
+      const data = res.ok ? ((await res.json()) as { error?: string; degraded?: boolean }) : null;
+      if (!data || data.error) return null;
+      remember(params, data);
+      return data;
+    })
+    .catch(() => null)
+    .finally(() => preparing.delete(params));
+  preparing.set(params, answer);
 }
 
 /**
@@ -53,6 +79,7 @@ export function useAnswerStream<T extends object>(params: string, keepAnswer = f
   const [failureKind, setFailureKind] = useState<FailureKind>("timeout");
   const [stage, setStage] = useState<SearchStageEvent | null>(null);
   const [answer, setAnswer] = useState<T | null>(() => (recent.get(params) as T | undefined) ?? null);
+  const [coming, setComing] = useState(() => !recent.has(params) && preparing.has(params));
   const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
@@ -60,8 +87,11 @@ export function useAnswerStream<T extends object>(params: string, keepAnswer = f
     if (known) {
       setAnswer(known);
       setPhase("ready");
+      setComing(false);
       return;
     }
+    const prepared = preparing.get(params) as Promise<T | null> | undefined;
+    setComing(!!prepared);
     setPhase("loading");
     setStage(null);
     if (!keepAnswer) setAnswer(null);
@@ -116,7 +146,11 @@ export function useAnswerStream<T extends object>(params: string, keepAnswer = f
       fail("timeout");
     }, TIMEOUT_MS);
 
-    if (typeof EventSource !== "undefined") {
+    const search = () => {
+      if (typeof EventSource === "undefined") {
+        void fallbackFetch();
+        return;
+      }
       es = new EventSource(`/api/search?${params}&stream=1`);
       let sawEvent = false;
       es.addEventListener("stage", (e) => {
@@ -156,8 +190,20 @@ export function useAnswerStream<T extends object>(params: string, keepAnswer = f
         console.warn("[search] SSE unavailable — one plain-fetch fallback");
         void fallbackFetch();
       };
+    };
+
+    if (prepared) {
+      void prepared.then((ready) => {
+        if (settled) return;
+        if (ready) {
+          finish(ready);
+          return;
+        }
+        setComing(false);
+        search();
+      });
     } else {
-      void fallbackFetch();
+      search();
     }
 
     return () => {
@@ -168,5 +214,5 @@ export function useAnswerStream<T extends object>(params: string, keepAnswer = f
     };
   }, [params, keepAnswer, retryNonce]);
 
-  return { phase, failureKind, stage, answer, retry: () => setRetryNonce((n) => n + 1) };
+  return { phase, failureKind, stage, answer, coming, retry: () => setRetryNonce((n) => n + 1) };
 }

@@ -3,7 +3,9 @@
  *
  * Opened by the button "Advanced" in the wide tab of the answer. Asks
  * /api/search?shelf=acharyas, never mixes with the main answer, and names the
- * writer and the translator of every passage. The question and the filters stand
+ * writer and the translator of every passage. The answer page has already asked
+ * for them (prepareAnswer), so they stand here at once; only a link opened from
+ * outside shows the Searching screen. The question and the filters stand
  * in the address, so a reload or a shared link shows the same page; the Back
  * button returns to Śrīla Prabhupāda's answer.
  */
@@ -20,9 +22,9 @@ import ThemeToggle from "../layout/03-theme-toggle";
 import AcharyaCard from "../results/06-acharya-card";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import SearchFailure from "../results/05-search-failure";
-import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
-import { buildSearchHref } from "@/app/lib/22-search-navigation";
-import { advancedParams, buildAdvancedHref } from "@/app/lib/33-advanced-address";
+import { prepareAnswer, useAnswerStream } from "@/app/hooks/02-use-answer-stream";
+import { answerSearchParams, buildSearchHref } from "@/app/lib/22-search-navigation";
+import { advancedSearchParams, buildAdvancedHref } from "@/app/lib/33-advanced-address";
 import { isFiltered } from "@/app/lib/34-advanced-filters";
 import type { AdvancedResults, FilterChoice } from "@/app/lib/types/02-advanced";
 
@@ -32,10 +34,12 @@ const CARDS_AT_ONCE = 20;
 export default function AdvancedPage({ q, initialChoice }: { q: string; initialChoice: FilterChoice }) {
   const [choice, setChoice] = useState(initialChoice);
   const [cards, setCards] = useState(CARDS_AT_ONCE);
-  const { phase, failureKind, stage, answer, retry } =
-    useAnswerStream<AdvancedResults>(`${advancedParams(q, choice)}&shelf=acharyas`, true);
+  const { phase, failureKind, stage, answer, coming, retry } =
+    useAnswerStream<AdvancedResults>(advancedSearchParams(q, choice), true);
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, []);
+  // Whoever starts here finds Śrīla Prabhupāda's answer ready too.
+  useEffect(() => { prepareAnswer(answerSearchParams(q)); }, [q]);
 
   const choose = (next: FilterChoice) => {
     setChoice(next);
@@ -47,7 +51,7 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
   const found = answer?.passages.length ?? 0;
   const answerHref = buildSearchHref(q);
 
-  if (!answer && phase !== "error") {
+  if (!answer && !coming && phase !== "error") {
     return (
       <div className="asp-page">
         <SearchLoader q={q} stage={stage} done={false} />
@@ -89,6 +93,8 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
               status={searching ? "Searching…" : phase === "error" ? "" : `${found} ${found === 1 ? "passage" : "passages"}`}
             />
           )}
+
+          {!answer && coming && <p className="asp-adv-coming" role="status">The passages are coming…</p>}
 
           <aside className="asp-adv-about" aria-label="About these passages">
             <p className="asp-not-phone">

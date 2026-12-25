@@ -310,6 +310,7 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
 .asp-adv-about::before { content: ""; flex-shrink: 0; margin-top: 8px; width: 8px; height: 8px; border-radius: 9999px; background: var(--asp-gold); }
 .asp-adv-about p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--asp-ink); }
 .asp-adv-main .asp-panel { margin-top: 26px; }
+.asp-adv-coming { margin: 0; min-height: 44px; display: flex; align-items: center; font-size: 15px; color: var(--asp-muted); }
 .asp-adv-list { transition: opacity 240ms; }
 .asp-adv-list[aria-busy="true"] { opacity: 0.45; pointer-events: none; }
 .asp-adv-list > [role="alert"] { margin: 22px 0 0 !important; }

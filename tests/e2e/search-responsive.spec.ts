@@ -32,7 +32,10 @@ const searchPath = `/search?q=${encodeURIComponent(RESPONSIVE_TEST_QUERY)}`;
 async function answerWith(page: Page, body: string, until?: Promise<void>): Promise<string[]> {
   const asked: string[] = [];
   await page.route("**/api/search?**", async (route) => {
-    asked.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    const params = new URL(route.request().url()).searchParams;
+    // The quiet search for Advanced is tested in advanced.spec.ts.
+    if (params.has("shelf")) return route.fulfill({ status: 503, json: {} });
+    asked.push(params.get("q") ?? "");
     await until;
     await route.fulfill({
       status: 200,
