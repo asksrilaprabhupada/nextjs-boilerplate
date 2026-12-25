@@ -115,7 +115,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 04-use-cinematic-reveal.ts (scroll reveals + 1.5s failsafe; journey rail fill)
 │   │   │   ├── 05-journey-page.tsx · 06-features-page.tsx · 07-how-it-works-page.tsx (RETAINED; their routes redirect home for now)
 │   │   │   ├── 09-search-experience.tsx (SSE orchestrator: Searching → Answer → Dig Deeper at #dig-deeper)
-│   │   │   ├── 10-search-loader.tsx   (Searching screen: four steps driven only by SSE stages, lineage walk from public/data/lineage.json)
+│   │   │   ├── 10-search-loader.tsx   (Searching screen: the question, a sunrise that rises with the real SSE stages, one word, Cancel)
 │   │   │   ├── 11-site-header.tsx     (in-flow header: logo left, a screen-specific control right; no nav)
 │   │   │   ├── 12-site-footer.tsx     (three links: Support the seva · Send feedback · GitHub)
 │   │   │   ├── 13-site-modals.tsx     (provider: seva modal with India/International toggle + one Bug/Idea/General feedback form, mailto submit)
@@ -197,7 +197,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 ├── public/
 │   ├── data/donate.json               (legacy; live seva rows come from app/lib/19-seva-config.ts)
 │   ├── data/entrance-quotes.json      (doorway verse pool, 24 verses; add lines here, no code change)
-│   ├── data/lineage.json              (the 15 names of the Searching screen; add an approved painting by setting `image`)
+│   ├── data/lineage.json              (RETAINED, not shown now: the 15 names the earlier Searching screen walked through)
 │   ├── data/self-typing-questions.json (8 desktop + 8 phone questions that type themselves in the search box)
 │   ├── icons/icon-192.png · icon-512.png (PWA icons)
 │   ├── images/
