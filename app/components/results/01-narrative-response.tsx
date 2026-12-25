@@ -29,6 +29,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import SearchReportLine from "./07-search-report";
 import CitationBar from "./04-citation-bar";
 import { ACHARYA_VOLUMES, PictureCredits } from "../cinematic/18-books-tab";
 import { DigDeeperCard, type DigSource } from "./03-cinematic-dig-deeper";
@@ -317,6 +318,7 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
           <Link className="asp-btn-ghost" href="/?entrance=0">Ask another question</Link>
         </section>
         <PictureCredits />
+        <SearchReportLine report={results.report} question={results.query} requestId={results.requestId} />
       </div>
     </main>
   );

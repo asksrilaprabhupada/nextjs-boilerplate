@@ -46,7 +46,7 @@ export async function readAcharyaShelf(db: RpcCapableClient, requestId: string):
 }
 
 /** Books are added rarely, so one copy is kept in memory for an hour. */
-async function loadShelf(input: Pick<AdvancedInput, "db" | "requestId" | "shelfRows">): Promise<AcharyaShelf> {
+export async function loadShelf(input: Pick<AdvancedInput, "db" | "requestId" | "shelfRows">): Promise<AcharyaShelf> {
   if (keptShelf && keptShelf.until > Date.now()) return keptShelf.shelf;
   const rows = await (input.shelfRows?.() ?? readAcharyaShelf(input.db, input.requestId));
   const shelf = buildShelf(rows);
@@ -143,7 +143,7 @@ export async function runAdvancedSearch(input: AdvancedInput): Promise<AdvancedR
     };
   }
 
-  const { passages, telemetry } = await runSearchV2({ ...pipeline, shelf: "acharyas", onlyFrom });
+  const { passages, telemetry, report } = await runSearchV2({ ...pipeline, shelf: "acharyas", onlyFrom });
   return {
     ...common,
     passages: toCards(passages),
@@ -152,5 +152,6 @@ export async function runAdvancedSearch(input: AdvancedInput): Promise<AdvancedR
     retrievalStatus: telemetry.failedLanes.length > 0 ? "degraded" : "complete",
     degradedSources: telemetry.failedLanes,
     rankingUnavailable: telemetry.degradedStages.some((stage) => stage.stage === "reranking"),
+    report,
   };
 }

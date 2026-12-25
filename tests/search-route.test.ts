@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { GET } from "@/app/api/search/route";
 import { GET as HEALTH } from "@/app/api/health/route";
 import { forgetShelf } from "@/app/lib/search-v2/advanced";
+import { forgetTags } from "@/app/lib/search-v2/understand";
 import { SHELF } from "./helpers/acharyas";
 
 // Next's cache exists only inside a running server.
@@ -55,6 +56,54 @@ describe("/api/search", () => {
     const text = await (await get("?q=soul&stream=1&mode=old")).text();
     expect([...text.matchAll(/event: (\w+)/g)].map((m) => m[1]).slice(-2)).toEqual(["result", "done"]);
     expect(text).toContain('"totalResults":0');
+  });
+
+  it("brings both shelves in one stream, and reads the question only once", async () => {
+    vi.stubEnv("VOYAGE_API_KEY", "voyage-key");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (address: string, init?: RequestInit) => {
+      asked.push(`${address} ${String(init?.body ?? "")}`);
+      if (address.includes("voyage")) return Response.json({ data: [{ index: 0, data: [{ embedding: Array(1024).fill(0.1) }] }] });
+      if (address.includes("google")) {
+        return Response.json({ candidates: [{ content: { parts: [{ text: '{"corrected_question":"soul","understanding":["soul"],"practice":[]}' }] } }] });
+      }
+      if (address.endsWith("/read_shelf")) return Response.json(SHELF);
+      if (address.endsWith("/read_tags")) return Response.json([{ id: "soul", side: "understanding", position: 1, name: "The soul" }]);
+      return Response.json([]);
+    }));
+    forgetShelf();
+    forgetTags();
+    const text = await (await get("?q=soul&stream=1&both=1")).text();
+    const events = [...text.matchAll(/event: (\w+)/g)].map((m) => m[1]).filter((name) => name !== "stage");
+    expect(events.slice(0, 2).sort()).toEqual(["acharyas", "result"]);
+    expect(events.slice(2)).toEqual(["done"]);
+    const count = (part: string) => asked.filter((call) => call.includes(part)).length;
+    expect(count("voyageai")).toBe(1);
+    expect(count("googleapis")).toBe(1);
+    expect(count("/search_words")).toBe(2);
+    expect(count("/search_tags")).toBe(2);
+    expect(asked.filter((call) => call.includes('"which":"acharyas"') && call.includes("/search_")).every((call) => call.includes("only_from"))).toBe(true);
+  });
+
+  it("lets one shelf fail without the other, in the same stream", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (address: string) =>
+      address.endsWith("/read_shelf") ? new Response(JSON.stringify({ code: "57014" }), { status: 503 }) : Response.json([])));
+    forgetShelf();
+    const text = await (await get("?q=soul&stream=1&both=1")).text();
+    expect(text).toContain("event: result");
+    expect(text).toContain("event: acharyas_failure");
+    expect(text).toMatch(/event: done\ndata: \{\}\n\n$/);
+  });
+
+  it("wakes up without a question and without a paid provider, and never fails aloud", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (address: string) => { asked.push(address); return new Response("", { status: 500 }); }));
+    forgetShelf();
+    forgetTags();
+    const response = await get("?warm=1");
+    expect(response.status).toBe(204);
+    expect(asked.map((address) => address.split("/").pop()).sort()).toEqual(["read_shelf", "read_tags"]);
   });
 });
 

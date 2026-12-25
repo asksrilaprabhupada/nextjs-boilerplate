@@ -30,6 +30,10 @@ describe("the warning", () => {
       .toMatch(/^Search by meaning, search by words, and search by topic were not available/);
     expect(incompleteSearchWarning([])).toBe("");
   });
+
+  it("does not alarm anybody when only the help of the topics is missing", () => {
+    expect(incompleteSearchWarning(missing("Search by topic"))).toBe("");
+  });
 });
 
 describe("speakers", () => {

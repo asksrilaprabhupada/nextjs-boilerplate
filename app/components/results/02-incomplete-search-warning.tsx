@@ -20,13 +20,20 @@ export const RANKING_UNAVAILABLE_MESSAGE =
   "The library search completed, but final relevance ranking was temporarily unavailable. "
   + "You may retry for the best ordering.";
 
-/** Stable public copy: no internal source, provider, code or error can enter it. */
+/**
+ * Stable public copy: no internal source, provider, code or error can enter it.
+ *
+ * "Search by topic" alone is no reason to alarm anybody. It only adds passages
+ * to what the visitor's own words already found, so its absence is told in the
+ * quiet line under the answer (07-search-report.tsx), with the cause.
+ */
 export function incompleteSearchWarning(
   sources: readonly DegradedSource[],
-  degraded = sources.length > 0,
+  degraded = false,
   rankingUnavailable = false,
 ): string {
-  const unavailable = [...new Set(sources.map((item) => item.source))];
+  const own = sources.filter((item) => item.source !== "Search by topic");
+  const unavailable = [...new Set((own.length > 0 ? sources : []).map((item) => item.source))];
   if (unavailable.length === 0) {
     // A failed ranking is named specifically. Only a degradation we cannot
     // name falls through to the general sentence.
@@ -45,12 +52,18 @@ export function incompleteSearchWarning(
 
 export default function IncompleteSearchWarning({
   sources,
-  degraded = sources.length > 0,
+  degraded = false,
   rankingUnavailable = false,
+  onAgain,
+  searching = false,
 }: {
   sources: readonly DegradedSource[];
+  /** Something failed that has no name of its own, and nothing could be shown because of it. */
   degraded?: boolean;
   rankingUnavailable?: boolean;
+  /** Searches the same question anew; this answer stays until the new one is there. */
+  onAgain?: () => void;
+  searching?: boolean;
 }) {
   const message = incompleteSearchWarning(sources, degraded, rankingUnavailable);
   if (!message) return null;
@@ -73,6 +86,27 @@ export default function IncompleteSearchWarning({
       }}
     >
       {message}
+      {onAgain && (
+        <button
+          type="button"
+          onClick={onAgain}
+          disabled={searching}
+          style={{
+            display: "block",
+            minHeight: 44,
+            marginTop: 10,
+            padding: "0 18px",
+            border: "1px solid #C48B16",
+            borderRadius: 9999,
+            background: "#FFFBEE",
+            color: "inherit",
+            font: "inherit",
+            cursor: searching ? "default" : "pointer",
+          }}
+        >
+          {searching ? "Searching…" : "Search again"}
+        </button>
+      )}
     </div>
   );
 }

@@ -49,6 +49,7 @@ for (const { q, first } of QUESTIONS) {
   const passages = body.passages ?? [];
   check(`"${q}" is answered`, status === 200 && passages.length > 0,
     `${passages.length} in full, ${body.additionalCount ?? 0} more, ${ms} ms${body.code ? `, ${body.code}` : ""}`);
+  if (body.report) console.log(`      ${body.report.steps.map((s) => `${s.step} ${s.state === "done" ? s.ms : s.reason ?? s.state}`).join(" · ")}`);
   if (status !== 200) continue;
   check(`"${q}" lost no part of the search`, !body.degraded && !body.rankingUnavailable,
     (body.degradedSources ?? []).map((s) => `${s.source} (${s.reason})`).join(", "));

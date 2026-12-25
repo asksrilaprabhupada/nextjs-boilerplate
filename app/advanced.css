@@ -297,20 +297,10 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
 }
 .asp-adv-main { position: relative; padding-bottom: 100px; background: var(--asp-paper); }
 .asp-adv-col { max-width: 900px; margin: 0 auto; }
-.asp-adv-about {
-  margin-top: 22px;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  background: var(--asp-card);
-  border: 1px solid var(--asp-line);
-}
-.asp-adv-about::before { content: ""; flex-shrink: 0; margin-top: 8px; width: 8px; height: 8px; border-radius: 9999px; background: var(--asp-gold); }
-.asp-adv-about p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--asp-ink); }
 .asp-adv-main .asp-panel { margin-top: 26px; }
-.asp-adv-coming { margin: 0; min-height: 44px; display: flex; align-items: center; font-size: 15px; color: var(--asp-muted); }
+/* Appears only when there is something to wait for: an answer that is read from the tab is here before it. */
+.asp-adv-coming { margin: 0; min-height: 44px; display: flex; align-items: center; font-size: 15px; color: var(--asp-muted); animation: asp-soon 0.3s 0.3s both; }
+@keyframes asp-soon { from { opacity: 0; } }
 .asp-adv-list { transition: opacity 240ms; }
 .asp-adv-list[aria-busy="true"] { opacity: 0.45; pointer-events: none; }
 .asp-adv-list > [role="alert"] { margin: 22px 0 0 !important; }
@@ -496,9 +486,6 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
   .asp-adv-back { width: 44px; justify-content: center; padding: 0; border-color: transparent; font-size: 18px; }
   .asp-adv-fade { height: 60px; }
   .asp-adv-main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: 72px; }
-  .asp-adv-about { margin-top: 14px; gap: 10px; padding: 12px 14px; }
-  .asp-adv-about::before { margin-top: 7px; width: 7px; height: 7px; }
-  .asp-adv-about p { font-size: 13px; line-height: 1.5; }
 
   .asp-filters-wide { display: none; }
   .asp-fb.asp-filters-one { display: inline-flex; }
@@ -593,6 +580,22 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
   transition: background 160ms;
 }
 .asp-advcard-link:hover { background: var(--asp-card); color: var(--asp-ink-strong); }
+
+/* How this search went: one quiet line, opened by whoever wants to know. */
+.asp-report { margin-top: 40px; font-size: 14px; line-height: 1.55; color: var(--asp-muted); text-align: left; }
+.asp-report summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; min-height: 44px; cursor: pointer; list-style: none; text-decoration: underline; text-decoration-color: var(--asp-line-firm); text-underline-offset: 4px; }
+.asp-report summary::-webkit-details-marker { display: none; }
+.asp-report summary span { display: inline-block; text-decoration: none; }
+.asp-report summary span::before { content: "· "; }
+.asp-report ul { margin: 12px auto 0; padding: 6px 20px; max-width: 560px; list-style: none; border: 1px solid var(--asp-line); border-radius: 16px; background: var(--asp-card); }
+.asp-report li { display: flex; align-items: baseline; gap: 12px; padding: 10px 0; }
+.asp-report li + li { border-top: 1px solid var(--asp-line); }
+.asp-report li strong { display: block; font-weight: 500; color: var(--asp-ink); }
+.asp-report-mark { flex: 0 0 14px; text-align: center; font-weight: 600; color: var(--asp-gold-deep); }
+.asp-report li[data-state="not_needed"] .asp-report-mark { color: inherit; }
+.asp-report-time { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.asp-report > p { margin: 14px auto 0; max-width: 560px; text-align: center; }
+.asp-report > button { display: flex; margin: 16px auto 0; }
 
 @media (max-width: 767px) {
   .asp-pick { display: block; margin-top: 16px; }

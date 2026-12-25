@@ -8,7 +8,7 @@
  *
  * No field here is written by a language model.
  */
-import type { DegradedSource } from "@/app/lib/types/01-search";
+import type { DegradedSource, SearchReport } from "@/app/lib/types/01-search";
 
 /** The four filters, in the order they stand on the page. */
 export const FILTER_GROUPS = ["by", "book", "scripture", "kind"] as const;
@@ -93,4 +93,6 @@ export interface AdvancedResults {
   retrievalStatus: "complete" | "degraded";
   degradedSources: DegradedSource[];
   rankingUnavailable: boolean;
+  /** How each step of this search went. Missing when nothing had to be searched. */
+  report?: SearchReport;
 }

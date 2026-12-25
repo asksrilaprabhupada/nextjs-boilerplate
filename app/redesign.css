@@ -870,7 +870,8 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   font-size: 17px;
   line-height: 1.6;
   opacity: 1;
-  transition: opacity 0.35s ease;
+  /* The answer already stands behind it; COMPLETION_HOLD_MS leaves just enough time for this. */
+  transition: opacity 0.2s ease;
 }
 @supports (height: 1dvh) {
   .asp-searching { --sun-ground: 32dvh; }
@@ -885,6 +886,8 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   --sun-focus: var(--asp-scene-focus);
 }
 .asp-searching[data-done="true"] { opacity: 0; pointer-events: none; }
+/* A reload whose answer is still in this tab (KEPT_ANSWER_SCRIPT): nothing is searched, so nothing says so. */
+html[data-kept] .asp-searching { visibility: hidden; }
 .asp-searching-inner {
   position: relative;
   min-height: 100%;

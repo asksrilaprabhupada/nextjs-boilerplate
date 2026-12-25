@@ -7,7 +7,8 @@
  *
  * The visitor's own words start immediately. The language model's reading of the
  * question (a corrected spelling, tags) adds its own searches when it arrives,
- * and takes nothing away.
+ * and takes nothing away. Those have a common end (helpUntilMs): what is not
+ * there by then is left out, and the visitor does not wait for it.
  *
  * FAILURE IS NEVER EMPTINESS. A search that fails is named in `failedLanes` and
  * the page says so. If not one search could be made, this throws and the visitor
@@ -66,7 +67,8 @@ export interface RetrievalResult {
 export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> {
   const { db, question, scope, requestId, degraded } = input;
   const embed = input.embed ?? embedQueries;
-  const { weights, perLane, tagsBudgetMs } = SEARCH_CONFIG;
+  const { weights, perLane, helpUntilMs, helpAtLeastMs } = SEARCH_CONFIG;
+  const begun = performance.now();
 
   const lists: RankedList[] = [];
   const laneDurationsMs: Record<string, number> = {};
@@ -96,7 +98,8 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
     } catch (err) {
       const known = isSearchError(err) ? err : null;
       const tooSlow = err instanceof TooSlowError;
-      const code = known?.databaseCode ?? known?.transportCode ?? (tooSlow ? "too_slow" : "unknown");
+      const code = known?.databaseCode ?? known?.transportCode
+        ?? (tooSlow ? "too_slow" : err instanceof EmbeddingError ? err.code : "unknown");
       markFailed(lane, name, code);
       degraded.record(stage, name, { code });
       failures.push({
@@ -113,24 +116,24 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
     }
   };
 
-  /** One question's vector, or null when the embedding service is not there. */
-  const vectorFor = async (text: string, name: string): Promise<number[] | null> => {
+  /** The question's vector, or null when the embedding service is not there. */
+  const questionVector = async (): Promise<number[] | null> => {
     const started = performance.now();
     let code = "embedding_empty";
     try {
-      const [vector] = await embed([text]);
+      const [vector] = await embed([question]);
       if (vector?.length) return vector;
     } catch (err) {
       code = err instanceof EmbeddingError ? err.code : "embedding_unknown";
     } finally {
-      laneDurationsMs[name] = Math.round(performance.now() - started);
+      laneDurationsMs.embedding = Math.round(performance.now() - started);
     }
-    markFailed("meaning", name, code);
-    degraded.record(`retrieval:${name}`, "voyage", { code });
+    markFailed("meaning", "embedding", code);
+    degraded.record("retrieval:embedding", "voyage", { code });
     return null;
   };
 
-  const vector = vectorFor(question, "embedding");
+  const vector = questionVector();
   const ownWords = [
     vector.then((v) =>
       v ? run("meaning", "meaning", weights.meaning, (ctx) => searchMeaning(db, v, scope, perLane, ctx)) : undefined),
@@ -139,26 +142,25 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
 
   const understanding = await input.understanding;
   const { corrected, understandingTags, practiceTags } = understanding;
+  const helpEnds = Math.max(begun + helpUntilMs, performance.now() + helpAtLeastMs);
+  const help = <T>(work: Promise<T>): Promise<T> => within(work, Math.max(1, helpEnds - performance.now()));
   const added: Promise<void>[] = [];
   if (corrected) {
     added.push(
-      vectorFor(corrected, "embedding_corrected").then((v) =>
-        v
-          ? run("meaning", "meaning_corrected", weights.correctedMeaning, (ctx) =>
-              searchMeaning(db, v, scope, perLane, ctx))
-          : undefined),
+      run("meaning", "meaning_corrected", weights.correctedMeaning, (ctx) =>
+        help(embed([corrected]).then(([v]) => {
+          if (!v?.length) throw new EmbeddingError("embedding_empty");
+          return searchMeaning(db, v, scope, perLane, ctx);
+        }))),
       run("words", "words_corrected", weights.correctedWords, (ctx) =>
-        searchWords(db, corrected, scope, perLane, ctx)),
+        help(searchWords(db, corrected, scope, perLane, ctx))),
     );
   }
   if (understandingTags.length + practiceTags.length > 0) {
     added.push(
-      vector.then((v) =>
-        run("topic", "tags", weights.tags, (ctx) =>
-          within(
-            searchTags(db, { understanding: understandingTags, practice: practiceTags }, v, scope, perLane, ctx),
-            tagsBudgetMs,
-          ))),
+      run("topic", "tags", weights.tags, (ctx) =>
+        help(vector.then((v) =>
+          searchTags(db, { understanding: understandingTags, practice: practiceTags }, v, scope, perLane, ctx)))),
     );
   }
   await Promise.all([...ownWords, ...added]);

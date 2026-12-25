@@ -9,6 +9,7 @@ import localFont from "next/font/local";
 import SiteModalsProvider from "./components/cinematic/13-site-modals";
 import { SITE_URL } from "@/app/lib/20-site";
 import { DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
+import { KEPT_ANSWER_SCRIPT } from "@/app/lib/38-answer-store";
 import "./globals.css";
 import "./redesign.css";
 import "./ask-home.css";
@@ -119,8 +120,8 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // suppressHydrationWarning: the theme script below and the doorway's
-  // script write to <html> (class, data-door) before React hydrates.
+  // suppressHydrationWarning: the scripts below write to <html> (class,
+  // data-door, data-kept) before React hydrates.
   return (
     <html
       lang="en"
@@ -136,6 +137,8 @@ export default function RootLayout({
         />
         {/* The home doorway: show or skip, decided before anything is painted. */}
         <script dangerouslySetInnerHTML={{ __html: DOORWAY_DECISION_SCRIPT }} />
+        {/* A reloaded answer that this tab still has: no Searching screen for it. */}
+        <script dangerouslySetInnerHTML={{ __html: KEPT_ANSWER_SCRIPT }} />
         {/* Garden Wash Background */}
         <div
           style={{

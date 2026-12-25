@@ -3,11 +3,17 @@
  * back, the filters on a computer and on a phone, and that every screen fits.
  * Every search is a made-up fixture.
  */
+import { once } from "node:events";
+import { createServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
+import type { SearchResults, SearchStep, SearchStepKey } from "@/app/lib/types/01-search";
+import type { AdvancedResults } from "@/app/lib/types/02-advanced";
 import {
   ADVANCED_RESULT,
   CLEAN_RESPONSIVE_SEARCH_RESULT,
   failureEventStream,
+  RESPONSIVE_SEARCH_RESULT,
   RESPONSIVE_TEST_QUERY,
   resultEventStream,
 } from "./fixtures/search-results";
@@ -17,49 +23,59 @@ const COMPUTER = { width: 1366, height: 768 };
 const QUESTION = `q=${encodeURIComponent(RESPONSIVE_TEST_QUERY)}`;
 const VISVANATHA = "Śrīla Viśvanātha Cakravartī Ṭhākura";
 
-/** How the quiet search for the other page goes: answered, answered later, or failing. */
-interface Ahead { until?: Promise<void>; fails?: boolean }
+const DONE = "event: done\ndata: {}\n\n";
+const STREAM = { "content-type": "text/event-stream", "cache-control": "no-cache, no-transform" };
 
-/** Each shelf gets its own answer; the asked addresses are remembered. */
-async function answerBoth(page: Page, advanced = resultEventStream(ADVANCED_RESULT), ahead: Ahead = {}): Promise<URLSearchParams[]> {
+/** One stream for both shelves: his answer first, then what came of the other search. */
+const bothStream = (his: SearchResults, theirs: AdvancedResults | "failure") => {
+  const [first] = resultEventStream(his).split(DONE);
+  return [first, theirs === "failure"
+    ? "event: acharyas_failure\ndata: {}\n\n"
+    : `event: acharyas\ndata: ${JSON.stringify(theirs)}\n\n`, DONE] as const;
+};
+
+interface Answers { his?: SearchResults; theirs?: AdvancedResults | "failure"; alone?: string }
+
+/** Every search is answered from here; the asked addresses are remembered (waking the search up is not one). */
+async function answerBoth(page: Page, { his = CLEAN_RESPONSIVE_SEARCH_RESULT, theirs = ADVANCED_RESULT, alone }: Answers = {}): Promise<URLSearchParams[]> {
   const asked: URLSearchParams[] = [];
   await page.route("**/api/search?**", async (route) => {
     const params = new URL(route.request().url()).searchParams;
+    if (params.has("warm")) return route.fulfill({ status: 204 });
     asked.push(params);
-    const theirs = params.get("shelf") === "acharyas";
-    if (!params.has("stream")) {
-      // Asked ahead, as plain JSON.
-      await ahead.until;
-      await route.fulfill(ahead.fails
-        ? { status: 503, json: { error: "made to fail" } }
-        : { json: theirs ? ADVANCED_RESULT : CLEAN_RESPONSIVE_SEARCH_RESULT });
-      return;
-    }
-    await route.fulfill({
-      status: 200,
-      contentType: "text/event-stream",
-      headers: { "cache-control": "no-cache, no-transform", connection: "close" },
-      body: theirs ? advanced : resultEventStream(CLEAN_RESPONSIVE_SEARCH_RESULT),
-    });
+    const body = params.has("both")
+      ? bothStream(his, theirs).join("")
+      : alone ?? resultEventStream(params.has("shelf") ? ADVANCED_RESULT : CLEAN_RESPONSIVE_SEARCH_RESULT);
+    return route.fulfill({ status: 200, headers: STREAM, body });
   });
   return asked;
 }
 
-const shelves = (asked: URLSearchParams[]) => asked.map((p) => p.get("shelf") ?? "his").sort();
+/** "both", "his" or "acharyas" for every search that was made. */
+const searches = (asked: URLSearchParams[]) => asked.map((p) => (p.has("both") ? "both" : p.get("shelf") ?? "his"));
+
+/** From now on the page remembers whether the Searching screen was ever to be seen. */
+async function watchForSearching(page: Page): Promise<() => Promise<boolean>> {
+  await page.addInitScript(() => {
+    const look = () => {
+      const screen = document.querySelector(".asp-searching");
+      if (screen && getComputedStyle(screen).visibility !== "hidden") (window as { sawSearching?: boolean }).sawSearching = true;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  return () => page.evaluate(() => (window as { sawSearching?: boolean }).sawSearching === true);
+}
 
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("Advanced is ready with the answer, and nothing is searched twice", async ({ page }) => {
+test("one search brings both answers; to and fro and after a reload nothing is searched again", async ({ page }) => {
   const asked = await answerBoth(page);
   await page.goto(`/search?${QUESTION}`);
   const tab = page.getByRole("navigation", { name: "Whose books are shown" });
   await expect(tab.locator("[aria-current=page]")).toContainText("Prabhupāda");
-  await expect.poll(() => shelves(asked)).toEqual(["acharyas", "his"]);
 
-  // From here on no search can be answered: what is shown was ready before the press.
-  await page.unrouteAll({ behavior: "wait" });
-  await page.route("**/api/search?**", (route) => { asked.push(new URL(route.request().url()).searchParams); return route.abort(); });
   await tab.getByRole("link", { name: /Advanced/ }).click();
   await expect(page).toHaveURL(/\/advanced\?q=/);
   await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
@@ -69,33 +85,96 @@ test("Advanced is ready with the answer, and nothing is searched twice", async (
   await tab.getByRole("link", { name: /Prabhupāda/ }).click();
   await expect(page).toHaveURL(/\/search\?q=/);
   await expect(page.getByRole("article").first()).toBeVisible();
-  expect(shelves(asked)).toEqual(["acharyas", "his"]);
+
+  // A phone that put the tab to sleep loads the page anew.
+  const sawSearching = await watchForSearching(page);
+  await page.reload();
+  await expect(page.getByRole("article").first()).toBeVisible();
+  expect(await sawSearching()).toBe(false);
+  await page.goto(`/advanced?${QUESTION}`);
+  await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
+  expect(await sawSearching()).toBe(false);
+  expect(searches(asked)).toEqual(["both"]);
 });
 
-test("a quick press on Advanced waits without the Searching screen", async ({ page }) => {
-  let release!: () => void;
-  const until = new Promise<void>((resolve) => { release = resolve; });
-  const asked = await answerBoth(page, undefined, { until });
+test("a missing step alarms nobody, is explained in one line, and causes no second search", async ({ page }) => {
+  const step = (key: SearchStepKey, over: Partial<SearchStep> = {}): SearchStep => ({ step: key, state: "done", ms: 300, count: 100, ...over });
+  const missing = {
+    degraded: true,
+    retrievalStatus: "degraded" as const,
+    degradedSources: [{ source: "Search by topic" as const, reason: "too_slow" }],
+    report: { totalMs: 2400, steps: [step("meaning"), step("words"), step("topic", { state: "missing", count: null, reason: "too_slow" })] },
+  };
+  const asked = await answerBoth(page, {
+    his: { ...CLEAN_RESPONSIVE_SEARCH_RESULT, ...missing }, theirs: { ...ADVANCED_RESULT, ...missing },
+  });
+  await page.goto(`/search?${QUESTION}`);
+  await expect(page.getByRole("article").first()).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "not available" })).toHaveCount(0);
+  const report = page.getByRole("group").filter({ hasText: "How this search went" });
+  await expect(report).toContainText("2.4 seconds, 1 step missing");
+  await report.getByText("How this search went").click();
+  await expect(report).toContainText("missing: it took longer than allowed (too_slow)");
+  await expect(report).toContainText("Your own words were searched in full");
+
+  const sawSearching = await watchForSearching(page);
+  await page.getByRole("link", { name: "Open Advanced" }).click();
+  await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByRole("article").first()).toBeVisible();
+  expect(await sawSearching()).toBe(false);
+  expect(searches(asked)).toEqual(["both"]);
+});
+
+test("a quick press on Advanced waits on its own page, and the same search goes on", async ({ page }) => {
+  const [first, second, end] = bothStream(CLEAN_RESPONSIVE_SEARCH_RESULT, ADVANCED_RESULT);
+  let line: ServerResponse | null = null;
+  const server = createServer((_request, response) => {
+    line = response;
+    response.writeHead(200, STREAM);
+    response.write(first);
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
   try {
+    const asked: string[] = [];
+    await page.route("**/api/search?**", (route) => {
+      const address = route.request().url();
+      if (address.includes("warm=")) return route.fulfill({ status: 204 });
+      asked.push(address);
+      return route.continue({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` });
+    });
     await page.goto(`/search?${QUESTION}`);
     await page.getByRole("link", { name: "Open Advanced" }).click();
     await expect(page.getByRole("status").filter({ hasText: "The passages are coming" })).toBeVisible();
     await expect(page.getByRole("progressbar")).toHaveCount(0);
+    line!.end(second + end);
+    await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
+    expect(asked).toHaveLength(1);
   } finally {
-    release();
+    server.closeAllConnections();
+    server.close();
   }
-  await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
-  expect(shelves(asked)).toEqual(["acharyas", "his"]);
 });
 
-test("when the quiet search fails, the answer stays and Advanced searches itself", async ({ page }) => {
-  const asked = await answerBoth(page, undefined, { fails: true });
+test("when only the ācāryas' search failed, the answer stays and Advanced tries once more", async ({ page }) => {
+  const asked = await answerBoth(page, { theirs: "failure" });
   await page.goto(`/search?${QUESTION}`);
   await expect(page.getByRole("article").first()).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "not available" })).toHaveCount(0);
   await page.getByRole("link", { name: "Open Advanced" }).click();
   await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
-  expect(asked.filter((p) => p.has("shelf") && p.has("stream"))).toHaveLength(1);
+  expect(searches(asked)).toEqual(["both", "acharyas"]);
+});
+
+test("Search again brings a new answer while the old one stays", async ({ page }) => {
+  const asked = await answerBoth(page, { his: RESPONSIVE_SEARCH_RESULT });
+  await page.goto(`/search?${QUESTION}`);
+  const warning = page.getByRole("alert").filter({ hasText: "Search by meaning was not available" });
+  await warning.getByRole("button", { name: "Search again" }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByRole("article").first()).toBeVisible();
+  expect(searches(asked)).toEqual(["both", "his"]);
 });
 
 test("computer: several ticks make one search, and the address keeps them", async ({ page }) => {
@@ -158,7 +237,7 @@ test("the parts of one commentary open in reading order, with the gap shown", as
 });
 
 test("a failed search says so, and /advanced without a question goes home", async ({ page }) => {
-  await answerBoth(page, failureEventStream);
+  await answerBoth(page, { theirs: "failure", alone: failureEventStream });
   await page.goto(`/advanced?${QUESTION}`);
   await expect(page.getByRole("alert").filter({ hasText: "The search failed." })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(0);

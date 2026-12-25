@@ -35,7 +35,8 @@ import { selectEverything, selectPassages } from "@/app/lib/search-v2/select";
 import { makeSnippet } from "@/app/lib/search-v2/snippet";
 import { understandQuestion, type UnderstandInput, type Understanding } from "@/app/lib/search-v2/understand";
 import { readAndVerify, type VerifiedPassage } from "@/app/lib/search-v2/verify";
-import type { DegradedSource } from "@/app/lib/types/01-search";
+import { reportOf } from "@/app/lib/search-v2/report";
+import type { DegradedSource, SearchReport } from "@/app/lib/types/01-search";
 
 export type PipelineStage =
   | "planning"
@@ -87,6 +88,8 @@ export interface SearchTelemetry {
   additional: number;
   shownInside: number;
   unlabellable: number;
+  /** Verses the question names ("BG 2.13"), and the pieces opened for them. */
+  namedVerses: number;
   namedPieces: number;
   notVerbatim: number;
   degradedStages: DegradedStage[];
@@ -108,6 +111,7 @@ export interface PipelineOutput {
   /** Everything else that was found, in the same order. */
   additional: AdditionalPassage[];
   telemetry: SearchTelemetry;
+  report: SearchReport;
 }
 
 export interface PipelineInput {
@@ -118,7 +122,7 @@ export interface PipelineInput {
   /** Keeps the search to some sources of the shelf (Advanced and its filters). */
   onlyFrom?: string[];
   onStage?: OnPipelineStage;
-  /** Test seams. Production leaves them out. */
+  /** Work that the other search of the same question shares (together.ts), and test seams. */
   understand?: (input: UnderstandInput) => Promise<Understanding>;
   embed?: (texts: string[]) => Promise<number[][]>;
   rerank?: (input: RerankInput) => Promise<RerankOutcome>;
@@ -175,7 +179,8 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
       return u;
     });
 
-  const pinnedIds = Promise.all(verseAddressesIn(query).map(async (address) => {
+  const named = verseAddressesIn(query);
+  const pinnedIds = Promise.all(named.map(async (address) => {
     try {
       return await namedPieces(db, shelf, address, { stage: "retrieval:named_verse", requestId });
     } catch (err) {
@@ -264,6 +269,7 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
     additional: additional.length,
     shownInside: selection.shownInside,
     unlabellable: selection.unlabellable,
+    namedVerses: named.length,
     namedPieces: pinned.length,
     notVerbatim: checked.dropped.length,
     degradedStages,
@@ -278,5 +284,5 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
   };
   console.info(JSON.stringify({ level: "info", event: "search.complete", ...telemetry }));
 
-  return { passages: checked.verified, additional, telemetry };
+  return { passages: checked.verified, additional, telemetry, report: reportOf(telemetry) };
 }

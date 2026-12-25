@@ -92,5 +92,6 @@ export function adaptToSearchResults(query: string, out: PipelineOutput): Search
     retrievalStatus: telemetry.failedLanes.length > 0 ? "degraded" : "complete",
     degradedSources: telemetry.failedLanes,
     rankingUnavailable: telemetry.degradedStages.some((stage) => stage.stage === "reranking"),
+    report: out.report,
   };
 }
