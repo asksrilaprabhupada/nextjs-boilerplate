@@ -11,7 +11,7 @@
 
 import { useState, type ReactNode } from "react";
 import { CitationPill } from "./04-citation-bar";
-import { buildFoldPreviewHtml, buildSectionText, highlightParagraphsHtml } from "@/app/lib/10-passage-fold";
+import ReadingText, { answerWords, isLong } from "./08-reading-text";
 import { buildAcharyaCopyText } from "@/app/lib/23-passage-copy";
 import type { AdvancedPassage } from "@/app/lib/types/02-advanced";
 
@@ -26,8 +26,8 @@ interface Props {
 export default function AcharyaCard({ p, index, queryTerms, under }: Props) {
   const [open, setOpen] = useState(false);
   const more = p.parts.length > 1;
-  const whole = (text: string) => highlightParagraphsHtml(buildSectionText(text), undefined, queryTerms, "prose");
-  const preview = buildFoldPreviewHtml({ type: "prose", text: p.text, queryTerms });
+  const words = answerWords(p.text);
+  const long = isLong(words);
   const where = `${p.acharya}, ${p.place.title}${p.place.after}`;
   const shown = open && more ? p.parts.map((part) => (part.gap ? `… ${part.text}` : part.text)).join("\n\n") : p.text;
 
@@ -49,13 +49,13 @@ export default function AcharyaCard({ p, index, queryTerms, under }: Props) {
         p.parts.map((part, i) => (
           <div key={i} className="asp-acard-words" data-gap={part.gap ? "true" : undefined}>
             {part.gap && <p className="asp-acard-gap" aria-label="More text stands in between in the book">…</p>}
-            <div dangerouslySetInnerHTML={{ __html: whole(part.text) }} />
+            <ReadingText text={answerWords(part.text)} queryTerms={queryTerms} />
           </div>
         ))
       ) : (
-        <div className="asp-acard-words" dangerouslySetInnerHTML={{ __html: open || !preview.truncated ? whole(p.text) : preview.previewHtml }} />
+        <div className="asp-acard-words"><ReadingText text={words} queryTerms={queryTerms} folded={long && !open} /></div>
       )}
-      {(more || preview.truncated) && (
+      {(more || long) && (
         <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? "Show less ↑" : more ? `Show all ${p.parts.length} parts that were found ↓` : "Read in full ↓"}
         </button>

@@ -87,6 +87,8 @@ The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number i
 
 **Failure discipline.** A search that fails is never "no teachings found". If one of the searches is missing, the answer says which one in `degradedSources`, with a short code for the cause (`embedding_key_missing`, `embedding_http_401`, a database code), never a message. If none could be made, the visitor gets an honest 503 with a request id.
 
+**How an answer is set for reading** (the owner, 25 December 2026: beautiful and structured, and not one word changed). `results/08-reading-text.tsx` prints the words of every passage, on the answer, on Advanced, on `/review` and in the purports and commentaries of a verse. `45-reading-form.ts` says which words stand together, as positions in the stored text: a verse in its own lines (as stored, or by its metre), its translation and its book under it, a cut sentence whole again, a speaker's name. Each passage is checked before it is printed (`keepsEveryWord`); if a word were missing, its plain paragraphs are printed instead. The text in the answer itself is never altered: Copy, `verify.ts` and the visit book need it as stored. A sentence is joined only inside one speaker's or writer's paragraph, never over "…" or a gap. **The marked line** (`47-closest-line.ts`) is the sentence closest to the question, found by plain rules in the browser: shared words (rare ones count more, "gṛhastha" is "householder"), never somebody else's words in a talk, rather an answer than a question, and no mark when nothing fits. The look is in `app/reading.css`. `tests/reading-text.test.ts` holds all of this.
+
 **How this search went.** Every answer carries `report` (`search-v2/report.ts`): each step, its time, how much it found, and the short code when it is missing. The page says it in plain words in one closed line under the answer (`39-search-report.ts`, `results/07-search-report.tsx`), with a button that copies it. When only the help is missing (topics, corrected spelling), the visitor's own words were searched in full, so no yellow box appears; that line tells it.
 
 ### The library (database)
@@ -157,7 +159,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 04-citation-bar.tsx    (gold medal + number, "Read in full ↗" when there is a URL, Copy with reference)
 │   │   │   ├── 05-search-failure.tsx  (a search that gave no answer, said honestly)
 │   │   │   ├── 06-acharya-card.tsx    (one passage of a previous ācārya: writer, place, translator, words)
-│   │   │   └── 07-search-report.tsx   ("How this search went": one line under the answer, opened by whoever wants to know)
+│   │   │   ├── 07-search-report.tsx   ("How this search went": one line under the answer, opened by whoever wants to know)
+│   │   │   └── 08-reading-text.tsx    (the words of a passage, set for reading: verses, translations, sources, the marked line)
 │   │   ├── verse/
 │   │   │   ├── 01-verse-view.tsx      (one verse: script, translation, word meanings, purport; swipe; a window for each reference)
 │   │   │   └── 02-verse-acharyas.tsx  (server, streamed after the verse: the previous ācāryas on this verse)
@@ -172,8 +175,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 04-gemini.ts               (one plain request to Google Gemini; no package)
 │   │   ├── 06-lockscreen-data.ts      (shared lock-screen types + dormant legacy data)
 │   │   ├── 08-cohere-rerank.ts        (Cohere Rerank v4.0 Pro)
-│   │   ├── 09-purport-format.ts       (shared purport paragraph/footer helpers)
-│   │   ├── 10-passage-fold.ts         (shared fold preview + matched-line highlight)
+│   │   ├── 09-purport-format.ts       (what is not printed: the closing line of a chapter's purports, stray signs)
+│   │   ├── 10-passage-fold.ts         (the words of a question; from which length a passage opens folded)
 │   │   ├── 11-motion.ts               (shared Framer Motion tokens)
 │   │   ├── 17-verbatim-validator.ts   (how two readings of a text are compared)
 │   │   ├── 19-seva-config.ts          (donation rows per region; an empty value renders as "Add in project")
@@ -196,6 +199,9 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 42-keep-answers.ts         (the question and its exact answers, on their way to the visit book)
 │   │   ├── 43-review.ts               (the contract of the review page, numbers in words)
 │   │   ├── 44-privacy.ts              (who is responsible, how long things are kept)
+│   │   ├── 45-reading-form.ts         (which words of a passage stand together: verse, translation, source, speaker; positions only)
+│   │   ├── 46-english-words.ts        (the common English words of the library, to tell English from Sanskrit)
+│   │   ├── 47-closest-line.ts         (the line closest to the question, by plain rules)
 │   │   ├── search-v2/                 # THE SEARCH ENGINE — the only one
 │   │   │   ├── pipeline.ts            (joins every stage)
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
@@ -226,6 +232,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   ├── fonts/                        (the three fonts, open licence; a build asks no other server)
 │   ├── globals.css                    (design tokens, light + warm-evening themes, motion-safe gating)
 │   ├── advanced.css                   (the faces, the filters, the ācārya cards, and the answer page's tabs)
+│   ├── reading.css                    (how a verse, its translation and the marked line look, by day and in Warm Evening)
 │   ├── redesign.css                   (the colours of both looks, shared styles + keyframes; reduced-motion block at the end)
 │   ├── review.css · privacy.css       (only those two pages)
 │   ├── ask-home.css · verse.css       (only the Ask page and the shared windows; only the page of a verse)

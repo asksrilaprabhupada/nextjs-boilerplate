@@ -1208,23 +1208,6 @@ html[data-kept] .asp-searching { visibility: hidden; }
 .asp-fold-btn:hover { text-decoration: underline; }
 .asp-also { margin: 12px 0 0; font-size: 13px; color: var(--asp-muted); }
 
-/* The existing match highlight, restyled as the design's violet mark. */
-mark.hl-sentence,
-mark.hl-word { color: inherit; }
-.asp-page .hl-sentence {
-  background: linear-gradient(180deg, rgba(236, 232, 249, 0) 48%, #ece8f9 48%);
-  box-shadow: inset 0 -2px 0 rgba(107, 87, 201, 0.6);
-  padding: 0 2px;
-  border-radius: 0;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-.dark .asp-page .hl-sentence {
-  background: linear-gradient(180deg, rgba(167, 139, 250, 0) 48%, rgba(167, 139, 250, 0.22) 48%);
-  box-shadow: inset 0 -2px 0 rgba(199, 184, 251, 0.7);
-}
-.asp-page .hl-word { background: none; font-weight: 500; color: inherit; }
-
 /* The citation bar */
 .asp-cbar-row { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .asp-passage-lead .asp-cbar-row { margin-top: 30px; }

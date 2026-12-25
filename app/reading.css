@@ -1,0 +1,90 @@
+/*
+ * reading.css — The words of an answer, set for reading
+ *
+ * "Morning light": a verse stands in its own lines in a soft pool of gold light,
+ * with its translation and the name of its book under it; the line closest to the
+ * question lies in the same light. Printed by results/08-reading-text.tsx, which
+ * only arranges the stored words (app/lib/45-reading-form.ts). Nothing here moves.
+ *
+ * Every colour is a value below, once for the day and once for Warm Evening.
+ */
+
+:root {
+  --read-verse: #76520f;
+  --read-deva: #3a2f6e;
+  --read-source: #7a5b1d;
+  --read-pool-1: rgba(244, 214, 140, 0.42);
+  --read-pool-2: rgba(247, 226, 172, 0.2);
+  --read-pool-3: rgba(250, 240, 214, 0);
+  --read-line: rgba(244, 214, 140, 0.5);
+  --read-line-0: rgba(244, 214, 140, 0);
+}
+.dark {
+  --read-verse: #efd596;
+  --read-deva: #d9cdfd;
+  --read-source: #d3b878;
+  --read-pool-1: rgba(217, 183, 106, 0.2);
+  --read-pool-2: rgba(217, 183, 106, 0.09);
+  --read-pool-3: rgba(217, 183, 106, 0);
+  --read-line: rgba(217, 183, 106, 0.26);
+  --read-line-0: rgba(217, 183, 106, 0);
+}
+
+/* A verse, its translation and its source: one group. */
+.asp-quoted { position: relative; isolation: isolate; margin: 1.5em 0; padding: 1.3em 0.8em 1.2em; text-align: center; }
+.asp-quoted:first-child { margin-top: 0; }
+.asp-quoted:last-child { margin-bottom: 0; }
+.asp-quoted::before {
+  content: "";
+  position: absolute;
+  inset: -6% 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(56% 58% at 50% 42%, var(--read-pool-1), var(--read-pool-2) 48%, var(--read-pool-3) 78%);
+}
+.asp-quoted p { margin: 0; }
+.asp-sloka-line { display: block; }
+
+.asp-quoted .asp-sloka {
+  font-family: var(--asp-serif);
+  font-size: 1.2em;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.46;
+  letter-spacing: 0;
+  overflow-wrap: break-word;
+  color: var(--read-verse);
+}
+.asp-quoted .asp-sloka + .asp-sloka { margin-top: 0.7em; }
+.asp-quoted .asp-sloka-meaning { max-width: 34em; margin: 0.95em auto 0; color: var(--asp-ink-strong); text-wrap: balance; }
+/* Many centred lines are hard to follow. */
+.asp-quoted .asp-sloka-meaning[data-long] { text-align: left; text-wrap: pretty; }
+.asp-quoted .asp-sloka-source { margin-top: 0.7em; font-family: var(--asp-sans); font-size: 13px; line-height: 1.5; color: var(--read-source); }
+
+/* The verse of a verse card, above its translation. */
+.asp-verse-itself { margin: 18px 0 6px; font-size: 22px; }
+.asp-verse-itself .asp-deva { font-family: var(--font-deva), "Noto Serif Devanagari", serif; line-height: 1.85; color: var(--read-deva); }
+.asp-verse-itself .asp-deva + .asp-sloka { margin-top: 0.7em; }
+
+/* Sanskrit words inside a sentence, as in the printed books; a letter is all in italics already. */
+.asp-term { font-style: italic; }
+.asp-passage[data-passage-type="letter"] .asp-term { font-style: normal; }
+
+/* "[end]", the address on a letter, a number that stood alone. */
+.asp-read-note { margin: 0.8em 0; font-family: var(--asp-sans); font-size: 13.5px; font-style: normal; line-height: 1.5; color: var(--asp-muted); }
+.asp-speaker-alone { margin: 0.6em 0 0; }
+
+/* The line closest to the question. */
+.hl-sentence {
+  padding: 0;
+  color: var(--asp-ink-strong);
+  background: linear-gradient(180deg, var(--read-line-0) 8%, var(--read-line) 30%, var(--read-line) 78%, var(--read-line-0) 100%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (max-width: 767px) {
+  .asp-quoted { padding-inline: 0; }
+  .asp-quoted .asp-sloka { font-size: 1.16em; }
+  .asp-verse-itself { margin: 12px 0 4px; font-size: 18px; }
+}
