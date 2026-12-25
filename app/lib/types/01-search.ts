@@ -105,10 +105,14 @@ export type FriendlySearchLane =
   | "Search by words"
   | "Search by topic";
 
-/** The only detail about a missing search that reaches the browser. */
+/**
+ * What the browser learns about a missing search. The page shows the name; the
+ * reason is a short fixed code ("embedding_http_401", "57014") that lets us find
+ * the fault from outside. Never a message, never a value.
+ */
 export interface DegradedSource {
   source: FriendlySearchLane;
-  reason: "temporarily unavailable";
+  reason: string;
 }
 
 /* ── SSE stage events (?stream=1) ── */

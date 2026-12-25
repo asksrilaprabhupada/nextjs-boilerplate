@@ -175,7 +175,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
   degraded: true,
   retrievalStatus: "degraded",
   degradedSources: [
-    { source: "Search by meaning", reason: "temporarily unavailable" },
+    { source: "Search by meaning", reason: "embedding_unreachable" },
   ],
 };
 
