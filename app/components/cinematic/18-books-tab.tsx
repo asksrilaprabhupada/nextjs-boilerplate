@@ -133,11 +133,11 @@ export default function BooksTab({
       {his ? (
         <>
           <div className="asp-tab asp-tab-his" aria-current="page">{hisPane}</div>
-          <Link className="asp-tab asp-tab-theirs" href={buildAdvancedHref(q)} prefetch={false}>{theirPane}</Link>
+          <Link className="asp-tab asp-tab-theirs" href={buildAdvancedHref(q)} prefetch>{theirPane}</Link>
         </>
       ) : (
         <>
-          <Link className="asp-tab asp-tab-his" href={buildSearchHref(q)} prefetch={false}>{hisPane}</Link>
+          <Link className="asp-tab asp-tab-his" href={buildSearchHref(q)} prefetch>{hisPane}</Link>
           <div className="asp-tab asp-tab-theirs" aria-current="page">{theirPane}</div>
         </>
       )}

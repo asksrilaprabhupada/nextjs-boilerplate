@@ -26,8 +26,9 @@ import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-na
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import DigDeeperPage, { type DigSource } from "../results/03-cinematic-dig-deeper";
 import SearchFailure from "../results/05-search-failure";
-import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
-import { buildSearchHref } from "@/app/lib/22-search-navigation";
+import { prepareAnswer, useAnswerStream } from "@/app/hooks/02-use-answer-stream";
+import { answerSearchParams, buildSearchHref } from "@/app/lib/22-search-navigation";
+import { advancedSearchParams } from "@/app/lib/33-advanced-address";
 import type { SearchResults } from "@/app/lib/types/01-search";
 
 const DIG_HASH = "#dig-deeper";
@@ -44,7 +45,9 @@ function SearchIcon({ color = "currentColor", size = 18 }: { color?: string; siz
 export default function SearchExperience({ q }: { q: string }) {
   const router = useRouter();
   const { phase, failureKind, stage, answer: results, retry } =
-    useAnswerStream<SearchResults>(`q=${encodeURIComponent(q)}`);
+    useAnswerStream<SearchResults>(answerSearchParams(q));
+  // The ācāryas' passages are searched beside his, so that Advanced opens at once.
+  useEffect(() => { prepareAnswer(advancedSearchParams(q)); }, [q]);
   const [followUp, setFollowUp] = useState("");
   const [digOpen, setDigOpen] = useState(false);
   const [digSource, setDigSource] = useState<DigSource | null>(null);

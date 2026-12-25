@@ -29,6 +29,11 @@ export function advancedParams(question: string, choice?: FilterChoice): URLSear
   return params;
 }
 
+/** What /api/search is asked for this page. One place, so an answer prepared ahead is found again. */
+export function advancedSearchParams(question: string, choice?: FilterChoice): string {
+  return `${advancedParams(question, choice)}&shelf=acharyas`;
+}
+
 export function buildAdvancedHref(question: string, choice?: FilterChoice): string {
   return `/advanced?${advancedParams(question, choice)}`;
 }

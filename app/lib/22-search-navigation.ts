@@ -6,5 +6,10 @@
  */
 
 export function buildSearchHref(question: string): string {
-  return `/search?q=${encodeURIComponent(question.trim())}`;
+  return `/search?${answerSearchParams(question)}`;
+}
+
+/** What /api/search is asked for that page. One place, so an answer prepared ahead is found again. */
+export function answerSearchParams(question: string): string {
+  return `q=${encodeURIComponent(question.trim())}`;
 }
