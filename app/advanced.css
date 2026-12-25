@@ -5,12 +5,13 @@
    2  the Advanced page
    3  the four filters and their drop-down panel
    4  the ācārya cards
+   5  the answer page: All, Books, Talks, Letters, and the way to Advanced
 
    Colours: the page below the band uses the site's own values (--asp-paper,
-   --asp-card, --asp-ink …), light by day and dark in Warm Evening. The band and
-   the tab use the --asp-scene-… values; until the site defines them, the dark
-   ones given here as fallback stand. Nothing else in this file names a colour
-   of a surface or of a text.
+   --asp-card, --asp-ink …), light by day and dark in Warm Evening; Advanced has
+   its own lilac paper by day. The band and the tab use the --asp-scene-… and
+   --asp-tab-… values; where the site does not define them, the dark ones given
+   here as fallback stand. Every such value has its name in the two blocks below.
 
    Rules of the redesign: only transform and opacity move, no CSS filter,
    everything stops under reduced motion (redesign.css), phone below 768 px.
@@ -25,6 +26,40 @@
   --tab-lilac: var(--asp-scene-lilac, #c7b8fb);
   --tab-shadow: var(--asp-scene-shadow, rgba(0, 0, 0, 0.55));
   --adv-band: var(--asp-scene, #100e16);
+
+  /* The tab by day differs in more than its colours. */
+  --tab-mask: var(--asp-tab-mask, linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 46%));
+  --tab-veil: var(--asp-tab-veil, var(--tab-his));
+  --tab-pass: var(--asp-tab-pass, rgba(255, 244, 214, 0.2));
+  --tab-violet: var(--asp-tab-violet, rgba(143, 123, 224, 0.5));
+  --tab-edge: var(--asp-tab-edge, #d9b76a);
+  --tab-btn: var(--asp-tab-btn, color-mix(in srgb, var(--tab-lilac) 14%, var(--tab-theirs)));
+  --tab-btn-lit: var(--asp-tab-btn-lit, color-mix(in srgb, var(--tab-lilac) 28%, var(--tab-theirs)));
+  --tab-btn-ink: var(--asp-tab-btn-ink, var(--tab-ink));
+
+  /* Advanced: what is chosen. */
+  --adv-lit: color-mix(in srgb, var(--asp-gold) 18%, var(--asp-card));
+  --adv-lit-edge: var(--asp-gold);
+  --adv-lit-ink: var(--asp-ink);
+  --adv-tick: #d9b76a;
+  --adv-tick-ink: #201b12;
+  --adv-show: var(--asp-ink-strong);
+  --adv-show-ink: var(--asp-paper);
+}
+/* By day the ācāryas' page has its own paper, so that nobody mistakes one page
+   for the other. */
+:root:not(.dark) .asp-adv-page {
+  --asp-paper: #f7f4fc;
+  --asp-card: #fffefd;
+  --asp-line: #e3dcf0;
+  --asp-line-firm: #cfc5e6;
+  --adv-lit: #ece8f9;
+  --adv-lit-edge: #8f7be0;
+  --adv-lit-ink: #51409a;
+  --adv-tick: #6b57c9;
+  --adv-tick-ink: #ffffff;
+  --adv-show: #51409a;
+  --adv-show-ink: #ffffff;
 }
 
 /* ═════════════════════════ 1 · THE WIDE TAB ═════════════════════════ */
@@ -80,8 +115,8 @@ a.asp-tab:hover .asp-tab-lit { opacity: 1; }
   right: 0;
   bottom: 0;
   width: 310px;
-  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 46%);
-  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 46%);
+  -webkit-mask-image: var(--tab-mask);
+  mask-image: var(--tab-mask);
 }
 a.asp-tab .asp-tab-photo { width: 168px; }
 .asp-tab-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 13%; }
@@ -90,14 +125,14 @@ a.asp-tab .asp-tab-photo { width: 168px; }
   inset: 0;
   background:
     radial-gradient(ellipse 60% 120% at 12% 100%, rgba(217, 183, 106, 0.3), rgba(217, 183, 106, 0) 70%),
-    linear-gradient(90deg, var(--tab-his) 0%, transparent 60%);
+    linear-gradient(90deg, var(--tab-veil) 0%, transparent 60%);
 }
 a.asp-tab .asp-tab-shade { opacity: 0.7; }
 .asp-tab-glow {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 70% 130% at 85% 20%, rgba(143, 123, 224, 0.5), rgba(143, 123, 224, 0) 70%),
+    radial-gradient(ellipse 70% 130% at 85% 20%, var(--tab-violet), rgba(143, 123, 224, 0) 70%),
     radial-gradient(ellipse 50% 90% at 5% 110%, rgba(217, 183, 106, 0.16), rgba(217, 183, 106, 0) 70%);
 }
 /* One soft light crosses the half that is showing, once. */
@@ -111,7 +146,7 @@ a.asp-tab .asp-tab-shade { opacity: 0.7; }
   bottom: 0;
   left: 0;
   width: 26%;
-  background: linear-gradient(100deg, rgba(255, 244, 214, 0), rgba(255, 244, 214, 0.2), rgba(255, 244, 214, 0));
+  background: linear-gradient(100deg, rgba(255, 244, 214, 0), var(--tab-pass), rgba(255, 244, 214, 0));
   animation: asp-tab-pass 2.6s cubic-bezier(0.45, 0, 0.25, 1) 0.7s both;
 }
 
@@ -120,7 +155,7 @@ a.asp-tab .asp-tab-arches { gap: 8px; }
 .asp-arch { display: flex; flex-direction: column; align-items: center; width: 72px; }
 a.asp-tab .asp-arch { width: 62px; }
 .asp-arch svg { display: block; width: 100%; height: auto; }
-.asp-arch-edge { fill: none; stroke: #d9b76a; stroke-width: 1.6; }
+.asp-arch-edge { fill: none; stroke: var(--tab-edge); stroke-width: 1.6; }
 .asp-arch-line { fill: none; stroke: #e8cf8f; stroke-opacity: 0.3; }
 .asp-arch-name { margin-top: 7px; font-size: 12px; line-height: 1.25; text-align: center; color: var(--tab-soft); }
 
@@ -143,7 +178,7 @@ a.asp-tab .asp-arch { width: 62px; }
   font-size: 46px;
   line-height: 1.02;
   letter-spacing: -0.01em;
-  text-shadow: 0 0 16px var(--tab-his);
+  text-shadow: 0 0 16px var(--tab-his), 0 0 5px var(--tab-his);
 }
 a.asp-tab .asp-tab-name { font-size: 32px; }
 .asp-tab-theirs .asp-tab-name { font-size: 38px; line-height: 1.04; text-shadow: 0 0 16px var(--tab-theirs); }
@@ -158,7 +193,8 @@ a.asp-tab-theirs .asp-tab-name { font-size: 29px; }
   padding: 0 18px;
   border-radius: 9999px;
   border: 1px solid color-mix(in srgb, var(--tab-lilac) 60%, transparent);
-  background: color-mix(in srgb, var(--tab-lilac) 14%, var(--tab-theirs));
+  background: var(--tab-btn);
+  color: var(--tab-btn-ink);
   font-size: 14.5px;
   font-weight: 500;
   white-space: nowrap;
@@ -167,8 +203,9 @@ a.asp-tab-theirs .asp-tab-name { font-size: 29px; }
 .asp-tab-his .asp-tab-btn {
   border-color: color-mix(in srgb, var(--tab-gold) 65%, transparent);
   background: color-mix(in srgb, var(--tab-gold) 14%, var(--tab-his));
+  color: var(--tab-ink);
 }
-a.asp-tab-theirs:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-lilac) 28%, var(--tab-theirs)); }
+a.asp-tab-theirs:hover .asp-tab-btn { background: var(--tab-btn-lit); }
 a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold) 28%, var(--tab-his)); }
 
 /* Room for the names comes first; the pictures leave one by one. */
@@ -313,7 +350,7 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
 .asp-fb-text { overflow: hidden; text-overflow: ellipsis; }
 .asp-fb:hover { border-color: var(--asp-gold); }
 .asp-fb[data-lit],
-.asp-fb[aria-expanded="true"] { border-color: var(--asp-gold); background: color-mix(in srgb, var(--asp-gold) 18%, var(--asp-card)); }
+.asp-fb[aria-expanded="true"] { border-color: var(--adv-lit-edge); background: var(--adv-lit); color: var(--adv-lit-ink); }
 .asp-filters-clear,
 .asp-drop-clear {
   min-height: 44px;
@@ -399,7 +436,7 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
   font-weight: 600;
   line-height: 1;
 }
-.asp-fr[aria-checked="true"] .asp-fr-box { border-color: #b0883a; background: #d9b76a; color: #201b12; }
+.asp-fr[aria-checked="true"] .asp-fr-box { border-color: var(--adv-tick); background: var(--adv-tick); color: var(--adv-tick-ink); }
 .asp-drop-foot {
   margin-top: 10px;
   padding-top: 12px;
@@ -414,11 +451,11 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
   padding: 0 20px;
   border: 0;
   border-radius: 9999px;
-  background: var(--asp-ink-strong);
+  background: var(--adv-show);
   font-family: var(--asp-sans);
   font-size: 15px;
   font-weight: 600;
-  color: var(--asp-paper);
+  color: var(--adv-show-ink);
   cursor: pointer;
 }
 
@@ -478,6 +515,100 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
   .asp-acard-by::before { content: none; }
   .asp-acard-words { margin-top: 14px; font-size: 20px; }
   .asp-adv-end { margin-top: 48px; padding-top: 28px; }
+}
+
+/* ═════════════════════════ 5 · THE ANSWER PAGE ═════════════════════════ */
+
+.asp-pick { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.asp-pick-tabs { display: inline-flex; padding: 3px; border-radius: 9999px; background: color-mix(in srgb, var(--asp-gold) 13%, var(--asp-paper)); }
+.asp-pick-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  font-family: var(--asp-sans);
+  font-size: 14px;
+  color: var(--asp-ink);
+  cursor: pointer;
+  transition: background 160ms;
+}
+.asp-pick-tabs button span { font-variant-numeric: tabular-nums; opacity: 0.8; }
+.asp-pick-tabs button:hover { background: var(--asp-card); }
+.asp-pick-tabs button[aria-pressed="true"] { background: var(--asp-card); font-weight: 600; color: var(--asp-ink-strong); box-shadow: 0 2px 8px rgba(92, 70, 30, 0.1); }
+.asp-pick-key { margin: 0; display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--asp-muted); }
+.asp-pick-key span { flex-shrink: 0; width: 24px; height: 12px; border-radius: 3px; background: #ece8f9; box-shadow: inset 0 -2px 0 #6b57c9; }
+.dark .asp-pick-key span { background: rgba(167, 139, 250, 0.22); box-shadow: inset 0 -2px 0 #c7b8fb; }
+.asp-pick + .asp-passages { margin-top: 22px; }
+
+/* What "All" opens with: the same two numbers as OPENING in 01-narrative-response.tsx. */
+.asp-passage[hidden],
+.asp-passages[data-folded] .asp-passage:nth-child(n + 8) { display: none; }
+.asp-passages[data-touched] .asp-passage { animation-delay: 0ms !important; }
+.asp-passage:focus { outline: none; }
+.asp-passage:focus-visible { outline: 2px solid var(--asp-violet); outline-offset: 4px; border-radius: 12px; }
+.asp-others { padding-top: 40px; text-align: center; }
+.asp-others .asp-btn-ghost { gap: 10px; min-height: 52px; padding: 0 28px; font-size: 15px; font-weight: 500; }
+
+.asp-advcard {
+  position: relative;
+  margin-top: 28px;
+  padding: 44px 48px;
+  border-radius: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle 230px at calc(100% - 110px) 70px, rgba(167, 139, 250, 0.28), rgba(167, 139, 250, 0) 62%),
+    radial-gradient(circle 210px at 110px calc(100% - 10px), rgba(217, 183, 106, 0.2), rgba(217, 183, 106, 0) 62%),
+    var(--asp-lilac-paper);
+  color: var(--asp-ink);
+  box-shadow: 0 20px 60px rgba(43, 37, 25, 0.08);
+}
+:root { --asp-lilac-paper: #f7f4fc; }
+.dark { --asp-lilac-paper: #1b1727; }
+.asp-advcard-kicker { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: #8a6414; }
+.dark .asp-advcard-kicker { color: var(--asp-gold); }
+.asp-advcard h2 { margin: 14px 0 0; font-family: var(--asp-serif); font-weight: 600; font-size: 38px; line-height: 1.12; letter-spacing: -0.02em; color: var(--asp-ink-strong); }
+.asp-advcard h2 em { font-style: italic; color: var(--asp-violet-strong); }
+.asp-advcard-sub { margin: 12px 0 0; max-width: 56ch; font-size: 15.5px; color: var(--asp-muted); }
+.asp-advcard-link {
+  margin-top: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  border: 1px solid rgba(160, 118, 31, 0.6);
+  background: color-mix(in srgb, var(--asp-card) 80%, transparent);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--asp-ink-strong);
+  text-decoration: none;
+  transition: background 160ms;
+}
+.asp-advcard-link:hover { background: var(--asp-card); color: var(--asp-ink-strong); }
+
+@media (max-width: 767px) {
+  .asp-pick { display: block; margin-top: 16px; }
+  .asp-pick-tabs { display: flex; }
+  .asp-pick-tabs button { flex: 1 1 auto; gap: 5px; padding: 0 8px; font-size: 13px; }
+  .asp-pick-key { margin: 12px 4px 0; gap: 8px; font-size: 12.5px; }
+  .asp-pick-key span { width: 20px; height: 11px; }
+  .asp-pick + .asp-passages { margin-top: 14px; }
+  .asp-passages[data-folded] .asp-passage:nth-child(n + 6) { display: none; }
+  .asp-others,
+  .asp-others.asp-only-phone { display: block; padding-top: 24px; }
+  .asp-others .asp-btn-ghost { width: 100%; justify-content: center; min-height: 50px; font-size: 14.5px; }
+  .asp-advcard { margin-top: 16px; padding: 28px 22px 26px; border-radius: 20px; }
+  .asp-advcard-kicker { font-size: 10.5px; letter-spacing: 0.28em; }
+  .asp-advcard h2 { margin-top: 10px; font-size: 28px; }
+  .asp-advcard-sub { margin-top: 8px; font-size: 14px; line-height: 1.55; }
+  .asp-advcard-link { margin-top: 18px; display: flex; }
 }
 
 @media (prefers-reduced-motion: reduce) {

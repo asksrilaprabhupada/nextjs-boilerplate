@@ -168,6 +168,42 @@ for (const [device, size] of [["phone", PHONE], ["computer", COMPUTER]] as const
   });
 }
 
+/** Nine passages: talk, verse, letter, three times over. */
+const LONG_ANSWER = {
+  ...CLEAN_RESPONSIVE_SEARCH_RESULT,
+  passages: [0, 1, 2].flatMap(() => CLEAN_RESPONSIVE_SEARCH_RESULT.passages.slice(0, 3)),
+};
+
+for (const [device, size, opening] of [["phone", PHONE, 5], ["computer", COMPUTER, 7]] as const) {
+  test(`${device}: the best passages first, then all of them, or one kind`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await answerWith(page, resultEventStream(LONG_ANSWER));
+    await page.goto(searchPath);
+    const passages = page.getByRole("article");
+    const pick = page.getByRole("group", { name: "Show passages from" });
+    await expect(passages).toHaveCount(opening);
+
+    // One kind shows all of its passages, each with its own place in the answer.
+    await pick.getByRole("button", { name: "Letters 3" }).click();
+    await expect(passages).toHaveCount(3);
+    await expect(passages.last()).toHaveAccessibleName("Passage 9");
+    await expect(page.getByRole("button", { name: /^Show the other/ })).toHaveCount(0);
+
+    await pick.getByRole("button", { name: "All 9" }).click();
+    await expect(passages).toHaveCount(opening);
+    await page.getByRole("button", { name: `Show the other ${9 - opening} passages` }).click();
+    await expect(passages).toHaveCount(9);
+    await expect(passages.nth(opening)).toBeFocused();
+
+    // Dig Deeper and back leaves the page as it was.
+    await page.getByRole("button", { name: "Open Dig Deeper" }).click();
+    await page.getByRole("button", { name: "Back to the answer" }).click();
+    await expect(passages).toHaveCount(9);
+    await expect(page.getByRole("link", { name: "Open Advanced" })).toHaveAttribute("href", /^\/advanced\?q=/);
+    await expectFitsWidth(page);
+  });
+}
+
 test("the waiting screen shows real progress, and a failed search says so", async ({ page }) => {
   await page.setViewportSize(PHONE);
   let release!: () => void;

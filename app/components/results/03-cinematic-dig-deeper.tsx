@@ -41,12 +41,12 @@ export type { DigSource } from "@/app/lib/31-dig-deeper";
 const SOURCES: readonly DigSource[] = ["scripture", "lecture", "letter"];
 const SOURCE_LABEL: Readonly<Record<DigSource, string>> = {
   scripture: "Books",
-  lecture: "Lectures and conversations",
+  lecture: "Talks and conversations",
   letter: "Letters",
 };
 const SOURCE_SHORT: Readonly<Record<DigSource, string>> = {
   scripture: "Books",
-  lecture: "Lectures",
+  lecture: "Talks",
   letter: "Letters",
 };
 

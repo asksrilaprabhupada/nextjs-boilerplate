@@ -22,7 +22,7 @@ import SiteFooter from "./12-site-footer";
 import SearchLoader from "./10-search-loader";
 import BooksTab from "./18-books-tab";
 import ThemeToggle from "../layout/03-theme-toggle";
-import NarrativeResponse from "../results/01-narrative-response";
+import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-narrative-response";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import DigDeeperPage, { type DigSource } from "../results/03-cinematic-dig-deeper";
 import SearchFailure from "../results/05-search-failure";
@@ -48,6 +48,7 @@ export default function SearchExperience({ q }: { q: string }) {
   const [followUp, setFollowUp] = useState("");
   const [digOpen, setDigOpen] = useState(false);
   const [digSource, setDigSource] = useState<DigSource | null>(null);
+  const [view, setView] = useState<AnswerView>(FIRST_VIEW);
   const answerScrollRef = useRef(0);
   const pushedDigRef = useRef(false);
 
@@ -211,6 +212,8 @@ export default function SearchExperience({ q }: { q: string }) {
 
           <NarrativeResponse
             results={results}
+            view={view}
+            onView={setView}
             onSearch={onSearch}
             onOpenDigDeeper={openDigDeeper}
           />

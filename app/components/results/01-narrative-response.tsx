@@ -15,17 +15,22 @@
  * restyled as the design's violet mark. The design's three-colour "Highlights"
  * legend is not shown: the search does not produce those kinds.
  *
- * Around the passages: the short "read in full" note at the top, the Dig
- * Deeper card ("N more passages retrieved in this search", opening Dig
- * Deeper), and the full disclaimer beside the photograph of Śrīla Prabhupāda at
- * his desk.
+ * Around the passages: the short "read in full" note and the choice All, Books,
+ * Talks, Letters at the top; the Dig Deeper card ("N more passages retrieved in
+ * this search", opening Dig Deeper); the way to the previous ācāryas' books; and
+ * the full disclaimer beside the photograph of Śrīla Prabhupāda at his desk.
+ *
+ * "All" opens with the best few passages, and one button shows the rest: seven
+ * on a computer, five on a phone (app/advanced.css). Nothing is left out of the
+ * page: what is folded away is said in the button, and a passage keeps its place
+ * in the order of the whole answer whatever is chosen.
  */
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import CitationBar from "./04-citation-bar";
-import { PictureCredits } from "../cinematic/18-books-tab";
+import { ACHARYA_VOLUMES, PictureCredits } from "../cinematic/18-books-tab";
 import { DigDeeperCard, type DigSource } from "./03-cinematic-dig-deeper";
 import {
   buildFoldPreviewHtml,
@@ -34,6 +39,8 @@ import {
   type PassageType,
 } from "@/app/lib/10-passage-fold";
 import { stripPurportBoilerplate } from "@/app/lib/09-purport-format";
+import { countSources, sourceOf } from "@/app/lib/31-dig-deeper";
+import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
 import type { SearchPassage, SearchResults } from "@/app/lib/types/01-search";
 
 /** The words a card shows, as copied with its reference. */
@@ -58,7 +65,26 @@ function BookIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-function PassageCard({ p, index, queryTerms }: { p: SearchPassage; index: number; queryTerms: string[] }) {
+/** What of the answer is on the screen. Kept by the page, so Dig Deeper and back changes nothing. */
+export interface AnswerView {
+  /** Only one kind of source, or everything. */
+  source: DigSource | null;
+  /** "All" shows every passage, not only the best few. */
+  whole: boolean;
+}
+export const FIRST_VIEW: AnswerView = { source: null, whole: false };
+
+/** How many passages "All" opens with. app/advanced.css hides the rest by the same numbers. */
+export const OPENING = { computer: 7, phone: 5 } as const;
+
+const SOURCE_TABS: readonly { source: DigSource | null; name: string }[] = [
+  { source: null, name: "All" },
+  { source: "scripture", name: "Books" },
+  { source: "lecture", name: "Talks" },
+  { source: "letter", name: "Letters" },
+];
+
+function PassageCard({ p, index, queryTerms, hidden }: { p: SearchPassage; index: number; queryTerms: string[]; hidden: boolean }) {
   const [open, setOpen] = useState(false);
   const lead = index === 0;
   const n = String(index + 1).padStart(2, "0");
@@ -109,6 +135,8 @@ function PassageCard({ p, index, queryTerms }: { p: SearchPassage; index: number
       style={{ animationDelay: `${300 + Math.min(index, 6) * 70}ms` }}
       aria-label={`Passage ${index + 1}`}
       data-passage-type={p.type}
+      hidden={hidden}
+      tabIndex={-1}
     >
       <div className="asp-passage-head">
         <span aria-hidden="true" className="asp-passage-idx">{n}</span>
@@ -129,15 +157,41 @@ function PassageCard({ p, index, queryTerms }: { p: SearchPassage; index: number
 
 interface Props {
   results: SearchResults;
+  view: AnswerView;
+  onView: (view: AnswerView) => void;
   onSearch: (q: string) => void;
   /** Opens the Dig Deeper screen, optionally on one source. */
   onOpenDigDeeper: (source?: DigSource) => void;
 }
 
-export default function NarrativeResponse({ results, onSearch, onOpenDigDeeper }: Props) {
+/** "Show the other 13 passages", for one width of the screen. */
+function OtherPassages({ total, shown, className }: { total: number; shown: number; className: string }) {
+  const others = total - shown;
+  return <span className={className}>Show the other {others === 1 ? "passage" : `${others} passages`}</span>;
+}
+
+export default function NarrativeResponse({ results, view, onView, onSearch, onOpenDigDeeper }: Props) {
   const passages = results.passages || [];
   const queryTerms = results.queryTerms || [];
   const additional = results.additional || [];
+  const listRef = useRef<HTMLDivElement>(null);
+  const [touched, setTouched] = useState(false);
+
+  const counts = countSources(passages);
+  const tabs = SOURCE_TABS.filter((tab) => tab.source === null || counts[tab.source] > 0);
+  const folded = view.source === null && !view.whole && passages.length > OPENING.phone;
+
+  const choose = (next: AnswerView) => {
+    setTouched(true);
+    onView(next);
+  };
+  const showWhole = () => {
+    // The reader goes on where the list ended: the first passage that was folded away.
+    const next = [...(listRef.current?.children ?? [])]
+      .find((el): el is HTMLElement => el instanceof HTMLElement && el.offsetParent === null);
+    choose({ source: null, whole: true });
+    requestAnimationFrame(() => next?.focus({ preventScroll: true }));
+  };
 
   return (
     <main className="asp-answer-main asp-sec">
@@ -170,17 +224,71 @@ export default function NarrativeResponse({ results, onSearch, onOpenDigDeeper }
           </div>
         ) : (
           <>
-            <div className="asp-passages">
+            <div className="asp-pick">
+              {tabs.length > 2 && (
+                <div role="group" aria-label="Show passages from" className="asp-pick-tabs">
+                  {tabs.map((tab) => (
+                    <button
+                      key={tab.name}
+                      type="button"
+                      aria-pressed={view.source === tab.source}
+                      onClick={() => choose({ ...view, source: tab.source })}
+                    >
+                      {tab.name} <span>{tab.source === null ? passages.length : counts[tab.source]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="asp-pick-key"><span aria-hidden="true" />The line closest to your question</p>
+            </div>
+
+            <div ref={listRef} className="asp-passages" data-folded={folded || undefined} data-touched={touched || undefined}>
               {passages.map((p, i) => (
-                <PassageCard key={`${results.query}:${p.type}:${p.reference ?? p.label}:${i}`} p={p} index={i} queryTerms={queryTerms} />
+                <PassageCard
+                  key={`${results.query}:${p.type}:${p.reference ?? p.label}:${i}`}
+                  p={p}
+                  index={i}
+                  queryTerms={queryTerms}
+                  hidden={view.source !== null && sourceOf(p.type) !== view.source}
+                />
               ))}
             </div>
+
+            {folded && (
+              <div className={`asp-others${passages.length > OPENING.computer ? "" : " asp-only-phone"}`}>
+                <button type="button" className="asp-btn-ghost" onClick={showWhole}>
+                  {passages.length > OPENING.computer && (
+                    <OtherPassages className="asp-not-phone" total={passages.length} shown={OPENING.computer} />
+                  )}
+                  <OtherPassages className="asp-only-phone" total={passages.length} shown={OPENING.phone} />
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+            )}
 
             <DigDeeperCard
               list={additional}
               totalCount={results.additionalCount}
               onOpen={onOpenDigDeeper}
             />
+
+            <section className="asp-advcard" aria-labelledby="asp-adv-h">
+              <div className="asp-advcard-in">
+                <p className="asp-advcard-kicker">Advanced</p>
+                <h2 id="asp-adv-h">What did the <em>previous ācāryas</em> say?</h2>
+                <p className="asp-advcard-sub">
+                  {`The same question, searched in ${ACHARYA_VOLUMES} books of the previous ācāryas in English translation. It opens on its own page, apart from Śrīla Prabhupāda's words.`}
+                </p>
+                <Link className="asp-advcard-link" href={buildAdvancedHref(results.query)} prefetch={false}>
+                  Open Advanced
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </Link>
+              </div>
+            </section>
           </>
         )}
 

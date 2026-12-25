@@ -28,5 +28,6 @@ export default async function SearchResults({
   const { q } = await searchParams;
   const query = (q || "").trim();
   if (!query) redirect("/");
-  return <SearchExperience q={query} />;
+  // A new question is a new page.
+  return <SearchExperience key={query} q={query} />;
 }

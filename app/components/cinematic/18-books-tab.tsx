@@ -14,7 +14,7 @@ import { buildSearchHref } from "@/app/lib/22-search-navigation";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
 
 /** Volumes on the ācāryas' shelf, for the page that has not asked for its list. */
-const ACHARYA_VOLUMES = 167;
+export const ACHARYA_VOLUMES = 167;
 
 const PICTURES = {
   rupa: { src: "/images/redesign/acharyas/rupa-gosvami.webp", name: ["Rūpa", "Gosvāmī"] },
