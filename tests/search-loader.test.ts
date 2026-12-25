@@ -63,13 +63,13 @@ describe("truthful loader progress", () => {
     expect(loaderSource).toContain("advanceLoaderPercent(current, targetPercent, done)");
   });
 
-  it("drives the four visible steps from the real stage events only", () => {
+  it("announces the four real steps to a screen reader, from the stage events only", () => {
     // Every real stage maps onto one of the four steps; nothing else moves them.
     expect(loaderSource).toContain("const STEP_OF_STAGE: Record<SearchStageKey, number>");
     expect(loaderSource).toContain("stage ? STEP_OF_STAGE[stage.stage] : 0");
     for (const step of [
       "Understanding your question",
-      "Searching the books, lectures and letters",
+      "Searching the library",
       "Weighing every passage",
       "Checking each quote against its source",
     ]) {
@@ -78,6 +78,18 @@ describe("truthful loader progress", () => {
     // The mockup's shortcut must never reach the live site.
     expect(loaderSource).not.toContain("Prototype only");
     expect(loaderSource).not.toContain("Painting to come");
+  });
+
+  it("shows one simple picture: the question, a sunrise, one word and Cancel", () => {
+    expect(loaderSource).toContain('<h1 className="asp-searching-q"');
+    expect(loaderSource).toContain('className="asp-sun"');
+    expect(loaderSource).toMatch(/className="asp-searching-word" aria-hidden="true">Searching</);
+    expect(loaderSource).toContain(">Cancel</Link>");
+    // The sun rises with the search's real progress, never on a timer.
+    expect(loaderSource).toContain('"--sun-up": visiblePercent / 100');
+    // It serves the previous ācāryas' books too, so it names no kind of source.
+    const screen = loaderSource.slice(loaderSource.indexOf("export default function"));
+    expect(screen).not.toMatch(/lecture|letter|passages found|disciplic/i);
   });
 
   it("renders 100 only during the short result-ready handoff", () => {
@@ -90,8 +102,8 @@ describe("truthful loader progress", () => {
 
   it("has no fabricated timer of any kind", () => {
     expect(loaderSource).not.toMatch(/VERIFY_AFTER_MS|VERIFY_STAGE|setVerifying|expanding/);
-    // No fallback walk through the stages: without a stream the screen stays on
-    // step I until the answer lands.
+    // No fallback walk through the stages: without a stream the sun waits low
+    // until the answer lands.
     expect(loaderSource).not.toMatch(/setInterval|setTimeout|SEARCH_LOADER_FALLBACK_STAGES/);
   });
 

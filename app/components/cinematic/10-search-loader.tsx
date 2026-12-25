@@ -1,56 +1,45 @@
 /**
- * 10-search-loader.tsx — The Searching screen (cinematic redesign)
+ * 10-search-loader.tsx — The Searching screen: a sunrise under the question
  *
  * Designs: docs/redesign/designs/Searching.dc.html and PhoneSearching.dc.html.
- * Left: "You asked", the devotee's own question, and four steps —
- *   I   Understanding your question
- *   II  Searching the books, lectures and letters
- *   III Weighing every passage
- *   IV  Checking each quote against its source
- * driven ONLY by the real SSE stage events (understood → searching →
- * reranking → verifying / weaving). There is no timer that advances a step: a
- * step completes when the next real event arrives, and the current step shows
- * a soft running light, not an invented percentage. If the stream is
- * unavailable (plain-fetch fallback) the screen honestly stays on step I until
- * the answer arrives. The live found-count replaces the library line once the
- * search has counted its passages.
+ * The owner asked for one simple, quiet picture in place of the steps, the
+ * counts and the walk through the disciplic succession: the devotee's own
+ * question, the first light of a sunrise behind a hill, the word "Searching",
+ * and Cancel. Nothing else is shown. It names no books, so the search in the
+ * previous ācāryas' books can use the same screen.
  *
- * Right: the disciplic succession from public/data/lineage.json — one name
- * every 2 seconds in the design's gold ornament frame, from Śrī Caitanya
- * Mahāprabhu to Śrīla Bhaktisiddhānta Sarasvatī Ṭhākura, ending on Śrīla
- * Prabhupāda's photograph, which stays. An entry shows its `image` when the
- * owner adds one; otherwise the ornament and the name only.
+ * The sun is honest. It stands low while the question is being understood and
+ * rises only when a real SSE stage event arrives (understood → searching →
+ * reranking → verifying / weaving); it stands fully up only when the result has
+ * landed (`done`). Between two events its light breathes slowly, which says
+ * "working" and claims nothing. There is no timer. If the stream is unavailable
+ * (plain-fetch fallback) the sun simply waits low until the answer arrives.
  *
- * Accessibility: one narrow live region announces the step; one progressbar
- * carries a single clamped, monotonic integer that reaches 100 only after the
- * result has landed (`done`).
+ * Accessibility: the real steps are still there for a screen reader — one
+ * narrow live region announces the step, and one progressbar carries a single
+ * clamped, monotonic integer that reaches 100 only after the result has landed.
+ * Under reduced motion the sun is up from the start and nothing moves.
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import SiteHeader from "./11-site-header";
 import type { SearchStageEvent, SearchStageKey } from "@/app/lib/types/01-search";
 import {
   advanceLoaderPercent,
   clampLoaderPercent,
   SEARCH_LOADER_INITIAL_PERCENT,
 } from "@/app/lib/26-search-loader-model";
-import lineageFile from "@/public/data/lineage.json";
 
-interface LineageEntry { name: string; image: string | null }
-const LINEAGE: readonly LineageEntry[] = (lineageFile as { lineage: LineageEntry[] }).lineage;
-const SECONDS_PER_NAME = 2;
-
+/** Spoken to screen readers only; the screen itself shows one word. */
 const STEPS = [
   "Understanding your question",
-  "Searching the books, lectures and letters",
+  "Searching the library",
   "Weighing every passage",
   "Checking each quote against its source",
 ] as const;
-const NUMERALS = ["I", "II", "III", "IV"] as const;
 
-/** Which visible step each real pipeline stage belongs to. */
+/** Which step each real pipeline stage belongs to. */
 const STEP_OF_STAGE: Record<SearchStageKey, number> = {
   understood: 0,
   searching: 1,
@@ -59,47 +48,12 @@ const STEP_OF_STAGE: Record<SearchStageKey, number> = {
   weaving: 3,
 };
 
-type StepState = "complete" | "current" | "upcoming";
-
-function Ornament() {
-  return (
-    <svg aria-hidden="true" width="64" height="20" viewBox="0 0 64 20" fill="none">
-      <path d="M0 10h22M42 10h22" stroke="#d9b76a" strokeOpacity="0.55" />
-      <path d="M32 2l8 8-8 8-8-8z" stroke="#d9b76a" />
-      <circle cx="32" cy="10" r="2" fill="#d9b76a" />
-    </svg>
-  );
-}
-
-function Portrait({ entry, index, last }: { entry: LineageEntry; index: number; last: boolean }) {
-  const n = String(index + 1).padStart(2, "0");
-  return (
-    <div
-      className={`asp-port${last ? " asp-port-last" : ""}`}
-      style={{ animationDelay: `${index * SECONDS_PER_NAME}s` }}
-      aria-hidden="true"
-    >
-      <div className="asp-port-frame">
-        {entry.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            className="asp-port-img"
-            src={entry.image}
-            alt=""
-            decoding="async"
-          />
-        ) : (
-          <div className="asp-port-panel">
-            <Ornament />
-          </div>
-        )}
-      </div>
-      <p className="asp-port-name">{entry.name}</p>
-      <p className="asp-port-n">
-        {n} / {LINEAGE.length}
-      </p>
-    </div>
-  );
+/** A long question is set smaller, so it always stands above the hill. */
+function questionSize(q: string): "short" | "medium" | "long" | "full" {
+  if (q.length <= 60) return "short";
+  if (q.length <= 140) return "medium";
+  if (q.length <= 300) return "long";
+  return "full";
 }
 
 export default function SearchLoader({
@@ -114,7 +68,6 @@ export default function SearchLoader({
   done: boolean;
 }) {
   const [progressPercent, setProgressPercent] = useState(SEARCH_LOADER_INITIAL_PERCENT);
-  const [found, setFound] = useState<number | null>(null);
 
   const targetPercent = clampLoaderPercent(stage?.pct ?? SEARCH_LOADER_INITIAL_PERCENT, done);
 
@@ -123,116 +76,50 @@ export default function SearchLoader({
     setProgressPercent((current) => advanceLoaderPercent(current, targetPercent, done));
   }, [targetPercent, done]);
 
-  // The live count of passages the search has found (from its own events).
   useEffect(() => {
-    if (stage?.stage === "searching" && typeof stage.found === "number" && stage.found > 0) {
-      setFound(stage.found);
-    }
-  }, [stage]);
-
-  useEffect(() => {
-    setFound(null);
     setProgressPercent(SEARCH_LOADER_INITIAL_PERCENT);
   }, [q]);
 
   const visiblePercent = done ? 100 : progressPercent;
-  const currentStep = done ? STEPS.length : stage ? STEP_OF_STAGE[stage.stage] : 0;
-  const stateOf = (index: number): StepState =>
-    index < currentStep ? "complete" : index === currentStep ? "current" : "upcoming";
-  const activeIndex = Math.min(currentStep, STEPS.length - 1);
-  const countLine = found !== null
-    ? `${found.toLocaleString("en-US")} passages found so far`
-    : "Reading 36 books · 3,700+ lectures · 6,500+ letters";
+  const activeIndex = stage ? STEP_OF_STAGE[stage.stage] : 0;
 
   return (
-    <div className="asp-searching" data-done={done ? "true" : "false"}>
+    <div
+      className="asp-searching"
+      data-done={done ? "true" : "false"}
+      style={{ "--sun-up": visiblePercent / 100 } as CSSProperties}
+    >
       <div className="asp-searching-inner">
-        <div aria-hidden="true" className="asp-layer asp-searching-base" />
-        <div aria-hidden="true" className="asp-searching-glow-gold asp-drift" />
-        <div aria-hidden="true" className="asp-searching-glow-violet asp-drift" />
-        <div aria-hidden="true" className="asp-grain" />
+        <div aria-hidden="true" className="asp-sun">
+          <div className="asp-sun-rise">
+            <span className="asp-sun-glow" />
+          </div>
+          <span className="asp-sun-hill"><i /></span>
+          <span className="asp-sun-edge"><i /></span>
+        </div>
 
-        <SiteHeader right={<Link className="asp-ghost-pill" href="/?entrance=0">Cancel</Link>} />
+        <div className="asp-searching-top">
+          <Link className="asp-searching-cancel" href="/?entrance=0">Cancel</Link>
+        </div>
 
         <main className="asp-searching-main">
-          <div className="asp-searching-grid">
-            <div className="asp-searching-head">
-              <p className="asp-eyebrow asp-rise">You asked</p>
-              <h1 className="asp-searching-q asp-rise" style={{ animationDelay: "100ms" }}>{q}</h1>
-
-              <p id="search-loader-status" className="asp-sr" role="status" aria-live="polite" aria-atomic="true">
-                {done ? "Your answer is ready." : STEPS[activeIndex]}
-              </p>
-              <div
-                className="asp-sr"
-                role="progressbar"
-                aria-label="Search progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={visiblePercent}
-                aria-valuetext={`${visiblePercent}% complete`}
-              />
-
-              <ol className="asp-steps" aria-label="Search progress steps">
-                {STEPS.map((name, index) => {
-                  const state = stateOf(index);
-                  return (
-                    <li key={name} className="asp-step" data-state={state} aria-current={state === "current" ? "step" : undefined}>
-                      <p className="asp-step-name">
-                        <span aria-hidden="true" className="asp-step-num">{NUMERALS[index]}</span>
-                        {name}
-                        <span className="asp-sr">{state === "complete" ? " (done)" : state === "current" ? " (in progress)" : ""}</span>
-                      </p>
-                      <div aria-hidden="true" className="asp-step-track">
-                        <div className="asp-step-fill" />
-                        <div className="asp-step-run" />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-              <p className="asp-searching-count">{countLine}</p>
-            </div>
-
-            <figure
-              className="asp-lineage"
-              aria-label="The disciplic succession, from Śrī Caitanya Mahāprabhu to Śrīla Prabhupāda"
-            >
-              <p className="asp-lineage-kicker">The disciplic succession</p>
-              <div className="asp-lineage-stage">
-                <div aria-hidden="true" className="asp-lineage-glow" />
-                {LINEAGE.map((entry, index) => (
-                  <Portrait key={entry.name} entry={entry} index={index} last={index === LINEAGE.length - 1} />
-                ))}
-                <span className="asp-sr">
-                  {LINEAGE.map((entry) => entry.name).join(", ")}.
-                </span>
-              </div>
-              <div aria-hidden="true" className="asp-dots">
-                {LINEAGE.map((entry, index) => (
-                  <span
-                    key={entry.name}
-                    className={`asp-dot${index === LINEAGE.length - 1 ? " asp-dot-last" : ""}`}
-                    style={{ animationDelay: `${index * SECONDS_PER_NAME}s` }}
-                  />
-                ))}
-              </div>
-            </figure>
-
-            <div aria-hidden="true" className="asp-step-phone asp-step" data-state={done ? "complete" : "current"}>
-              <p className="asp-step-name">
-                <span className="asp-step-num">{NUMERALS[activeIndex]}</span>
-                {STEPS[activeIndex]}
-              </p>
-              <div className="asp-step-track">
-                <div className="asp-step-fill" />
-                <div className="asp-step-run" />
-              </div>
-              {found !== null && <p className="asp-step-count">{countLine}</p>}
-            </div>
-          </div>
+          <h1 className="asp-searching-q" data-size={questionSize(q)}>{q}</h1>
         </main>
-        <p className="asp-searching-tag">Nothing added. Nothing invented.</p>
+
+        <p className="asp-searching-word" aria-hidden="true">Searching</p>
+
+        <p id="search-loader-status" className="asp-sr" role="status" aria-live="polite" aria-atomic="true">
+          {done ? "Your answer is ready." : STEPS[activeIndex]}
+        </p>
+        <div
+          className="asp-sr"
+          role="progressbar"
+          aria-label="Search progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={visiblePercent}
+          aria-valuetext={`${visiblePercent}% complete`}
+        />
       </div>
 
       <style jsx>{`
@@ -245,7 +132,7 @@ export default function SearchLoader({
           scroll-padding-top: env(safe-area-inset-top);
         }
         @media (max-height: 640px) {
-          .asp-searching :global(.asp-searching-main) { align-items: flex-start; }
+          .asp-searching :global(.asp-searching-main) { padding-bottom: 12px; }
         }
         @media (prefers-reduced-motion: reduce) {
           .asp-searching { transition: none; }

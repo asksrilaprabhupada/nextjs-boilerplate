@@ -17,7 +17,7 @@ Read this whole file before you change anything.
   - `logo/`: crops of a photograph the owner supplied. `face-gold` and `medallion-gold` are gold-toned; `face-colour` and `medallion-colour` keep the natural colours.
 - `data/entrance-quotes.json`: the new doorway verse pool, 24 verses. Same format as `public/data/entrance-quotes.json`.
 - `data/self-typing-questions.json`: the questions that type themselves in the search box (8 for desktop and iPad, 8 shorter ones for phone).
-- `data/lineage.json`: the 15 names shown while a search runs.
+- `data/lineage.json`: the 15 names of the earlier Searching screen (not shown since 25 December 2026).
 
 | Screen | Desktop / iPad | Phone |
 |---|---|---|
@@ -174,23 +174,15 @@ Remove from the home page: the Moments filmstrip, the manifesto, the 1965 journe
 
 Designs: `Searching.dc.html`, `PhoneSearching.dc.html`. Code today: `app/components/cinematic/10-search-loader.tsx` and `app/components/search/05-search-progress.tsx`.
 
-**Left side:**
-- "You asked" and the devotee's own question.
-- Four progress steps:
-  1. Understanding your question
-  2. Searching the books, lectures and letters
-  3. Weighing every passage
-  4. Checking each quote against its source
-- Drive the steps from the real SSE stage events you already receive. Never use fake timers.
-- Keep the live found-counts if they fit.
+**Changed on 25 December 2026** (owner: "too complicated", "a simple single line or something like this"; he chose "Sunrise"). The four steps, the found-counts and the walk through the disciplic succession are gone from the screen.
 
-**Right side:** the disciplic succession, from `data/lineage.json`.
-- One name every 2 seconds, from Śrī Caitanya Mahāprabhu to Śrīla Bhaktisiddhānta Sarasvatī Ṭhākura. Each name sits in the design's gold ornament frame.
-- It ends on Śrīla Prabhupāda's photograph.
-- **Do not show the words "Painting to come"** on the live site. Show the ornament and the name only.
-- When the owner later adds an approved painting, he will only add an image path to `lineage.json`. Make the component use `image` when it is not null.
-
-**Leave out:** "Prototype only: jump to the answer". It exists only in the mockup.
+**What it shows:** the devotee's own question, the first light of a sunrise behind a hill, the word "Searching", and Cancel. Nothing else, and no name of a source, because the previous ācāryas' search uses the same screen.
+- The sun rises with the real SSE stage events. Never use fake timers. Between two events its light only breathes, slowly.
+- The four real steps are still announced to screen readers, with one progress bar.
+- Light by day; the same picture before dawn in the Warm Evening theme.
+- Reduced motion: the sun is up from the start and nothing moves.
+- A long question is set smaller, so it always stands above the hill.
+- `data/lineage.json` is kept, but nothing shows it now.
 
 ### 5. Answer
 
@@ -261,7 +253,7 @@ Design: `DigDeeper.dc.html`. Code today: `app/components/results/03-cinematic-di
    - The doorway changes photo every 7 seconds and the verse every 9 seconds.
    - No box is visible around any moving photo or text.
    - Questions type smoothly in the search box and vanish when you tap it.
-   - A search shows the lineage names, then the answer with the new citation bar.
+   - A search shows the sunrise under the question, then the answer with the new citation bar.
    - "Read in full" and "Copy" work.
    - His Journey, Features and How it works are gone.
    - With "Reduce Motion" turned on in the phone's settings, nothing moves.
