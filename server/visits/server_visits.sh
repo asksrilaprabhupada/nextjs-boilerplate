@@ -94,7 +94,7 @@ NGINX
 look() {
   systemctl is-active website-visits || true
   "${psql[@]}" -d visits -c "select format('%s; %s visits, %s questions, %s answers, %s passages', pg_size_pretty(pg_database_size('visits')),
-    (select count(*) from visits.visit), (select count(*) from visits.question), (select count(*) from visits.answer), (select count(*) from visits.piece))"
+    (select coalesce(sum(visits), 0) from visits.daily), (select count(*) from visits.question), (select count(*) from visits.answer), (select count(*) from visits.piece))"
   journalctl -u website-visits -o short --no-pager -n 15
 }
 
