@@ -24,7 +24,7 @@ export function sourceOf(type: AdditionalSearchPassage["type"]): DigSource {
 }
 
 export function countSources(
-  list: readonly AdditionalSearchPassage[],
+  list: readonly Pick<AdditionalSearchPassage, "type">[],
 ): Record<DigSource, number> {
   const counts: Record<DigSource, number> = { scripture: 0, lecture: 0, letter: 0 };
   for (const passage of list) counts[sourceOf(passage.type)] += 1;

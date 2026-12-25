@@ -61,7 +61,7 @@ writes a word a devotee reads.
 
 Light theme first: light aurora gradients, soft lavender, whites, gentle pastels, card-based layouts with soft gradients, clean spacing, rounded corners, subtle shadows, and elegant typography. The overall feel is spiritual, warm, clean, and modern. An opt-in "Warm Evening" dark theme exists (toggle in the header's More ▾ menu); it overrides only the primitive tokens in globals.css. All ambient animation is gated behind prefers-reduced-motion.
 
-Cinematic redesign (2026-11, docs/redesign/): every screen opens on a dark scene (#16120c) with the in-flow header — gold face medallion, gold divider, "Ask / Śrīla Prabhupāda" logotype — and light paper sections below. All its styles and keyframes live in `app/redesign.css` (copied from the approved designs in `docs/redesign/designs/`). Rules: animate only transform and opacity, never a CSS filter; grain is the PNG tile `public/images/redesign/grain.png`; no `overflow:hidden` around moving text; everything stops under reduced motion; phone layout below 768 px, desktop/iPad from 768 px. There is no audio anywhere on the site. The wide tab, the filters and the ācārya cards are styled in `app/advanced.css`, which takes every surface and text colour from shared values (`--asp-paper`, `--asp-card`, `--asp-scene…`). The doorway shows on arrival only, at most once a day per device (localStorage `asp-door-date`), decided before paint into `<html data-door>`; every internal link home carries `?entrance=0`. His Journey, Features and How it works are hidden: 307 to `/` in next.config.ts, out of the sitemap, files kept.
+Cinematic redesign (2026-11, docs/redesign/): every screen opens on a dark scene (#16120c) with the in-flow header — gold face medallion, gold divider, "Ask / Śrīla Prabhupāda" logotype — and light paper sections below. All its styles and keyframes live in `app/redesign.css` (copied from the approved designs in `docs/redesign/designs/`). Rules: animate only transform and opacity, never a CSS filter; grain is the PNG tile `public/images/redesign/grain.png`; no `overflow:hidden` around moving text; everything stops under reduced motion; phone layout below 768 px, desktop/iPad from 768 px. There is no audio anywhere on the site. The wide tab, the filters, the ācārya cards and the answer page's All/Books/Talks/Letters are styled in `app/advanced.css`, which takes every surface and text colour from shared values (`--asp-paper`, `--asp-card`, `--asp-scene…`, `--asp-tab-…`; what is not defined falls back to the dark band). The doorway shows on arrival only, at most once a day per device (localStorage `asp-door-date`), decided before paint into `<html data-door>`; every internal link home carries `?entrance=0`. His Journey, Features and How it works are hidden: 307 to `/` in next.config.ts, out of the sitemap, files kept.
 
 ### Search pipeline (app/api/search/route.ts)
 
@@ -128,7 +128,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 20-advanced-page.tsx   (Advanced: the same question in the ācāryas' books; question and filters stand in the address)
 │   │   │   └── 21-advanced-filters.tsx (Ācārya, Book, Scripture, Kind; one Filters button on the phone; one search when the panel closes)
 │   │   ├── results/
-│   │   │   ├── 01-narrative-response.tsx (the answer: prints results.passages first-to-last — lead card, label, words, citation bar; short + full disclaimer; Dig Deeper card)
+│   │   │   ├── 01-narrative-response.tsx (the answer: prints results.passages first-to-last — lead card, label, words, citation bar; All/Books/Talks/Letters; the best 7 (phone 5) first, one button for the rest; Dig Deeper card, the way to Advanced, disclaimer)
 │   │   │   ├── 02-incomplete-search-warning.tsx (the line that says which part of a search was missing)
 │   │   │   ├── 03-cinematic-dig-deeper.tsx (Dig Deeper screen: 1 Source → 2 Book → 3 Chapter shelf, breadcrumb, Best match / Book order; source/book/hierarchy filters only)
 │   │   │   ├── 04-citation-bar.tsx    (gold medal + number, "Read in full ↗" when there is a URL, Copy with reference)
@@ -184,7 +184,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   ├── journey/page.tsx · features/page.tsx · how-it-works/page.tsx
 │   ├── fonts/                        (the three fonts, open licence; a build asks no other server)
 │   ├── globals.css                    (design tokens, light + warm-evening themes, motion-safe gating)
-│   ├── advanced.css                   (the wide tab, the filters and the ācārya cards)
+│   ├── advanced.css                   (the wide tab, the filters, the ācārya cards, and the answer page's tabs)
 │   ├── redesign.css                   (every redesign screen's styles + keyframes; reduced-motion block at the end)
 │   ├── manifest.ts · apple-icon.png   (app icons: gold face medallion on a dark rounded square)
 │   ├── advanced/page.tsx              (dynamic: reads ?q and the filters; without a question it goes home; noindex)
