@@ -22,6 +22,7 @@ import SiteFooter from "../cinematic/12-site-footer";
 import { CloseButton, PopUp } from "../cinematic/22-pop-up";
 import HeaderSearch from "../cinematic/29-header-search";
 import CitationBar, { citeFor, type CitablePassage } from "../results/04-citation-bar";
+import ReadingText from "../results/08-reading-text";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
 import { verseNumberOf, type VerseData } from "@/app/lib/30-verse";
 
@@ -190,7 +191,7 @@ export default function VerseView({ verse, acharyas }: { verse: VerseData; achar
             <section className="asp-vs-part" key={n} aria-labelledby={`asp-vs-purport-${n}`}>
               <h2 id={`asp-vs-purport-${n}`} className="asp-vs-label">{purport.label.replace(" · ", " by ")}</h2>
               <div className="asp-vs-purport">
-                {purport.paragraphs.map((paragraph, i) => <p key={i}>{withRefs(paragraph)}</p>)}
+                <ReadingText text={purport.paragraphs.join("\n\n")} words={withRefs} />
               </div>
             </section>
           ))}

@@ -76,8 +76,8 @@ span.asp-vs-turn { visibility: hidden; }
 .asp-vs-words a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .asp-vs-purport { margin-top: 18px; font-family: var(--asp-serif); font-size: 25px; line-height: 1.58; color: var(--asp-ink-strong); }
-.asp-vs-purport p { margin: 0 0 20px; white-space: pre-line; }
-.asp-vs-purport p:last-child { margin-bottom: 0; }
+.asp-vs-purport .pp { margin: 0 0 20px; }
+.asp-vs-purport .pp:last-child { margin-bottom: 0; }
 .asp-vs-ref { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--asp-violet-strong); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 4px; cursor: pointer; }
 .asp-vs-ref:hover { text-decoration-color: currentColor; }
 
@@ -114,9 +114,8 @@ span.asp-vs-turn { visibility: hidden; }
 .asp-vs-acharya summary:hover .asp-vs-sign { border-color: currentColor; }
 .asp-vs-acharya summary:focus-visible { outline: 3px solid var(--asp-violet); outline-offset: 3px; border-radius: 10px; }
 .asp-vs-said { padding: 0 0 26px; font-family: var(--asp-serif); font-size: 24px; line-height: 1.48; color: var(--asp-ink); }
-.asp-vs-said p { margin: 4px 0 0; }
-.asp-vs-said p + p { margin-top: 14px; }
-.asp-vs-said .asp-vs-said-note { font-family: var(--asp-sans); font-size: 14px; line-height: 1.55; color: var(--asp-muted); }
+.asp-vs-said .pp { margin: 0 0 14px; }
+.asp-vs-said .asp-vs-said-note { margin: 4px 0 14px; font-family: var(--asp-sans); font-size: 14px; line-height: 1.55; color: var(--asp-muted); }
 .asp-vs-said a { margin-top: 8px; display: inline-flex; align-items: center; min-height: 44px; font-family: var(--asp-sans); font-size: 13.5px; font-weight: 500; color: var(--asp-violet-strong); text-decoration: none; }
 .asp-vs-said a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
@@ -163,7 +162,7 @@ span.asp-vs-turn { visibility: hidden; }
   .asp-vs-words li { padding: 8px 0; font-size: 14px; }
   .asp-vs-words a { font-size: 18px; }
   .asp-vs-purport { margin-top: 12px; font-size: 21px; line-height: 1.52; }
-  .asp-vs-purport p { margin-bottom: 14px; }
+  .asp-vs-purport .pp { margin-bottom: 14px; }
 
   .asp-vs-acharyas { margin-top: 36px; padding: 26px 20px 12px; }
   .asp-vs-acharyas .asp-advcard-sub { margin-bottom: 16px; font-size: 13.5px; line-height: 1.5; }

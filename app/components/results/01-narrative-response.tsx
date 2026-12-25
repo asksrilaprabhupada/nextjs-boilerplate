@@ -10,10 +10,9 @@
  * first passage is the lead card. There is no look-up table, no id-joining, no
  * second list, and nothing written by a model: no title, no summary, no
  * context. Long passages FOLD (preview + expand in place); they are never
- * truncated away. The words and the matched-sentence emphasis come SOLELY from
- * the shared fold helpers (app/lib/10-passage-fold.ts); the emphasis is
- * restyled as the design's violet mark. The design's three-colour "Highlights"
- * legend is not shown: the search does not produce those kinds.
+ * truncated away. How the words are set (a verse in its own lines, its
+ * translation under it, the light on the line closest to the question) is
+ * decided in 08-reading-text.tsx, which changes none of them.
  *
  * Around the passages: the short "read in full" note and the choice All, Books,
  * Talks, Letters at the top; the Dig Deeper card ("N more passages retrieved in
@@ -37,12 +36,7 @@ import SearchReportLine from "./07-search-report";
 import CitationBar from "./04-citation-bar";
 import { ACHARYA_VOLUMES, PictureCredits } from "../cinematic/18-books-tab";
 import { DigDeeperCard, type DigSource } from "./03-cinematic-dig-deeper";
-import {
-  buildFoldPreviewHtml,
-  highlightParagraphsHtml,
-  buildSectionText,
-  type PassageType,
-} from "@/app/lib/10-passage-fold";
+import ReadingText, { answerWords, isLong, VerseItself } from "./08-reading-text";
 import { stripPurportBoilerplate } from "@/app/lib/09-purport-format";
 import { countSources, sourceOf } from "@/app/lib/31-dig-deeper";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
@@ -96,18 +90,17 @@ function PassageCard({ p, index, queryTerms, hidden, under }: { p: SearchPassage
 
   let words: ReactNode;
   if (p.type === "verse") {
-    const translationHtml = highlightParagraphsHtml(p.text || "", undefined, queryTerms);
-    const purport = (p.purport || "").trim();
-    const preview = purport ? buildFoldPreviewHtml({ type: "purport", text: purport, queryTerms }) : null;
-    const purportFull = purport ? highlightParagraphsHtml(purport, undefined, queryTerms) : "";
+    const purport = answerWords(p.purport || "");
+    const long = isLong(purport);
     words = (
       <>
-        <div className="asp-ptext" dangerouslySetInnerHTML={{ __html: translationHtml }} />
-        {preview && preview.previewHtml && (
+        <VerseItself sanskrit={p.sanskrit} transliteration={p.transliteration} />
+        <div className="asp-ptext"><ReadingText text={answerWords(p.text || "")} queryTerms={queryTerms} /></div>
+        {purport && (
           <div className="asp-purport">
             {p.purportLabel && <p className="asp-passage-label">{p.purportLabel}</p>}
-            <div className="asp-body" dangerouslySetInnerHTML={{ __html: open ? purportFull : preview.previewHtml }} />
-            {preview.truncated && (
+            <div className="asp-body"><ReadingText text={purport} queryTerms={queryTerms} folded={long && !open} /></div>
+            {long && (
               <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                 {open ? "Show less ↑" : "Read the full purport ↓"}
               </button>
@@ -117,14 +110,12 @@ function PassageCard({ p, index, queryTerms, hidden, under }: { p: SearchPassage
       </>
     );
   } else {
-    const body = p.text || "";
-    const foldType: PassageType = p.type === "book" ? "prose" : (p.type as PassageType);
-    const preview = buildFoldPreviewHtml({ type: foldType, text: body, queryTerms });
-    const fullHtml = highlightParagraphsHtml(buildSectionText(body), undefined, queryTerms, foldType);
+    const body = answerWords(p.text || "");
+    const long = isLong(body);
     words = (
       <>
-        <div className="asp-body" dangerouslySetInnerHTML={{ __html: open ? fullHtml : preview.previewHtml }} />
-        {preview.truncated && (
+        <div className="asp-body"><ReadingText text={body} talk={p.type === "lecture"} queryTerms={queryTerms} folded={long && !open} /></div>
+        {long && (
           <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             {open ? "Show less ↑" : "Read in full ↓"}
           </button>

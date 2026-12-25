@@ -9,6 +9,7 @@
  */
 import { getLibraryDoor } from "@/app/lib/01-library-door";
 import { commentariesOn, type VerseCommentary } from "@/app/lib/36-verse-commentaries";
+import ReadingText from "../results/08-reading-text";
 import { newRequestId } from "@/app/lib/search-v2/errors";
 
 /** A longer first commentary stays closed, so that the other names are seen. */
@@ -52,7 +53,7 @@ export default async function VerseAcharyas({ verseId }: { verseId: string }) {
             </summary>
             <div className="asp-vs-said">
               {one.note && <p className="asp-vs-said-note">{one.note}</p>}
-              {one.paragraphs.map((paragraph, n) => <p key={n}>{paragraph}</p>)}
+              <ReadingText text={one.paragraphs.join("\n\n")} />
               {one.goesOn && <p className="asp-vs-said-note">The book has more on this verse.</p>}
               {one.url && (
                 <a href={one.url} target="_blank" rel="noopener noreferrer">
