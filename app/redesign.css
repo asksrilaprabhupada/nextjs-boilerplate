@@ -37,6 +37,7 @@
 
   /* The scene: the ground, the type and the lines at the top of every screen. */
   --asp-scene: #fbf8f1;
+  --asp-scene-raised: #fffaf0;
   --asp-scene-ink: #201b12;
   --asp-scene-soft: #4a4132;
   --asp-scene-muted: #6e6353;
@@ -83,7 +84,6 @@
   --asp-scene-line: rgba(255, 248, 232, 0.25);
   --asp-scene-fill: rgba(255, 248, 232, 0.08);
   --asp-scene-lilac: #c7b8fb;
-  --asp-scene-lilac-bg: #1b1727;
   --asp-scene-shadow: rgba(0, 0, 0, 0.55);
   --asp-scene-focus: #c7b8fb;
   --asp-scene-title: linear-gradient(100deg, #e6dcff, #d9b76a);
@@ -94,21 +94,6 @@
   --asp-logo-name: linear-gradient(110deg, rgba(255, 255, 255, 0) 42%, rgba(255, 251, 238, 0.95) 50%, rgba(255, 255, 255, 0) 58%),
     linear-gradient(180deg, #fffaf0 0%, #f6e7bf 36%, #d4ae5c 54%, #b58c3f 62%, #f3dfa6 100%);
   --asp-fade-answer: linear-gradient(180deg, rgba(22, 18, 12, 0) 0%, var(--surface) 100%);
-}
-
-/* The wide tab above an answer, by day (app/advanced.css keeps the evening's
-   own values as its defaults, so nothing is set for .dark here). */
-:root:not(.dark) {
-  --asp-scene-raised: #fffaf0;
-  --asp-scene-lilac-bg: #f0ebfd;
-  --asp-tab-mask: linear-gradient(90deg, rgba(0, 0, 0, 0) 10%, #000 62%);
-  --asp-tab-veil: transparent;
-  --asp-tab-pass: rgba(255, 255, 255, 0.75);
-  --asp-tab-violet: rgba(143, 123, 224, 0.24);
-  --asp-tab-edge: #a0761f;
-  --asp-tab-btn: linear-gradient(135deg, #6b57c9, #51409a);
-  --asp-tab-btn-lit: linear-gradient(135deg, #7a67d6, #5b49a8);
-  --asp-tab-btn-ink: #ffffff;
 }
 
 .asp-page,
@@ -1121,7 +1106,6 @@ html[data-kept] .asp-searching { visibility: hidden; }
 
 .asp-disc-short {
   position: relative;
-  margin-top: -70px;
   display: flex;
   align-items: flex-start;
   gap: 14px;
@@ -1440,7 +1424,7 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
   .asp-answer-warning { margin-top: 16px; }
   .asp-answer-fade { height: 48px; }
   .asp-answer-main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: 72px; }
-  .asp-disc-short { margin-top: -10px; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--asp-card); }
+  .asp-disc-short { gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--asp-card); }
   .asp-disc-short svg { width: 18px; height: 18px; margin-top: 1px; }
   .asp-disc-short p { font-size: 13px; line-height: 1.5; }
   .asp-passages { margin-top: 16px; }

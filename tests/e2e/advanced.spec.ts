@@ -73,10 +73,10 @@ const sideways = (page: Page) =>
 test("one search brings both answers; to and fro and after a reload nothing is searched again", async ({ page }) => {
   const asked = await answerBoth(page);
   await page.goto(`/search?${QUESTION}`);
-  const tab = page.getByRole("navigation", { name: "Whose books are shown" });
+  const tab = page.getByRole("navigation", { name: "Whose words are shown" });
   await expect(tab.locator("[aria-current=page]")).toContainText("Prabhupāda");
 
-  await tab.getByRole("link", { name: /Advanced/ }).click();
+  await tab.getByRole("link", { name: "Previous ācāryas" }).click();
   await expect(page).toHaveURL(/\/advanced\?q=/);
   await expect(page.getByRole("heading", { name: VISVANATHA })).toBeVisible();
   await expect(page.getByRole("article").first()).toContainText("Translated by HH Bhanu Swami");
@@ -245,22 +245,55 @@ test("a failed search says so, and /advanced without a question goes home", asyn
   await expect(page).toHaveURL(/\/(\?.*)?$/);
 });
 
+test("a press on the faces changes the light, and nothing in the head moves", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await answerBoth(page);
+  await page.goto(`/search?${QUESTION}`);
+  await expect(page.getByRole("article").first()).toBeVisible();
+  const faces = page.getByRole("navigation", { name: "Whose words are shown" });
+  // The head rises once, when the answer comes. After that it stands still.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => (a as CSSAnimation).animationName?.startsWith("asp-rise")).map((a) => a.finished)));
+  await page.evaluate(() => {
+    const places = new Set<string>();
+    Object.assign(window, { places });
+    const look = () => {
+      places.add([".asp-eyebrow", ".asp-answer-q", ".asp-face", ".asp-who-side:last-child .asp-who-name"].map((part) => {
+        const box = document.querySelector(part)?.getBoundingClientRect();
+        return box ? `${Math.round(box.left)},${Math.round(box.top)}` : "missing";
+      }).join(" "));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await faces.getByRole("link", { name: "Previous ācāryas" }).click();
+  await expect(faces.locator("[aria-current=page]")).toHaveText("Previous ācāryas");
+  // The browser takes no press while it fades one page into the other.
+  await page.waitForFunction(() => document.getAnimations()
+    .every((a) => !(a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition")));
+  await faces.getByRole("link", { name: "Śrīla Prabhupāda" }).click();
+  await expect(faces.locator("[aria-current=page]")).toHaveText("Śrīla Prabhupāda");
+  await expect(page).toHaveURL(/\/search\?q=/);
+  expect(await page.evaluate(() => [...(window as unknown as { places: Set<string> }).places])).toHaveLength(1);
+});
+
 for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [844, 390], [1024, 768], [1440, 900]]) {
-  test(`${width} px: the tab and the Advanced page fit the screen`, async ({ page }) => {
+  test(`${width} px: the faces and the Advanced page fit the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await answerBoth(page);
     for (const path of ["/search", "/advanced"]) {
       await page.goto(`${path}?${QUESTION}`);
       await expect(page.getByRole("article").first()).toBeVisible();
       expect(await sideways(page)).toBeLessThanOrEqual(0);
-      // No word of the tab is cut off at the edge of its half.
-      expect(await page.evaluate(() => [...document.querySelectorAll(".asp-tab")].every((half) => {
-        const edge = half.getBoundingClientRect();
-        return [...half.querySelectorAll(".asp-tab-name, .asp-tab-btn, .asp-tab-kicker")].every((el) => {
-          const box = el.getBoundingClientRect();
-          return box.left >= edge.left && box.right <= edge.right && box.top >= edge.top && box.bottom <= edge.bottom;
-        });
-      }))).toBe(true);
+      // Both names stand on one line, inside the screen, and never over each other.
+      const [his, theirs] = await page.locator(".asp-who-name").evaluateAll((names) => names.map((name) => {
+        const { left, right, height } = name.getBoundingClientRect();
+        return { left, right, lines: Math.round(height / parseFloat(getComputedStyle(name).lineHeight)) };
+      }));
+      expect(his.left).toBeGreaterThanOrEqual(0);
+      expect(his.right).toBeLessThanOrEqual(theirs.left);
+      expect(theirs.right).toBeLessThanOrEqual(width);
+      expect([his.lines, theirs.lines]).toEqual([1, 1]);
     }
   });
 }

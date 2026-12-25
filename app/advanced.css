@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    advanced.css — Whose books are shown, and the previous ācāryas' books
 
-   1  the wide tab under the question (answer and Advanced)
+   1  Faces: whose words are shown, under the question (answer and Advanced)
    2  the Advanced page
    3  the four filters and their drop-down panel
    4  the ācārya cards
@@ -9,34 +9,13 @@
 
    Colours: the page below the band uses the site's own values (--asp-paper,
    --asp-card, --asp-ink …), light by day and dark in Warm Evening; Advanced has
-   its own lilac paper by day. The band and the tab use the --asp-scene-… and
-   --asp-tab-… values; where the site does not define them, the dark ones given
-   here as fallback stand. Every such value has its name in the two blocks below.
+   its own lilac paper by day. The band above it uses the --asp-scene-… values.
 
    Rules of the redesign: only transform and opacity move, no CSS filter,
    everything stops under reduced motion (redesign.css), phone below 768 px.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 .asp-page {
-  --tab-his: var(--asp-scene-raised, #1a140b);
-  --tab-theirs: var(--asp-scene-lilac-bg, #1b1727);
-  --tab-ink: var(--asp-scene-ink, #fff8e8);
-  --tab-soft: var(--asp-scene-soft, rgba(255, 248, 232, 0.88));
-  --tab-gold: var(--asp-scene-gold, #e8cf8f);
-  --tab-lilac: var(--asp-scene-lilac, #c7b8fb);
-  --tab-shadow: var(--asp-scene-shadow, rgba(0, 0, 0, 0.55));
-  --adv-band: var(--asp-scene, #100e16);
-
-  /* The tab by day differs in more than its colours. */
-  --tab-mask: var(--asp-tab-mask, linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 46%));
-  --tab-veil: var(--asp-tab-veil, var(--tab-his));
-  --tab-pass: var(--asp-tab-pass, rgba(255, 244, 214, 0.2));
-  --tab-violet: var(--asp-tab-violet, rgba(143, 123, 224, 0.5));
-  --tab-edge: var(--asp-tab-edge, #d9b76a);
-  --tab-btn: var(--asp-tab-btn, color-mix(in srgb, var(--tab-lilac) 14%, var(--tab-theirs)));
-  --tab-btn-lit: var(--asp-tab-btn-lit, color-mix(in srgb, var(--tab-lilac) 28%, var(--tab-theirs)));
-  --tab-btn-ink: var(--asp-tab-btn-ink, var(--tab-ink));
-
   /* Advanced: what is chosen. */
   --adv-lit: color-mix(in srgb, var(--asp-gold) 18%, var(--asp-card));
   --adv-lit-edge: var(--asp-gold);
@@ -46,9 +25,10 @@
   --adv-show: var(--asp-ink-strong);
   --adv-show-ink: var(--asp-paper);
 }
-/* By day the ācāryas' page has its own paper, so that nobody mistakes one page
-   for the other. */
+/* By day the ācāryas' page has its own paper and a lavender scene, where his is
+   golden, so that nobody mistakes one page for the other. */
 :root:not(.dark) .asp-adv-page {
+  --asp-scene: #f7f4fc;
   --asp-paper: #f7f4fc;
   --asp-card: #fffefd;
   --asp-line: #e3dcf0;
@@ -62,207 +42,145 @@
   --adv-show-ink: #ffffff;
 }
 
-/* ═════════════════════════ 1 · THE WIDE TAB ═════════════════════════ */
+/* ═════════════════════════ 1 · FACES: WHOSE WORDS ARE SHOWN ═════════════════════════ */
 
-.asp-tabs {
-  margin: 38px auto 0;
-  width: 100%;
-  max-width: 1000px;
-  height: 214px;
+.asp-who {
+  margin: 30px auto 0;
+  max-width: 720px;
   display: grid;
-  gap: 3px;
-  padding: 2px;
-  overflow: hidden;
-  border-radius: 28px;
-  background: linear-gradient(120deg, #e8cf8f, #8a6a2a 30%, rgba(217, 183, 106, 0.35) 52%, #8f7be0 82%, #51409a);
-  text-align: left;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
 }
-.asp-answer-head .asp-tabs.asp-rise { animation-delay: 220ms; }
-.asp-tabs[data-showing="prabhupada"] {
-  grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
-  box-shadow: 0 26px 80px var(--tab-shadow), 0 0 70px rgba(217, 183, 106, 0.16);
-}
-.asp-tabs[data-showing="acharyas"] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
-  box-shadow: 0 26px 80px var(--tab-shadow), 0 0 70px rgba(143, 123, 224, 0.2);
-}
-.asp-tab {
+.asp-answer-head .asp-who.asp-rise { animation-delay: 220ms; }
+.asp-who-side {
   position: relative;
-  overflow: hidden;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 24px 36px;
-  color: var(--tab-ink);
+  align-items: center;
+  color: var(--asp-scene-ink);
   text-decoration: none;
 }
-a.asp-tab { padding: 22px 28px; }
-a.asp-tab:hover { color: var(--tab-ink); }
-.asp-tab-his { background: var(--tab-his); border-radius: 26px 0 0 26px; }
-.asp-tab-theirs { background: var(--tab-theirs); border-radius: 0 26px 26px 0; }
-.asp-page a.asp-tab:focus-visible { outline: 3px solid var(--tab-lilac); outline-offset: -6px; }
+.asp-page a.asp-who-side:focus-visible { outline-offset: 6px; border-radius: 20px; }
 
-.asp-tab-lit { transition: opacity 500ms ease; }
-a.asp-tab .asp-tab-photo { opacity: 0.62; }
-a.asp-tab .asp-tab-glow { opacity: 0.7; }
-a.asp-tab .asp-tab-arches { opacity: 0.92; }
-a.asp-tab:hover .asp-tab-lit { opacity: 1; }
+.asp-who-faces { height: 104px; display: flex; align-items: center; }
+.asp-face {
+  flex: none;
+  position: relative;
+  display: block;
+  width: 104px;
+  height: 104px;
+  padding: 4px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #fbeec6 0%, #d9b76a 38%, #8a6a2a 68%, #e8cf8f 100%);
+  box-shadow: 0 6px 18px var(--asp-scene-shadow);
+}
+.asp-face img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #f6ead0; }
+/* Three ācāryas, the first one in front. */
+.asp-face:not(:only-child) {
+  width: 78px;
+  height: 78px;
+  padding: 3px;
+  background: linear-gradient(140deg, #efe8ff 0%, #b8a6ea 42%, #6b57c9 72%, #d9cff7 100%);
+}
+.asp-face:first-child { z-index: 3; }
+.asp-face:nth-child(2) { z-index: 2; }
+.asp-face + .asp-face { margin-left: -24px; }
 
-/* The picture fades into the colour of its own half. */
-.asp-tab-photo {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 310px;
-  -webkit-mask-image: var(--tab-mask);
-  mask-image: var(--tab-mask);
-}
-a.asp-tab .asp-tab-photo { width: 168px; }
-.asp-tab-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 13%; }
-.asp-tab-shade {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 60% 120% at 12% 100%, rgba(217, 183, 106, 0.3), rgba(217, 183, 106, 0) 70%),
-    linear-gradient(90deg, var(--tab-veil) 0%, transparent 60%);
-}
-a.asp-tab .asp-tab-shade { opacity: 0.7; }
-.asp-tab-glow {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 70% 130% at 85% 20%, var(--tab-violet), rgba(143, 123, 224, 0) 70%),
-    radial-gradient(ellipse 50% 90% at 5% 110%, rgba(217, 183, 106, 0.16), rgba(217, 183, 106, 0) 70%);
-}
-/* One soft light crosses the half that is showing, once. */
-@keyframes asp-tab-pass {
-  from { transform: translate3d(-120%, 0, 0); }
-  to { transform: translate3d(420%, 0, 0); }
-}
-.asp-tab-pass {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 26%;
-  background: linear-gradient(100deg, rgba(255, 244, 214, 0), var(--tab-pass), rgba(255, 244, 214, 0));
-  animation: asp-tab-pass 2.6s cubic-bezier(0.45, 0, 0.25, 1) 0.7s both;
-}
-
-.asp-tab-arches { position: absolute; right: 22px; top: 0; bottom: 0; display: flex; align-items: center; gap: 12px; }
-a.asp-tab .asp-tab-arches { gap: 8px; }
-.asp-arch { display: flex; flex-direction: column; align-items: center; width: 72px; }
-a.asp-tab .asp-arch { width: 62px; }
-.asp-arch svg { display: block; width: 100%; height: auto; }
-.asp-arch-edge { fill: none; stroke: var(--tab-edge); stroke-width: 1.6; }
-.asp-arch-line { fill: none; stroke: #e8cf8f; stroke-opacity: 0.3; }
-.asp-arch-name { margin-top: 7px; font-size: 12px; line-height: 1.25; text-align: center; color: var(--tab-soft); }
-
-.asp-tab-text { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
-.asp-tab-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: var(--tab-gold);
-}
-.asp-tab-dot { width: 7px; height: 7px; border-radius: 9999px; background: currentColor; box-shadow: 0 0 12px 2px rgba(232, 207, 143, 0.7); }
-.asp-tab-name {
-  margin-top: 8px;
+.asp-who-name {
+  position: relative;
+  margin-top: 14px;
+  padding-bottom: 12px;
   font-family: var(--asp-serif);
   font-weight: 600;
-  font-size: 46px;
-  line-height: 1.02;
+  font-size: 32px;
+  line-height: 1.15;
   letter-spacing: -0.01em;
-  text-shadow: 0 0 16px var(--tab-his), 0 0 5px var(--tab-his);
-}
-a.asp-tab .asp-tab-name { font-size: 32px; }
-.asp-tab-theirs .asp-tab-name { font-size: 38px; line-height: 1.04; text-shadow: 0 0 16px var(--tab-theirs); }
-a.asp-tab-theirs .asp-tab-name { font-size: 29px; }
-.asp-tab-sub { margin-top: 10px; font-size: 15px; color: var(--tab-soft); }
-.asp-tab-btn {
-  margin-top: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  padding: 0 18px;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--tab-lilac) 60%, transparent);
-  background: var(--tab-btn);
-  color: var(--tab-btn-ink);
-  font-size: 14.5px;
-  font-weight: 500;
   white-space: nowrap;
-  transition: background 160ms;
 }
-.asp-tab-his .asp-tab-btn {
-  border-color: color-mix(in srgb, var(--tab-gold) 65%, transparent);
-  background: color-mix(in srgb, var(--tab-gold) 14%, var(--tab-his));
-  color: var(--tab-ink);
+.asp-who-name::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 150px;
+  height: 2px;
+  margin-left: -75px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--who-line) 22%, var(--who-line) 78%, transparent);
 }
-a.asp-tab-theirs:hover .asp-tab-btn { background: var(--tab-btn-lit); }
-a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold) 28%, var(--tab-his)); }
+.asp-who { --who-line: var(--asp-gold-deep); --who-light: rgba(255, 226, 150, 0.55); }
+.asp-who[data-showing="acharyas"] { --who-line: #6b57c9; --who-light: rgba(190, 170, 255, 0.5); }
+.dark .asp-who { --who-line: #d9b76a; --who-light: rgba(217, 183, 106, 0.2); }
+.dark .asp-who[data-showing="acharyas"] { --who-line: #a78bfa; --who-light: rgba(143, 123, 224, 0.26); }
 
-/* Room for the names comes first; the pictures leave one by one. */
-@media (max-width: 1100px) {
-  .asp-tab-his .asp-tab-name { font-size: 42px; }
-  a.asp-tab-his .asp-tab-name { font-size: 30px; }
-  a.asp-tab .asp-arch:nth-child(3) { display: none; }
+/* A still light behind the one that is showing. */
+.asp-who-side[aria-current]::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 52px;
+  width: 520px;
+  height: 340px;
+  margin: -170px 0 0 -260px;
+  background: radial-gradient(closest-side, var(--who-light), transparent);
+  pointer-events: none;
 }
-@media (max-width: 960px) {
-  .asp-tab-his .asp-tab-name { font-size: 36px; }
-  a.asp-tab-his .asp-tab-name { font-size: 27px; }
-  .asp-tab-photo { width: 236px; }
-  .asp-arch:nth-child(4),
-  a.asp-tab .asp-arch:nth-child(2) { display: none; }
-}
-@media (max-width: 860px) {
-  .asp-arch:nth-child(3) { display: none; }
-}
+
+/* The other one is quieter, until it is looked at. */
+a.asp-who-side .asp-who-faces { opacity: 0.62; transition: opacity 500ms ease; }
+a.asp-who-side:hover .asp-who-faces,
+a.asp-who-side:focus-visible .asp-who-faces { opacity: 1; }
+a.asp-who-side .asp-who-name { color: var(--asp-scene-muted); transition: color 300ms ease; }
+a.asp-who-side:hover .asp-who-name { color: var(--asp-scene-ink); }
+a.asp-who-side .asp-who-name::after { display: none; }
+
 @media (max-width: 767px) {
-  .asp-tabs { margin-top: 18px; height: 136px; border-radius: 20px; }
-  .asp-tabs[data-showing="prabhupada"] { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); box-shadow: 0 14px 44px var(--tab-shadow); }
-  .asp-tabs[data-showing="acharyas"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr); box-shadow: 0 14px 44px var(--tab-shadow); }
-  .asp-tab,
-  a.asp-tab { padding: 12px 8px 12px 14px; }
-  .asp-tab-his { border-radius: 18px 0 0 18px; }
-  .asp-tab-theirs { border-radius: 0 18px 18px 0; }
-  .asp-tab-photo { width: 92px; }
-  a.asp-tab .asp-tab-photo { width: 66px; }
-  .asp-tab-photo img { object-position: 38% 9%; }
-  .asp-tab-arches { right: 10px; }
-  a.asp-tab .asp-tab-arches { align-items: flex-start; padding-top: 14px; }
-  .asp-arch { width: 46px; }
-  a.asp-tab .asp-arch { width: 33px; }
-  .asp-arch:nth-child(n + 2),
-  .asp-arch-name { display: none; }
-  .asp-tab-kicker { gap: 6px; font-size: 10px; letter-spacing: 0.08em; }
-  .asp-tab-name,
-  .asp-tab-his .asp-tab-name { margin-top: 5px; font-size: 23px; }
-  .asp-tab-theirs .asp-tab-name { font-size: 22px; }
-  a.asp-tab .asp-tab-name { font-size: 18px; }
-  .asp-tab-sub { margin-top: 6px; font-size: 12.5px; }
-  .asp-tab-btn { margin-top: 10px; gap: 6px; min-height: 32px; padding: 0 12px; font-size: 12.5px; }
-  .asp-tab-btn svg { width: 14px; height: 14px; }
+  .asp-who { margin-top: 18px; gap: 6px; }
+  .asp-who-faces { height: 66px; }
+  .asp-face { width: 66px; height: 66px; padding: 3px; }
+  .asp-face:not(:only-child) { width: 50px; height: 50px; padding: 2px; }
+  .asp-face + .asp-face { margin-left: -16px; }
+  .asp-who-name { margin-top: 8px; padding-bottom: 8px; font-size: clamp(17px, 5.1vw, 21px); }
+  .asp-who-name::after { width: 84px; margin-left: -42px; }
+  .asp-who-side[aria-current]::before { top: 33px; width: 300px; height: 220px; margin: -110px 0 0 -150px; }
 }
-/* The answer's band is drawn closer around the tab than it was without one.
-   The page below keeps its first card's negative margin to itself. */
-.asp-answer-main { display: flow-root; }
-.asp-answer-head:has(.asp-tabs) { padding-top: 48px; padding-bottom: 10px; }
-.asp-answer-head:has(.asp-tabs) .asp-answer-q { max-width: 30ch; font-size: 76px; text-wrap: balance; }
-.asp-answer-head:has(.asp-tabs) ~ .asp-answer-fade { height: 170px; }
+
+/* A press on a face: the browser fades one head into the other. The words below
+   go first and the new ones follow, so that two texts never lie over each other.
+   The page that comes does not raise its head again, so nothing moves. */
+html[data-still] .asp-answer-head .asp-rise { animation: none; }
+.asp-dark:has(.asp-who) { view-transition-name: asp-head; }
+/* The logo is the same on both pages, so only the arriving one is shown and it does
+   not fade: Chrome's picture of the page that leaves often lacks the logo's face
+   (measured, every second time), and the face would blink. */
+.asp-dark:has(.asp-who) .asp-brand { view-transition-name: asp-brand; }
+::view-transition-old(asp-brand) { display: none; }
+::view-transition-group(asp-brand),
+::view-transition-new(asp-brand) { animation: none; }
+::view-transition { background: var(--surface); }
+::view-transition-group(asp-head) { animation: none; }
+::view-transition-old(asp-head),
+::view-transition-new(asp-head) { animation-duration: 500ms; }
+::view-transition-old(root) { animation-duration: 160ms; }
+::view-transition-new(root) { animation-duration: 340ms; animation-delay: 160ms; }
+
+/* The band is drawn close around the faces, so that the first words stand on the
+   first screen. Its colour runs out behind them. */
+.asp-answer-head:has(.asp-who) { padding-top: 48px; padding-bottom: 38px; }
+.asp-answer-head:has(.asp-who) .asp-answer-q { position: relative; z-index: 1; max-width: 30ch; font-size: 76px; text-wrap: balance; }
+.asp-answer-head:has(.asp-who) ~ .asp-answer-fade,
+.asp-adv-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; }
+/* Nothing was missing from the search: no empty room for a warning. */
+.asp-answer-warning:empty { display: none; }
 @media (max-width: 880px) {
-  .asp-answer-head:has(.asp-tabs) .asp-answer-q { font-size: 44px; }
+  .asp-answer-head:has(.asp-who) .asp-answer-q { font-size: 44px; }
 }
 @media (max-width: 767px) {
-  .asp-answer-head:has(.asp-tabs) { padding: 14px 16px 8px; }
-  .asp-answer-head:has(.asp-tabs) .asp-answer-q { font-size: 38px; }
-  .asp-answer-head:has(.asp-tabs) ~ .asp-answer-fade { height: 48px; }
+  .asp-answer-head:has(.asp-who) { padding: 14px 16px 20px; }
+  .asp-answer-head:has(.asp-who) .asp-answer-q { font-size: 38px; }
+  .asp-answer-head:has(.asp-who) ~ .asp-answer-fade,
+  .asp-adv-fade { height: 90px; }
 }
 
 .asp-credits { margin: 40px auto 0; max-width: 72ch; text-align: center; font-size: 12.5px; line-height: 1.7; color: var(--asp-muted); }
@@ -271,28 +189,13 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
 /* ═════════════════════════ 2 · THE ADVANCED PAGE ═════════════════════════ */
 
 .asp-adv-page { background: var(--asp-paper); }
-.asp-adv-top { background: var(--adv-band); }
+.asp-adv-top { background: var(--asp-scene); }
 .dark .asp-dark.asp-adv-top .asp-grain { opacity: 0.08; }
 .asp-adv-glow-a,
 .asp-adv-glow-b { position: absolute; border-radius: 50%; pointer-events: none; animation-duration: 26s; }
 .asp-adv-glow-a { right: -15%; top: -60%; width: 1000px; height: 1000px; background: radial-gradient(circle, rgba(167, 139, 250, 0.26) 0%, rgba(167, 139, 250, 0) 60%); }
 .asp-adv-glow-b { left: -20%; bottom: -80%; width: 900px; height: 900px; background: radial-gradient(circle, rgba(217, 183, 106, 0.16) 0%, rgba(217, 183, 106, 0) 60%); animation-delay: -13s; }
-.asp-adv-back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 9999px;
-  border: 1px solid var(--asp-scene-line, #3a3547);
-  font-size: 14px;
-  color: var(--tab-ink);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.asp-adv-back:hover { color: var(--tab-ink); background: var(--asp-scene-fill, rgba(255, 248, 232, 0.12)); }
 .asp-adv-fade {
-  position: relative;
-  height: 150px;
   background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--asp-paper) 34%, transparent) 40%, color-mix(in srgb, var(--asp-paper) 80%, transparent) 74%, var(--asp-paper) 100%);
 }
 .asp-adv-main { position: relative; padding-bottom: 100px; background: var(--asp-paper); }
@@ -483,8 +386,6 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
   .asp-acard { padding: 26px 20px; }
 }
 @media (max-width: 767px) {
-  .asp-adv-back { width: 44px; justify-content: center; padding: 0; border-color: transparent; font-size: 18px; }
-  .asp-adv-fade { height: 60px; }
   .asp-adv-main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: 72px; }
 
   .asp-filters-wide { display: none; }
@@ -615,6 +516,3 @@ a.asp-tab-his:hover .asp-tab-btn { background: color-mix(in srgb, var(--tab-gold
   .asp-advcard-link { margin-top: 18px; display: flex; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .asp-tab-pass { display: none; }
-}
