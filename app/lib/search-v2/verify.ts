@@ -5,7 +5,7 @@
  * and as the paragraphs (or the verse) it was made from. Just before a page is
  * sent, every passage of the main list is read afresh and its words are compared
  * with those source paragraphs. A passage that is not word for word the same is
- * not shown, and the page says how many were left out.
+ * not shown. The answer counts it (droppedBlocks) and the server log names it.
  *
  * The comparison forgives only what does not change a word: spaces, and the
  * shape of quotes and dashes (17-verbatim-validator.ts).

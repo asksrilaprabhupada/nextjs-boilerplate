@@ -76,7 +76,7 @@ The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number i
 3. **Join** (`fusion.ts`): one weighted reciprocal-rank pass, K = 60. The visitor's own words weigh most; what several searches find rises.
 4. **Read and judge**: the best 150 are read in full, fragments under 60 characters and real duplicates are dropped (`dedup.ts`), and ONE Cohere call orders the whole pool against the visitor's own question (`rerank.ts`).
 5. **Choose** (`select.ts`): the first 20 are shown in full, every other passage goes to Dig Deeper in the same order. One verse makes one card. A letter without a receiver or a date is left out, because unframed it reads as a rule for everyone.
-6. **Check** (`verify.ts`): every passage shown in full is read a second time, paragraph by paragraph, and compared word for word. A passage that differs is dropped and counted in `droppedBlocks`.
+6. **Check** (`verify.ts`): every passage shown in full is read a second time, paragraph by paragraph, and compared word for word. A passage that differs is dropped and counted in `droppedBlocks`. That alone does not make the answer `degraded`: nothing of the search failed, and asking again changes nothing.
 
 **Whose words.** The default search asks for the shelf `prabhupada`: only pieces in which Śrīla Prabhupāda himself writes or speaks. Purports by his disciples (from SB 10.14 on) are not in it; a verse opened by its reference names its real writer. In talks, a paragraph spoken by someone else carries that person's name, and an uncertain speaker is called uncertain. Nothing unlabelled is ever assumed to be his. The previous ācāryas are the separate shelf `acharyas`; the two are never mixed in one search.
 

@@ -82,7 +82,7 @@ export interface SearchResults {
   /** passages.length + additionalCount. */
   totalResults: number;
   queryTerms?: string[];
-  /** Passages left out because their words did not match their source. */
+  /** Passages left out because their words did not match their source. This alone does not make an answer `degraded`. */
   droppedBlocks?: number;
 
   /* ── integrity ── */
