@@ -20,9 +20,12 @@
  * request id, never "no passages found". A search that lost one of its parts
  * says so in `degraded` and `degradedSources`.
  *
- * Nothing about a visitor is stored: no question, no answer. The only things kept
- * are the library's own lists, for an hour: the ācāryas' books and the tags. The
- * server log holds one line of numbers per search, without the question.
+ * WHAT IS KEPT. After the visitor has the answer, the question and the exact
+ * answer go to the visit book (app/lib/42-keep-answers.ts), so that the owner can
+ * review them, for 12 months; nothing about who asked goes with it. The search
+ * never waits for it and works the same without it. Beside that only the library's own
+ * lists are kept, for an hour: the ācāryas' books and the tags. The server log
+ * holds one line of numbers per search, without the question.
  */
 import { unstable_cache } from "next/cache";
 import { NextRequest } from "next/server";
@@ -46,6 +49,7 @@ import { loadTags } from "@/app/lib/search-v2/understand";
 import { SEARCH_PROGRESS_LABELS } from "@/app/lib/24-search-progress";
 import { SEARCH_STAGE_PERCENT } from "@/app/lib/25-search-stage-events";
 import { readFilterChoice } from "@/app/lib/33-advanced-address";
+import { answerKeeper } from "@/app/lib/42-keep-answers";
 import type { SearchResults, SearchStageKey } from "@/app/lib/types/01-search";
 import { NO_CHOICE, type FilterChoice } from "@/app/lib/types/02-advanced";
 
@@ -282,7 +286,12 @@ async function warmUp(requestId: string): Promise<Response> {
 export async function GET(request: NextRequest) {
   const { rawQuery, wantStream, both, filters } = parseSearchRequestUrl(request.url);
   const requestId = newRequestId();
+  const askedShelf = filters ? "acharyas" : "prabhupada";
   if (rawQuery === null && new URL(request.url).searchParams.get("warm") === "1") return warmUp(requestId);
+  const keeper = answerKeeper({
+    headers: request.headers, requestId, rawQuery, filters,
+    tags: async () => loadTags(getLibraryDoor(), requestId, keptTagList),
+  });
 
   if (!wantStream) {
     const headers = {
@@ -290,11 +299,16 @@ export async function GET(request: NextRequest) {
       "Cache-Control": "no-store",
     };
     try {
-      const json = await search(checkedQuery(rawQuery, requestId), filters, requestId);
+      const shared = keeper.watch(sharedWork({ tagRows: keptTagList }));
+      const json = await search(checkedQuery(rawQuery, requestId), filters, requestId, undefined, shared);
+      keeper.answered(askedShelf, json);
       return new Response(json, { status: 200, headers });
     } catch (err) {
       const { status, body } = failureResponseBody(err, requestId);
+      keeper.failed(askedShelf, status, body.code);
       return new Response(JSON.stringify(body), { status, headers });
+    } finally {
+      keeper.close();
     }
   }
 
@@ -326,12 +340,18 @@ export async function GET(request: NextRequest) {
 
       // The status code is spent once streaming began, so a failure travels as
       // its own event — never as a made-up empty `result`.
-      const answer = async (work: Promise<string>, event: string, failure: string): Promise<boolean> => {
+      const answer = async (
+        work: Promise<string>, shelf: "prabhupada" | "acharyas", event: string, failure: string,
+      ): Promise<boolean> => {
         try {
-          sendSerialized(event, await work);
+          const json = await work;
+          sendSerialized(event, json);
+          keeper.answered(shelf, json);
           return true;
         } catch (err) {
-          send(failure, failureResponseBody(err, requestId).body);
+          const { status, body } = failureResponseBody(err, requestId);
+          send(failure, body);
+          keeper.failed(shelf, status, body.code);
           return false;
         }
       };
@@ -344,11 +364,11 @@ export async function GET(request: NextRequest) {
           send("failure", failureResponseBody(err, requestId).body);
           return;
         }
-        const shared = sharedWork({ tagRows: keptTagList });
+        const shared = keeper.watch(sharedWork({ tagRows: keptTagList }));
         const [main] = await Promise.all([
-          answer(search(query, filters, requestId, onStage, shared), "result", "failure"),
+          answer(search(query, filters, requestId, onStage, shared), askedShelf, "result", "failure"),
           both
-            ? answer(search(query, NO_CHOICE, requestId, undefined, shared), "acharyas", "acharyas_failure")
+            ? answer(search(query, NO_CHOICE, requestId, undefined, shared), "acharyas", "acharyas", "acharyas_failure")
             : null,
         ]);
         // The explicit end: the client closes on it, so the browser never
@@ -357,6 +377,7 @@ export async function GET(request: NextRequest) {
       } finally {
         clearInterval(heartbeat);
         closed = true;
+        keeper.close();
         try { controller.close(); } catch { /* already closed */ }
       }
     },

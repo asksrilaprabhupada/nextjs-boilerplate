@@ -9,13 +9,21 @@
  */
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CitationPill } from "./04-citation-bar";
 import { buildFoldPreviewHtml, buildSectionText, highlightParagraphsHtml } from "@/app/lib/10-passage-fold";
 import { buildAcharyaCopyText } from "@/app/lib/23-passage-copy";
 import type { AdvancedPassage } from "@/app/lib/types/02-advanced";
 
-export default function AcharyaCard({ p, index, queryTerms }: { p: AdvancedPassage; index: number; queryTerms: string[] }) {
+interface Props {
+  p: AdvancedPassage;
+  index: number;
+  queryTerms: string[];
+  /** Only on /review: what stands below the passage. */
+  under?: ReactNode;
+}
+
+export default function AcharyaCard({ p, index, queryTerms, under }: Props) {
   const [open, setOpen] = useState(false);
   const more = p.parts.length > 1;
   const whole = (text: string) => highlightParagraphsHtml(buildSectionText(text), undefined, queryTerms, "prose");
@@ -63,6 +71,7 @@ export default function AcharyaCard({ p, index, queryTerms }: { p: AdvancedPassa
         } : null}
         copy={buildAcharyaCopyText(p, shown)}
       />
+      {under}
     </article>
   );
 }

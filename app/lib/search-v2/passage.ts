@@ -13,10 +13,7 @@
  */
 import { describe } from "@/app/lib/search-v2/acharyas";
 import type { Piece, PieceParagraph } from "@/app/lib/search-v2/library";
-import {
-  transcriptSpeakerDisplay,
-  UNIDENTIFIED_SPEAKER_NOTICE,
-} from "@/app/lib/21-transcript-attribution";
+import { UNIDENTIFIED_SPEAKER_NOTICE } from "@/app/lib/21-transcript-attribution";
 
 export type PassageType = "verse" | "purport" | "book" | "lecture" | "letter";
 
@@ -212,7 +209,8 @@ export function labelOf(piece: Piece): string {
         return [
           talkKind(piece),
           [piece.part_place, yearOf(piece.part_date)].filter(Boolean).join(", "),
-          transcriptSpeakerDisplay(speakersOf(piece).names.join(" · ")),
+          // The names alone: the colon belongs before spoken words, not in a label.
+          speakersOf(piece).names.map((name) => name.replace(/[\s:：]+$/u, "")).join(" · "),
         ];
       case "letter":
         return ["Letter", piece.part_sent_to ? `to ${piece.part_sent_to}` : "", yearOf(piece.part_date)];

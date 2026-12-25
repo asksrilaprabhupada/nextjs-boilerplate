@@ -20,7 +20,7 @@ describe("labels", () => {
     expect(labelOf(piece())).toBe(
       "The Nectar of Devotion · Chapter 11: Aspects of Transcendental Service · Śrīla Prabhupāda",
     );
-    expect(labelOf(talk())).toBe("Lecture · Los Angeles, 1974 · Śrīla Prabhupāda:");
+    expect(labelOf(talk())).toBe("Lecture · Los Angeles, 1974 · Śrīla Prabhupāda");
     expect(labelOf(letter())).toBe("Letter · to Someone · 1970");
   });
 

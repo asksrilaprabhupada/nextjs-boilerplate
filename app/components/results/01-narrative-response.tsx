@@ -24,6 +24,10 @@
  * on a computer, five on a phone (app/advanced.css). Nothing is left out of the
  * page: what is folded away is said in the button, and a passage keeps its place
  * in the order of the whole answer whatever is chosen.
+ *
+ * The owner's private page /review prints a stored answer with this same
+ * component, so the owner sees what the visitor saw. There, and only there,
+ * `under` puts something below each passage.
  */
 "use client";
 
@@ -85,7 +89,7 @@ const SOURCE_TABS: readonly { source: DigSource | null; name: string }[] = [
   { source: "letter", name: "Letters" },
 ];
 
-function PassageCard({ p, index, queryTerms, hidden }: { p: SearchPassage; index: number; queryTerms: string[]; hidden: boolean }) {
+function PassageCard({ p, index, queryTerms, hidden, under }: { p: SearchPassage; index: number; queryTerms: string[]; hidden: boolean; under?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const lead = index === 0;
   const n = String(index + 1).padStart(2, "0");
@@ -152,6 +156,7 @@ function PassageCard({ p, index, queryTerms, hidden }: { p: SearchPassage; index
         </p>
       )}
       <CitationBar passage={p} copyText={fullTextFor(p)} glint={lead} />
+      {under}
     </article>
   );
 }
@@ -163,6 +168,8 @@ interface Props {
   onSearch: (q: string) => void;
   /** Opens the Dig Deeper screen, optionally on one source. */
   onOpenDigDeeper: (source?: DigSource) => void;
+  /** Only on /review: what stands below a passage, by its place in the answer. */
+  under?: (index: number) => ReactNode;
 }
 
 /** "Show the other 13 passages", for one width of the screen. */
@@ -171,7 +178,7 @@ function OtherPassages({ total, shown, className }: { total: number; shown: numb
   return <span className={className}>Show the other {others === 1 ? "passage" : `${others} passages`}</span>;
 }
 
-export default function NarrativeResponse({ results, view, onView, onSearch, onOpenDigDeeper }: Props) {
+export default function NarrativeResponse({ results, view, onView, onSearch, onOpenDigDeeper, under }: Props) {
   const passages = results.passages || [];
   const queryTerms = results.queryTerms || [];
   const additional = results.additional || [];
@@ -251,6 +258,7 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
                   index={i}
                   queryTerms={queryTerms}
                   hidden={view.source !== null && sourceOf(p.type) !== view.source}
+                  under={under?.(i)}
                 />
               ))}
             </div>
