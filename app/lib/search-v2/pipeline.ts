@@ -16,12 +16,13 @@
  * from the library, read twice and compared (verify.ts).
  */
 import { extractQueryTerms } from "@/app/lib/10-passage-fold";
+import { commentaryPlaces, sourceKey } from "@/app/lib/search-v2/acharyas";
 import { geminiQueryPlannerModel, SEARCH_CONFIG, searchPipelineVersion } from "@/app/lib/search-v2/config";
 import { dedupeCandidates } from "@/app/lib/search-v2/dedup";
 import { fuse } from "@/app/lib/search-v2/fusion";
-import { findVerse, readPieces, type Shelf } from "@/app/lib/search-v2/library";
+import { findCommentaries, findVerse, readPieces, type Shelf } from "@/app/lib/search-v2/library";
 import { candidateFrom, type Candidate } from "@/app/lib/search-v2/passage";
-import { verseAddressesIn } from "@/app/lib/search-v2/reference";
+import { verseAddressesIn, type VerseAddress } from "@/app/lib/search-v2/reference";
 import {
   rerankUnified,
   type RankedCandidate,
@@ -29,8 +30,8 @@ import {
   type RerankOutcome,
 } from "@/app/lib/search-v2/rerank";
 import { retrieve } from "@/app/lib/search-v2/retrieval";
-import { DegradationLog, type DegradedStage, type RpcCapableClient } from "@/app/lib/search-v2/rpc";
-import { selectPassages } from "@/app/lib/search-v2/select";
+import { DegradationLog, type DegradedStage, type RpcCapableClient, type RpcContext } from "@/app/lib/search-v2/rpc";
+import { selectEverything, selectPassages } from "@/app/lib/search-v2/select";
 import { makeSnippet } from "@/app/lib/search-v2/snippet";
 import { understandQuestion, type UnderstandInput, type Understanding } from "@/app/lib/search-v2/understand";
 import { readAndVerify, type VerifiedPassage } from "@/app/lib/search-v2/verify";
@@ -65,6 +66,8 @@ export interface SearchTelemetry {
   requestId: string;
   pipelineVersion: string;
   shelf: Shelf;
+  /** Sources the search was kept to; null for the whole shelf. */
+  sources: number | null;
   questionLength: number;
   /** Whether the spelling was changed, and which tags were picked. */
   corrected: boolean;
@@ -84,7 +87,7 @@ export interface SearchTelemetry {
   additional: number;
   shownInside: number;
   unlabellable: number;
-  namedVerses: number;
+  namedPieces: number;
   notVerbatim: number;
   degradedStages: DegradedStage[];
   failedLanes: DegradedSource[];
@@ -112,6 +115,8 @@ export interface PipelineInput {
   query: string;
   requestId: string;
   shelf?: Shelf;
+  /** Keeps the search to some sources of the shelf (Advanced and its filters). */
+  onlyFrom?: string[];
   onStage?: OnPipelineStage;
   /** Test seams. Production leaves them out. */
   understand?: (input: UnderstandInput) => Promise<Understanding>;
@@ -122,12 +127,33 @@ export interface PipelineInput {
 /** Shorter than this is a stray heading or a greeting, not a teaching. */
 const JUNK_FLOOR_CHARS = 60;
 
+/** Pieces of commentary that a named verse may put first. */
+const PINNED_MAX = 90;
+
+/**
+ * What stands first when the visitor names a verse: on Śrīla Prabhupāda's shelf
+ * the verse itself, on the ācāryas' shelf what they wrote about it.
+ */
+async function namedPieces(
+  db: RpcCapableClient,
+  shelf: Shelf,
+  { place, verse }: VerseAddress,
+  ctx: RpcContext,
+): Promise<string[]> {
+  if (shelf === "prabhupada") {
+    const found = await findVerse(db, place, verse, ctx);
+    return found ? [found.id] : [];
+  }
+  const places = commentaryPlaces(place);
+  return places.length > 0 ? findCommentaries(db, places, verse, ctx) : [];
+}
+
 function isJunk(c: Candidate): boolean {
   return !c.pinned && c.source_type !== "verse" && c.retrieval_text.trim().length < JUNK_FLOOR_CHARS;
 }
 
 export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput> {
-  const { db, query, requestId, onStage } = input;
+  const { db, query, requestId, onlyFrom, onStage } = input;
   const shelf = input.shelf ?? "prabhupada";
   const degraded = new DegradationLog(requestId);
   const started = performance.now();
@@ -149,25 +175,19 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
       return u;
     });
 
-  // A named verse is Śrīla Prabhupāda's edition, so it belongs to his shelf only.
-  const named = shelf === "prabhupada" ? verseAddressesIn(query) : [];
-  const pinnedIds = Promise.all(named.map(async (address) => {
+  const pinnedIds = Promise.all(verseAddressesIn(query).map(async (address) => {
     try {
-      const verse = await findVerse(db, address.place, address.verse, {
-        stage: "retrieval:named_verse",
-        requestId,
-      });
-      return verse?.id ?? null;
+      return await namedPieces(db, shelf, address, { stage: "retrieval:named_verse", requestId });
     } catch (err) {
       // The searches may still find the verse; the page says something was missing.
-      degraded.record("retrieval:named_verse", "find_verse", err);
-      return null;
+      degraded.record("retrieval:named_verse", shelf === "prabhupada" ? "find_verse" : "find_commentaries", err);
+      return [];
     }
-  })).then((ids) => ids.filter((id): id is string => id !== null));
+  })).then((ids) => ids.flat().slice(0, PINNED_MAX));
 
   const [found, pinned] = await timed("retrieving", () =>
     Promise.all([
-      retrieve({ db, question: query, shelf, understanding, requestId, degraded, embed: input.embed }),
+      retrieve({ db, question: query, scope: { shelf, onlyFrom }, understanding, requestId, degraded, embed: input.embed }),
       pinnedIds,
     ]));
   const understood = found.understanding;
@@ -184,9 +204,11 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
   const poolIds = [...new Set([...pinned, ...joined.slice(0, SEARCH_CONFIG.pool).map((p) => p.id)])];
   const pieces = await timed("reading", () =>
     readPieces(db, poolIds, false, { stage: "reading", requestId }));
+  const allowed = onlyFrom ? new Set(onlyFrom) : null;
   const candidates = poolIds.flatMap((id) => {
     const piece = pieces.get(id);
-    return piece ? [candidateFrom(piece, points.get(id) ?? 0, pinned.includes(id))] : [];
+    // A verse opened by its name obeys the filters like everything else.
+    return piece && (!allowed || allowed.has(sourceKey(piece))) ? [candidateFrom(piece, points.get(id) ?? 0, pinned.includes(id))] : [];
   });
   const readable = candidates.filter((c) => !isJunk(c));
   const deduped = dedupeCandidates(readable);
@@ -201,7 +223,7 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
 
   // ── choose, then read once more and compare ──
   onStage?.("selecting", { found: deduped.candidates.length });
-  const selection = selectPassages(rerank.ranked);
+  const selection = (shelf === "prabhupada" ? selectPassages : selectEverything)(rerank.ranked);
   onStage?.("verifying", { kept: selection.main.length });
   const checked = await timed("verifying", () => readAndVerify(db, selection.main, requestId));
   if (checked.dropped.length > 0) {
@@ -222,6 +244,7 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
     requestId,
     pipelineVersion: searchPipelineVersion(),
     shelf,
+    sources: onlyFrom?.length ?? null,
     questionLength: query.length,
     corrected: understood.corrected !== null,
     understandingTags: understood.understandingTags,
@@ -239,7 +262,7 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
     additional: additional.length,
     shownInside: selection.shownInside,
     unlabellable: selection.unlabellable,
-    namedVerses: pinned.length,
+    namedPieces: pinned.length,
     notVerbatim: checked.dropped.length,
     degradedStages,
     failedLanes: found.failedLanes,

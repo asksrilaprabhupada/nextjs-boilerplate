@@ -4,8 +4,8 @@
  * docs/redesign/HANDOFF.md sets rules that are easy to re-break with a later
  * edit: only real words, nothing animated through a CSS filter, no live SVG
  * grain, everything stilled by reduced motion, the extra pages hidden (307
- * home, out of the sitemap), Advanced switched off unless the deployment says
- * otherwise, and nothing from the mockups that exists only in the mockups.
+ * home, out of the sitemap), Advanced reached from an answer and nowhere else,
+ * and nothing from the mockups that exists only in the mockups.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ import { DOORWAY_DATE_KEY, DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-
 
 const ROOT = process.cwd();
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
-const CSS = read("app/redesign.css");
+const CSS = `${read("app/redesign.css")}\n${read("app/advanced.css")}`;
 
 /** Every live source file of the redesign (the retained earlier generation excluded). */
 const LIVE_FILES = [
@@ -32,12 +32,15 @@ const LIVE_FILES = [
   "app/components/cinematic/15-brand.tsx",
   "app/components/cinematic/16-doorway.tsx",
   "app/components/cinematic/17-self-typing.tsx",
-  "app/components/cinematic/18-search-in-switch.tsx",
+  "app/components/cinematic/18-books-tab.tsx",
   "app/components/cinematic/19-ask-home.tsx",
   "app/components/cinematic/20-advanced-page.tsx",
+  "app/components/cinematic/21-advanced-filters.tsx",
   "app/components/results/01-narrative-response.tsx",
   "app/components/results/03-cinematic-dig-deeper.tsx",
   "app/components/results/04-citation-bar.tsx",
+  "app/components/results/05-search-failure.tsx",
+  "app/components/results/06-acharya-card.tsx",
 ];
 
 function keyframeBodies(css: string): string[] {
@@ -106,7 +109,8 @@ describe("only transform and opacity move", () => {
   });
 
   it("stills everything under reduced motion", () => {
-    const reduced = CSS.slice(CSS.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    const css = read("app/redesign.css");
+    const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduced).toContain("animation: none !important");
     expect(reduced).toContain("transition: none !important");
     expect(reduced).toMatch(/\.asp-Lp0,\s*\.asp-Pp0 \{ opacity: 1 !important/);
@@ -145,16 +149,14 @@ describe("only real words", () => {
     );
   });
 
-  it("builds no context story and shows no placeholder Advanced passages", () => {
+  it("builds no context story and shows no placeholder passages", () => {
     const answer = read("app/components/results/01-narrative-response.tsx");
     expect(answer).not.toContain("The story that led here");
-    const advanced = read("app/components/cinematic/20-advanced-page.tsx");
-    expect(advanced).not.toContain("[translator]");
-    expect(advanced).not.toContain("asp-bar");
+    expect(read("app/components/results/06-acharya-card.tsx")).not.toContain("[translator]");
   });
 });
 
-describe("hidden pages and the Advanced switch", () => {
+describe("hidden pages and the way to Advanced", () => {
   it("sends His Journey, Features and How it works home with a temporary redirect", async () => {
     const redirects = await nextConfig.redirects!();
     expect(redirects.map((r) => r.source).sort()).toEqual(["/features", "/how-it-works", "/journey"]);
@@ -170,15 +172,11 @@ describe("hidden pages and the Advanced switch", () => {
     expect(urls.join(" ")).not.toMatch(/journey|features|how-it-works/);
   });
 
-  it("keeps Advanced off unless the deployment switches it on", async () => {
-    const previous = process.env.NEXT_PUBLIC_ADVANCED_ENABLED;
-    delete process.env.NEXT_PUBLIC_ADVANCED_ENABLED;
-    const { ADVANCED_ENABLED } = await import("@/app/lib/28-advanced-flag");
-    expect(ADVANCED_ENABLED).toBe(false);
-    if (previous !== undefined) process.env.NEXT_PUBLIC_ADVANCED_ENABLED = previous;
-    expect(read("app/components/cinematic/19-ask-home.tsx")).toContain("{ADVANCED_ENABLED && <SearchInSwitch");
-    expect(read("app/components/results/01-narrative-response.tsx")).toContain("{ADVANCED_ENABLED && (");
-    expect(read("app/advanced/page.tsx")).toContain("if (!ADVANCED_ENABLED) notFound();");
+  it("opens Advanced from an answer, not from the Ask page, and with no switch to turn on", () => {
+    expect(read("app/components/cinematic/09-search-experience.tsx")).toContain('<BooksTab showing="prabhupada"');
+    expect(read("app/components/cinematic/20-advanced-page.tsx")).toContain('<BooksTab showing="acharyas"');
+    expect(read("app/components/cinematic/19-ask-home.tsx")).not.toMatch(/advanced/i);
+    for (const file of LIVE_FILES) expect(read(file)).not.toContain("NEXT_PUBLIC_ADVANCED");
   });
 
   it("links nowhere to the hidden pages from the live UI", () => {

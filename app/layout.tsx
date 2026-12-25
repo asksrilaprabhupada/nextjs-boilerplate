@@ -11,6 +11,7 @@ import { SITE_URL } from "@/app/lib/20-site";
 import { DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
 import "./globals.css";
 import "./redesign.css";
+import "./advanced.css";
 
 /*
  * The fonts live in app/fonts, so a build never waits for another server and a

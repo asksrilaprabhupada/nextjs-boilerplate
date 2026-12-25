@@ -128,24 +128,48 @@ export default function CitationBar({
   /** The lead card's medal carries the design's slow glint. */
   glint?: boolean;
 }) {
+  const citation = citeFor(passage);
+  const text = copyText.trim();
+  return (
+    <CitationPill
+      parts={citationParts(passage)}
+      link={passage.url ? {
+        href: passage.url,
+        text: "Read in full",
+        label: `Read ${citation} in full${sourceSite(passage.url)} (opens in a new tab)`,
+      } : null}
+      copy={text ? buildPassageCopyText({
+        type: passage.type,
+        text,
+        speaker: passage.speaker,
+        speakerUnidentified: passage.speakerUnidentified,
+        citation,
+        url: passage.url,
+      }) : ""}
+      glint={glint}
+    />
+  );
+}
+
+/** The pill itself: medal and number, one link, and Copy. Also used by Advanced. */
+export function CitationPill({
+  parts,
+  link,
+  copy: payload,
+  glint = false,
+}: {
+  parts: CitationParts;
+  link: { href: string; text: string; label: string } | null;
+  /** What the clipboard receives: the words with their reference. */
+  copy: string;
+  glint?: boolean;
+}) {
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  const parts = citationParts(passage);
-  const citation = citeFor(passage);
-
   const copy = async () => {
-    const text = copyText.trim();
-    if (!text) return;
-    const payload = buildPassageCopyText({
-      type: passage.type,
-      text,
-      speaker: passage.speaker,
-      speakerUnidentified: passage.speakerUnidentified,
-      citation,
-      url: passage.url,
-    });
+    if (!payload) return;
     try {
       await navigator.clipboard.writeText(payload);
       setCopied("done");
@@ -171,17 +195,17 @@ export default function CitationBar({
               {parts.num && <span className="asp-num" aria-hidden="true">{parts.num}</span>}
               <span className="asp-sr">{parts.num ? `${parts.source} ${parts.num}` : parts.source}</span>
             </span>
-            {passage.url && (
+            {link && (
               <>
                 <span className="asp-cdiv" aria-hidden="true" />
                 <a
                   className="asp-cseg"
-                  href={passage.url}
+                  href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`Read ${citation} in full${sourceSite(passage.url)} (opens in a new tab)`}
+                  aria-label={link.label}
                 >
-                  Read in full
+                  {link.text}
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M7 17L17 7M9 7h8v8" />
                   </svg>

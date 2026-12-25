@@ -4,7 +4,7 @@
  * Asks the library for a verse by its id ("bg/2/13") or by a written reference
  * ("Bg. 2.13") and shapes it for the page. The words are passed on as stored.
  * Only Śrīla Prabhupāda's own shelf opens here; the previous ācāryas' books
- * belong to the Advanced section, which is not switched on yet.
+ * are shown by Advanced (app/lib/search-v2/advanced.ts) and nowhere else.
  */
 import { findVerse } from "@/app/lib/search-v2/library";
 import { provenanceNote, readableCite, writerName } from "@/app/lib/search-v2/passage";

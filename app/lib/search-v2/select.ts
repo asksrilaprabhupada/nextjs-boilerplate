@@ -35,16 +35,23 @@ export function isLabellable(c: RankedCandidate): boolean {
   return Boolean((c.recipient || "").trim()) && Boolean((c.occurred_on || "").trim());
 }
 
-/**
- * What "the same card" means for a piece, or null when it stands alone. On the
- * ācāryas' shelf each commentary on a verse is a text of its own: Jīva Gosvāmī
- * and Viśvanātha Cakravartī on one verse are two cards.
- */
+/** What "the same card" means for a piece, or null when it stands alone. */
 function cardOf(c: RankedCandidate): string | null {
-  if (c.source_type !== "verse" && c.source_type !== "purport") return null;
-  const { piece } = c;
-  if (piece.collection === "acharyas" && c.source_type === "purport") return piece.text_id;
-  return piece.verse_id;
+  return c.source_type === "verse" || c.source_type === "purport" ? c.piece.verse_id : null;
+}
+
+/**
+ * The ācāryas' shelf: everything that was judged is shown in full, twenty at a
+ * time, so there is no second list. The page joins the pieces of one commentary
+ * into one card (advanced.ts).
+ */
+export function selectEverything(ranked: RankedCandidate[]): SelectionResult {
+  return {
+    main: [...ranked.filter((c) => c.pinned), ...ranked.filter((c) => !c.pinned)],
+    additional: [],
+    shownInside: 0,
+    unlabellable: 0,
+  };
 }
 
 export function selectPassages(ranked: RankedCandidate[], max = MAIN_TIER_MAX): SelectionResult {
@@ -68,7 +75,7 @@ export function selectPassages(ranked: RankedCandidate[], max = MAIN_TIER_MAX): 
     const card = cardOf(c);
     const shown = card ? cards.get(card) : undefined;
     // Only a card that prints the purport covers the purport's paragraphs.
-    if (shown?.source_type === "verse" && shown.piece.collection === "prabhupada") {
+    if (shown?.source_type === "verse") {
       shownInside += 1;
       return false;
     }
