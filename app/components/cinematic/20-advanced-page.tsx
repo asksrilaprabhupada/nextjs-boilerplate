@@ -1,7 +1,7 @@
 /**
  * 20-advanced-page.tsx — Advanced: the same question in the ācāryas' own books
  *
- * Opened by the button "Advanced" in the wide tab of the answer. Asks
+ * Opened by the ācāryas' faces above the answer. Asks
  * /api/search?shelf=acharyas, never mixes with the main answer, and names the
  * writer and the translator of every passage. One request brought them together
  * with Śrīla Prabhupāda's answer, so they stand here at once. The Searching
@@ -18,7 +18,7 @@ import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
 import BooksTab, { PictureCredits } from "./18-books-tab";
 import AdvancedFilterBar from "./21-advanced-filters";
-import ThemeToggle from "../layout/03-theme-toggle";
+import HeaderSearch from "./29-header-search";
 import AcharyaCard from "../results/06-acharya-card";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import SearchFailure from "../results/05-search-failure";
@@ -59,20 +59,11 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
         <div aria-hidden="true" className="asp-adv-glow-a asp-drift" />
         <div aria-hidden="true" className="asp-adv-glow-b asp-drift" />
         <div aria-hidden="true" className="asp-grain asp-grain-10" />
-        <SiteHeader
-          right={
-            <>
-              <Link className="asp-adv-back" href={answerHref} aria-label="Śrīla Prabhupāda's answer">
-                <span aria-hidden="true">←<span className="asp-not-phone"> Śrīla Prabhupāda&apos;s answer</span></span>
-              </Link>
-              <ThemeToggle variant="scene" />
-            </>
-          }
-        />
+        <SiteHeader right={<HeaderSearch id="asp-q-advanced" />} />
         <div className="asp-answer-head asp-sec">
           <p className="asp-eyebrow asp-rise">You asked</p>
           <h1 className="asp-answer-q asp-rise" style={{ animationDelay: "100ms" }}>{q}</h1>
-          <BooksTab showing="acharyas" q={q} volumes={answer?.filters.volumes} />
+          <BooksTab showing="acharyas" q={q} />
         </div>
         <div aria-hidden="true" className="asp-adv-fade" />
       </section>
@@ -125,7 +116,7 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
               <Link className="asp-btn-primary" href={answerHref}>Back to Śrīla Prabhupāda&apos;s answer</Link>
               <Link className="asp-btn-ghost" href="/?entrance=0">Ask another question</Link>
             </div>
-            <PictureCredits all />
+            <PictureCredits />
             <SearchReportLine report={answer?.report} question={q} requestId={answer?.requestId} />
           </div>
         </div>

@@ -4,7 +4,7 @@
  * The destination of the home page's search. Opens the /api/search SSE stream
  * for the question in `q`, drives the Searching screen from real pipeline stage
  * events, then shows the Answer (cinematic redesign: dark band with "You
- * asked" and the devotee's own question, the wide tab that leads to Advanced,
+ * asked" and the devotee's own question, the two faces that lead to the ācāryas,
  * then the passages from components/results/01-narrative-response). Dig Deeper
  * opens as its own screen from the answer's card (#dig-deeper, so the phone's
  * Back returns to the answer). How a question is asked once, for this page and
@@ -162,7 +162,7 @@ export default function SearchExperience({ q }: { q: string }) {
               <p className="asp-eyebrow asp-rise">You asked</p>
               <h1 className="asp-answer-q asp-rise" style={{ animationDelay: "100ms" }}>{results.query || q}</h1>
 
-              <BooksTab showing="prabhupada" q={results.query || q} passages={results.passages?.length} />
+              <BooksTab showing="prabhupada" q={results.query || q} />
 
               {/* A partial answer must announce itself before any teaching text. */}
               <div className="asp-answer-warning">
