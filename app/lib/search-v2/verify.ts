@@ -49,8 +49,9 @@ const SPEAKER_NOT_SURE = "(speaker not sure)";
 export function isVerbatim(piece: Piece): boolean {
   const body = normalizeVerbatim(piece.body);
   if (!body) return false;
-  if (piece.kind === "translation") {
-    return normalizeVerbatim(piece.translation ?? "").includes(body);
+  // An ācārya's own rendering of a verse can stand in his commentary alone; then his paragraph is the source.
+  if (piece.kind === "translation" && piece.translation) {
+    return normalizeVerbatim(piece.translation).includes(body);
   }
   const paragraphs = piece.paragraphs ?? [];
   if (paragraphs.length === 0) return false;

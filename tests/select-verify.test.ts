@@ -64,6 +64,24 @@ describe("word for word", () => {
     expect(said("Guest: Very nice.")).toBe(false);
   });
 
+  it("knows his name before a sound note, which the library does not count as his words", () => {
+    const note = (speaker: string, body: string) => paragraph({ body, speaker, speaker_from: "printed", by_prabhupada: false });
+    const said = (body: string, ...paragraphs: ReturnType<typeof note>[]) => isVerbatim(talk({ body, paragraphs }));
+    expect(said("Devotee: Yes.\n\nŚrīla Prabhupāda: [japa] [break]", note("Devotee", "Yes."), note("Prabhupāda", "[japa] [break]"))).toBe(true);
+    // Another person whose name only begins like his keeps the printed name.
+    expect(said("Prabhupāda (4): [Hindi]", note("Prabhupāda (4)", "[Hindi]"))).toBe(true);
+    expect(said("Śrīla Prabhupāda: [Hindi]", note("Prabhupāda (4)", "[Hindi]"))).toBe(false);
+    expect(said("Śrīla Prabhupāda: [Hindi]", note("Devotee", "[Hindi]"))).toBe(false);
+  });
+
+  it("compares an ācārya's own translation with its paragraph when the verse has none", () => {
+    const own = (body: string) => verse("2/13", { translation: null, body: "[His own rendering.]", paragraphs: [paragraph({ body })] });
+    expect(isVerbatim(own("[His own rendering.]"))).toBe(true);
+    expect(isVerbatim(own("[Another rendering.]"))).toBe(false);
+    expect(isVerbatim(verse("2/13", { translation: null, body: "[His own rendering.]" }))).toBe(false);
+    expect(isVerbatim(verse("2/13", { translation: "[Another.]", body: "[His own rendering.]", paragraphs: [paragraph({ body: "[His own rendering.]" })] }))).toBe(false);
+  });
+
   it("shows a long translation whole, though it is searched in parts", async () => {
     const whole = "[First half of a long translation.] [Second half of it.]";
     const part = verse("2/13", { translation: whole, body: "[Second half of it.]" });
