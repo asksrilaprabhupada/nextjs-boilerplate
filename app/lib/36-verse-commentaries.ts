@@ -56,7 +56,7 @@ export function joinCommentaries(pieces: Piece[], cutShort: ReadonlySet<string> 
       book: { before: place.before, title: place.title },
       translator,
       note,
-      paragraphs: parts.flatMap((part) => part.body.split("\n")).map((line) => line.trim()).filter(Boolean),
+      paragraphs: parts.flatMap((part) => part.body.split(/\n\s*\n/)).map((paragraph) => paragraph.trim()).filter(Boolean),
       goesOn: parts.some((part) => cutShort.has(part.id)),
       url,
       opens: url ? (url === first.book_link ? "book" : "words") : null,

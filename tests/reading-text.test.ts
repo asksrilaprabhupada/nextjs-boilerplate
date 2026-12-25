@@ -129,6 +129,20 @@ describe("the arrangement of a passage", () => {
     expect(formOf(`He sings of the kokila. ${VERSE.join(" ")}`)[0]).toEqual(["prose", ["He sings of the kokila."]]);
   });
 
+  it("trusts the line ends of the printed page where the library keeps them", () => {
+    const kept = (text: string) => readingForm(text, { linesKept: true }).blocks.map((b) => [b.kind, wordsOf(text)(b)]);
+    const halves = [`${VERSE[0]} ${VERSE[1]}`, `${VERSE[2]} ${VERSE[3]}`];
+    // Two verses that follow each other stay two, and a printed line is not divided.
+    expect(kept(`${halves.join("\n")}\n\n${halves.join("\n")}`)).toEqual([["verse", halves], ["verse", halves]]);
+    expect(kept(halves[0])).toEqual([["verse", [halves[0]]]]);
+    // A whole verse in one line has lost its line ends, and one in separate paragraphs is one verse: the metre and the old rule still help.
+    expect(kept(VERSE.join(" "))).toEqual([["verse", VERSE]]);
+    expect(kept(halves.join("\n\n"))).toEqual([["verse", halves]]);
+    // Paragraphs are joined only where the second goes on in the middle of a sentence.
+    expect(kept("The garden is the home of the\n\nKokila sings there.")).toHaveLength(2);
+    expect(kept("The garden is the home\n\nof all birds.")).toEqual([["prose", ["The garden is the home of all birds."]]]);
+  });
+
   it("sets the script and the transliteration of a verse line by line", () => {
     const html = renderToStaticMarkup(createElement(VerseItself, { sanskrit: "वनानि\nयत्र", transliteration: "vanāni\nyatra" }));
     expect(html.match(/asp-sloka-line/g)).toHaveLength(4);

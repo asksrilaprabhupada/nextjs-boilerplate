@@ -53,7 +53,7 @@ export default async function VerseAcharyas({ verseId }: { verseId: string }) {
             </summary>
             <div className="asp-vs-said">
               {one.note && <p className="asp-vs-said-note">{one.note}</p>}
-              <ReadingText text={one.paragraphs.join("\n\n")} />
+              <ReadingText text={one.paragraphs.join("\n\n")} linesKept />
               {one.goesOn && <p className="asp-vs-said-note">The book has more on this verse.</p>}
               {one.url && (
                 <a href={one.url} target="_blank" rel="noopener noreferrer">

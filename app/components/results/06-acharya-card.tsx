@@ -49,11 +49,11 @@ export default function AcharyaCard({ p, index, queryTerms, under }: Props) {
         p.parts.map((part, i) => (
           <div key={i} className="asp-acard-words" data-gap={part.gap ? "true" : undefined}>
             {part.gap && <p className="asp-acard-gap" aria-label="More text stands in between in the book">…</p>}
-            <ReadingText text={answerWords(part.text)} queryTerms={queryTerms} />
+            <ReadingText text={answerWords(part.text)} linesKept queryTerms={queryTerms} />
           </div>
         ))
       ) : (
-        <div className="asp-acard-words"><ReadingText text={words} queryTerms={queryTerms} folded={long && !open} /></div>
+        <div className="asp-acard-words"><ReadingText text={words} linesKept queryTerms={queryTerms} folded={long && !open} /></div>
       )}
       {(more || long) && (
         <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>

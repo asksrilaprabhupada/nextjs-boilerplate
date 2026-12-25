@@ -19,7 +19,11 @@
  * Śrīla Prabhupāda's texts. Where they are lost, "|" ends a line, or else the
  * metre does: a śloka has four quarters of 8, 11, 12, 14 … syllables, and a
  * break is made only where every quarter ends together with a word. When the
- * syllables do not fit, no break is made.
+ * syllables do not fit, no break is made. The ācāryas' books get the line ends
+ * and paragraph ends of their printed pages (`linesKept`): there a line that is
+ * stored as one line is one line, and only a whole verse in a single line, which
+ * no book prints, is still divided by its metre. Nothing has to be switched when
+ * such books are repaired: the text itself shows whether its lines were kept.
  *
  * No React, no browser, no request: a pure function of the text.
  */
@@ -132,14 +136,14 @@ function chunksIn(text: string, from: number, to: number): Span[] {
 /** The quarters of the metres that the books quote. */
 const QUARTERS = [8, 11, 12, 13, 14, 15, 17, 19, 21];
 
-/** Lines found by the metre, or null when the syllables do not fit. */
-function linesByMetre(text: string, chunks: Span[]): Span[][] | null {
+/** Lines found by the metre, or null when the syllables do not fit or make fewer than `least` quarters. */
+function linesByMetre(text: string, chunks: Span[], least: number): Span[][] | null {
   const counts = chunks.map((c) => syllables(text.slice(c.start, c.end)));
   const total = counts.reduce((a, b) => a + b, 0);
   let best: { lines: Span[][]; off: number } | null = null;
   for (const quarter of QUARTERS) {
     const many = Math.round(total / quarter);
-    if (many < 2 || Math.abs(total - many * quarter) > Math.max(1, many / 4)) continue;
+    if (many < least || Math.abs(total - many * quarter) > Math.max(1, many / 4)) continue;
     // One śloka stands in its four quarters, a long quotation in half verses, as in print.
     const length = quarter === 8 && many > 4 ? 16 : quarter;
     const wanted = Math.round(total / length);
@@ -169,7 +173,7 @@ function linesByMetre(text: string, chunks: Span[]): Span[][] | null {
 }
 
 /** The lines of one verse: as stored, else by "|", else by the metre, else one line that may flow. */
-function verseLines(text: string, from: number, to: number): Span[][] {
+function verseLines(text: string, from: number, to: number, linesKept: boolean): Span[][] {
   const stored = splitAt(text, from, to, /\n|\u2003/g);
   if (stored.length > 1) return stored.map((span) => [span]);
   const chunks = chunksIn(text, from, to);
@@ -184,7 +188,7 @@ function verseLines(text: string, from: number, to: number): Span[][] {
     }
   });
   if (barred.length > 1) return barred;
-  return linesByMetre(text, chunks) ?? [[{ start: from, end: to }]];
+  return linesByMetre(text, chunks, linesKept ? 4 : 2) ?? [[{ start: from, end: to }]];
 }
 
 /** The parts between separators, without the spaces around them. */
@@ -312,13 +316,13 @@ const NEEDS_MORE = /(?<![\p{L}\p{M}\p{N}'’-])(?:the|of|and|to|in|a|an|by|with|
 /** "Dear Friend," and "Your ever well-wisher," are short and end there; a sentence cut after a comma is long. */
 const SHORT_LINE = 60;
 
-/** True when the second paragraph goes on with the sentence of the first. */
-function goesOn(first: string, second: string, line = false): boolean {
+/** True when the second paragraph goes on with the sentence of the first. `sure`: only when it begins in the middle of one. */
+function goesOn(first: string, second: string, sure = false): boolean {
   if (/[.?!:;|…—–]["”’)\]]*$/.test(first)) return false;
   const next = second.replace(/^[“"‘'(\[]+/, "");
   if (/^\p{Ll}/u.test(next) && !/^\p{L}{1,3}[).]\s/u.test(next)) return true;
   // A line end inside a paragraph was made on purpose: "Your ever well-wisher," and the name under it.
-  return !line && /^\p{L}/u.test(next) && (NEEDS_MORE.test(first) || (first.endsWith(",") && first.length > SHORT_LINE));
+  return !sure && /^\p{L}/u.test(next) && (NEEDS_MORE.test(first) || (first.endsWith(",") && first.length > SHORT_LINE));
 }
 
 /* ── the whole passage ────────────────────────────────────────────────────── */
@@ -326,6 +330,8 @@ function goesOn(first: string, second: string, line = false): boolean {
 export interface ReadingOptions {
   /** The passage is a talk: "Name:" at the start of a paragraph is a speaker. */
   talk?: boolean;
+  /** The library keeps the line ends and paragraph ends of the printed page: they are trusted, and little is guessed. */
+  linesKept?: boolean;
 }
 
 /** Conversations printed in a book. Other words before a colon are a sentence there. */
@@ -335,6 +341,7 @@ const COUNTED = /^(?:One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|First|Seco
 export function readingForm(text: string, options: ReadingOptions = {}): ReadingForm {
   const blocks: ReadingBlock[] = [];
   const phrases: Span[] = [];
+  const linesKept = options.linesKept === true;
 
   for (const paragraph of splitAt(text, 0, text.length, /\n[^\S\n]*\n\s*/g)) {
     let speaker: Span | undefined;
@@ -349,21 +356,24 @@ export function readingForm(text: string, options: ReadingOptions = {}): Reading
     if (start >= paragraph.end) { blocks.push({ kind: "prose", lines: [], speaker }); continue; }
     for (const part of partsOf(text, { start, end: paragraph.end }, phrases)) {
       const block: ReadingBlock = part.verse
-        ? { kind: "verse", lines: verseLines(text, part.start, part.end) }
+        ? { kind: "verse", lines: verseLines(text, part.start, part.end, linesKept) }
         : { kind: "prose", lines: splitAt(text, part.start, part.end, /\n/g).map((span) => [span]) };
       if (speaker) { block.speaker = speaker; speaker = undefined; }
       blocks.push(block);
     }
   }
-  const arranged = nameTheParts(text, noteTheRest(text, joinCut(text, blocks)), options.talk === true);
+  const arranged = nameTheParts(text, noteTheRest(text, joinCut(text, blocks, linesKept)), options.talk === true);
   const form = { blocks: arranged, terms: termsIn(text, arranged, phrases) };
   return keepsEveryWord(text, form) ? form : { blocks: plainBlocks(text), terms: [] };
 }
 
 /** Sentences that were cut are whole again, and a verse stored line by line is one verse. */
-function joinCut(text: string, blocks: ReadingBlock[]): ReadingBlock[] {
+function joinCut(text: string, blocks: ReadingBlock[], linesKept: boolean): ReadingBlock[] {
   const joined: ReadingBlock[] = [];
   const wordsOf = (line: Span[]) => line.map((s) => text.slice(s.start, s.end)).join(" ");
+  // A verse with a line end of its own is whole; one that comes in separate paragraphs is not.
+  const whole = ({ lines }: ReadingBlock) => linesKept
+    && /\S[^\S\n]*\n[^\S\n]*\S/.test(text.slice(lines[0][0].start, lines[lines.length - 1].slice(-1)[0].end));
   for (const block of blocks) {
     if (block.kind === "prose") {
       const lines: Span[][] = [];
@@ -377,12 +387,12 @@ function joinCut(text: string, blocks: ReadingBlock[]): ReadingBlock[] {
     const before = joined[joined.length - 1];
     if (before && !block.speaker && before.kind === block.kind && before.lines.length && block.lines.length) {
       const last = before.lines[before.lines.length - 1];
-      if (block.kind === "prose" && goesOn(wordsOf(last), wordsOf(block.lines[0]))) {
+      if (block.kind === "prose" && goesOn(wordsOf(last), wordsOf(block.lines[0]), linesKept)) {
         last.push(...block.lines[0]);
         before.lines.push(...block.lines.slice(1));
         continue;
       }
-      if (block.kind === "verse" && before.lines.length + block.lines.length <= 4 && !/\|\||॥/.test(wordsOf(last))) {
+      if (block.kind === "verse" && !whole(before) && !whole(block) && before.lines.length + block.lines.length <= 4 && !/\|\||॥/.test(wordsOf(last))) {
         before.lines.push(...block.lines);
         continue;
       }
