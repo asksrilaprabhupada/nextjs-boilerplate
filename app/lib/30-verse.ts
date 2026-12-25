@@ -3,8 +3,9 @@
  *
  * Asks the library for a verse by its id ("bg/2/13") or by a written reference
  * ("Bg. 2.13") and shapes it for the page. The words are passed on as stored.
- * Only Śrīla Prabhupāda's own shelf opens here; the previous ācāryas' books
- * are shown by Advanced (app/lib/search-v2/advanced.ts) and nowhere else.
+ * Only Śrīla Prabhupāda's own shelf opens here. What the previous ācāryas wrote
+ * on the verse is read apart from it (36-verse-commentaries.ts) and stands in a
+ * part of its own at the foot of the page.
  */
 import { findVerse } from "@/app/lib/search-v2/library";
 import { provenanceNote, readableCite, writerName } from "@/app/lib/search-v2/passage";
@@ -17,6 +18,8 @@ export interface VerseData {
   bookTitle: string;
   /** "Bhagavad-gītā 2.13" */
   reference: string;
+  /** The library's short form, "BG 2.13", or null. */
+  cite: string | null;
   /** "Ādi-līlā · Chapter 1: The Spiritual Masters", or "". */
   chapterLine: string;
   /** Whose words these are not. Usually empty. */
@@ -62,6 +65,10 @@ export interface VerseRow {
   next_id: string | null;
 }
 
+/** The number of a verse, read from its id: "bg/6/5" → "6.5", "bg/1/16-18" → "1.16–18". "" when it has none. */
+export const verseNumberOf = (id: string): string =>
+  id.split("/").slice(1).filter((part) => /^\d/.test(part)).join(".").replace(/-/g, "–");
+
 /** Ids are the library's own short names: "bg/2/13", "cc/adi/1/1". */
 export const isVerseId = (id: string): boolean => /^[a-z0-9][a-z0-9._-]*(\/[a-z0-9._-]+){1,6}$/i.test(id);
 
@@ -93,6 +100,7 @@ export function verseFromRow(row: VerseRow): VerseData {
     id: row.id,
     bookTitle: row.book_title,
     reference: readableCite(row),
+    cite: row.cite,
     chapterLine: chapterLineOf(row),
     note: provenanceNote({
       collection: row.collection,

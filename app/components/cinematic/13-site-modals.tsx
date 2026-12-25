@@ -66,7 +66,7 @@ const CATEGORY_NAME: Record<Category, string> = {
 /* ── style fragments (values from the v2 design) ── */
 const scrim: React.CSSProperties = {
   position: "fixed", inset: 0, zIndex: 1400, display: "flex", alignItems: "center", justifyContent: "center",
-  padding: "clamp(16px,4vw,40px)", background: "rgba(22,18,12,0.6)",
+  padding: "clamp(16px,4vw,40px)", background: "var(--pop-back)",
   backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)",
   animation: "moreOverlayIn 0.35s ease both",
 };

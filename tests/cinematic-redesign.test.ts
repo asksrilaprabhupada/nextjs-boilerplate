@@ -4,8 +4,8 @@
  * docs/redesign/HANDOFF.md sets rules that are easy to re-break with a later
  * edit: only real words, nothing animated through a CSS filter, no live SVG
  * grain, everything stilled by reduced motion, the extra pages hidden (307
- * home, out of the sitemap), Advanced reached from an answer and nowhere else,
- * and nothing from the mockups that exists only in the mockups.
+ * home, out of the sitemap), light by default, Advanced reached from where the
+ * design says, and nothing from the mockups that exists only in the mockups.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ import { DOORWAY_DATE_KEY, DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-
 
 const ROOT = process.cwd();
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
-const CSS = `${read("app/redesign.css")}\n${read("app/advanced.css")}`;
+const CSS = ["redesign", "ask-home", "advanced", "verse"].map((name) => read(`app/${name}.css`)).join("\n");
 
 /** Every live source file of the redesign (the retained earlier generation excluded). */
 const LIVE_FILES = [
@@ -36,11 +36,21 @@ const LIVE_FILES = [
   "app/components/cinematic/19-ask-home.tsx",
   "app/components/cinematic/20-advanced-page.tsx",
   "app/components/cinematic/21-advanced-filters.tsx",
+  "app/components/cinematic/22-pop-up.tsx",
+  "app/components/cinematic/23-voice-window.tsx",
+  "app/components/cinematic/24-library-part.tsx",
+  "app/components/cinematic/25-acharya-scene.tsx",
+  "app/components/cinematic/26-river-drawing.tsx",
+  "app/components/cinematic/27-devotees-drawing.tsx",
+  "app/components/cinematic/28-count-up.tsx",
+  "app/components/cinematic/29-header-search.tsx",
   "app/components/results/01-narrative-response.tsx",
   "app/components/results/03-cinematic-dig-deeper.tsx",
   "app/components/results/04-citation-bar.tsx",
   "app/components/results/05-search-failure.tsx",
   "app/components/results/06-acharya-card.tsx",
+  "app/components/verse/01-verse-view.tsx",
+  "app/components/verse/02-verse-acharyas.tsx",
 ];
 
 function keyframeBodies(css: string): string[] {
@@ -129,6 +139,21 @@ describe("only transform and opacity move", () => {
   });
 });
 
+describe("light by day, dark only behind the moon button", () => {
+  const scene = (selector: string) => read("app/redesign.css").match(new RegExp(`\\n${selector} \\{[^}]*?--asp-scene: (#[0-9a-f]{6})`))?.[1];
+
+  it("gives every scene a light ground, and the evening its dark one", () => {
+    expect(scene(":root")).toBe("#fbf8f1");
+    expect(scene("\\.dark")).toBe("#16120c");
+  });
+
+  it("starts light for a visitor who has chosen nothing", () => {
+    const layout = read("app/layout.tsx");
+    expect(layout).toContain("==='dark'");
+    expect(layout).not.toContain("prefers-color-scheme");
+  });
+});
+
 describe("only real words", () => {
   it("keeps the mockups' scaffolding off the live site", () => {
     for (const file of LIVE_FILES) {
@@ -172,10 +197,10 @@ describe("hidden pages and the way to Advanced", () => {
     expect(urls.join(" ")).not.toMatch(/journey|features|how-it-works/);
   });
 
-  it("opens Advanced from an answer, not from the Ask page, and with no switch to turn on", () => {
+  it("opens Advanced from an answer and from \"Go and find out\", with no switch to turn on", () => {
     expect(read("app/components/cinematic/09-search-experience.tsx")).toContain('<BooksTab showing="prabhupada"');
     expect(read("app/components/cinematic/20-advanced-page.tsx")).toContain('<BooksTab showing="acharyas"');
-    expect(read("app/components/cinematic/19-ask-home.tsx")).not.toMatch(/advanced/i);
+    expect(read("app/components/cinematic/25-acharya-scene.tsx")).toContain("buildAdvancedHref(");
     for (const file of LIVE_FILES) expect(read(file)).not.toContain("NEXT_PUBLIC_ADVANCED");
   });
 

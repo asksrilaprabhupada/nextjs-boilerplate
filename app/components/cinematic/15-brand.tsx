@@ -1,11 +1,13 @@
 /**
- * 15-brand.tsx — The logo: gold face medallion, gold divider, two-line logotype
+ * 15-brand.tsx — The logo: face medallion, gold divider, two-line logotype
  *
  * Copied from the header of every redesign screen (docs/redesign/designs/
- * Ask.dc.html) and the logo sheet (Logo.dc.html): his gold portrait in a gold
+ * Ask.dc.html) and the logo sheet (Logo.dc.html): his portrait in a gold
  * gradient ring, a thin vertical gold rule, then "Ask" in gold italic with a
- * hairline running out to the right, and "Śrīla Prabhupāda" in gold foil with a
- * soft glint crossing it every 8 seconds (.asp-foil). Desktop 40 px / 14 px /
+ * hairline running out to the right, and "Śrīla Prabhupāda" with a soft glint
+ * crossing it every 8 seconds (.asp-foil): violet by day, gold foil in Warm
+ * Evening. His face is in colour by day and gold in the evening; it is a CSS
+ * background (.asp-med-face), so only the one in use is fetched. Desktop 40 px / 14 px /
  * 22 px; phone 34 px / 12 px / 18 px — the sizes live in app/redesign.css.
  *
  * `Medallion` is exported for the other places the face appears (the "Search
@@ -13,14 +15,11 @@
  */
 import Link from "next/link";
 
-const FACE = "/images/redesign/logo/face-gold.webp";
-
 export function Medallion({ className = "" }: { className?: string }) {
   return (
     <span aria-hidden="true" className={`asp-med ${className}`.trim()}>
       <span>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={FACE} alt="" width={40} height={40} decoding="async" />
+        <span className="asp-med-face" />
       </span>
     </span>
   );

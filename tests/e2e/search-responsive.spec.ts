@@ -97,6 +97,44 @@ test("the Ask button searches, and an empty box does not", async ({ page }) => {
   await expect(page).toHaveURL(/\/search\?q=control%20of%20the%20mind$/);
 });
 
+for (const [device, size] of [["phone", PHONE], ["computer", COMPUTER]] as const) {
+  test(`${device}: an example question goes into the box and waits for Enter`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const asked = await answerWith(page, resultEventStream(CLEAN_RESPONSIVE_SEARCH_RESULT));
+    await page.goto("/?entrance=0");
+
+    const open = page.getByRole("button", { name: "Example questions" });
+    await open.click();
+    const questions = page.getByRole("dialog", { name: "Example questions" });
+    await expect(questions.getByRole("listitem")).toHaveCount(10);
+    await page.keyboard.press("Escape");
+    await expect(questions).toBeHidden();
+    await expect(open).toBeFocused();
+
+    await open.click();
+    const third = questions.getByRole("listitem").nth(2).getByRole("button");
+    const text = (await third.locator("span").last().innerText()).trim();
+    await third.click();
+    const box = page.getByRole("searchbox", { name: "Your question" });
+    await expect(box).toHaveValue(text);
+    expect(asked).toHaveLength(0);
+    await box.press("Enter");
+    await expect.poll(() => asked[0]).toBe(text);
+  });
+}
+
+test("the website opens light, and dark only after the moon button", async ({ page }) => {
+  await page.setViewportSize(COMPUTER);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/?entrance=0");
+  const ground = () => page.locator(".asp-dark").first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await ground()).toBe("rgb(251, 248, 241)");
+  await page.getByRole("button", { name: /Warm Evening/ }).click();
+  await expect.poll(ground).toBe("rgb(22, 18, 12)");
+  await page.reload();
+  expect(await ground()).toBe("rgb(22, 18, 12)");
+});
+
 for (const viewport of VIEWPORTS) {
   test(`${viewport.name}: home, answer and Dig Deeper fit the screen`, async ({ page }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });

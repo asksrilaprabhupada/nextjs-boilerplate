@@ -1,0 +1,176 @@
+/*
+ * verse.css — The page of a single verse
+ *
+ * From the approved design canvas: "Verse" (computer and iPad) and "Phone verse"
+ * (below 768 px). The scene behind the
+ * verse, the paper below it, the citation bar and the lilac card are the answer
+ * page's own (redesign.css, advanced.css); only what is different stands here.
+ * Colours come from the shared values, so Warm Evening needs nothing extra.
+ */
+
+.asp-vs-head { position: relative; z-index: 1; padding-top: 48px; padding-bottom: 40px; text-align: center; }
+
+.asp-vs-top {
+  max-width: 1000px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "before place next" "ref ref ref";
+  align-items: center;
+  column-gap: 20px;
+}
+.asp-vs-turn {
+  grid-area: before;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  border: 1px solid var(--asp-scene-line);
+  background: var(--asp-scene-fill);
+  font-family: var(--asp-serif);
+  font-weight: 600;
+  font-size: 20px;
+  font-variant-numeric: lining-nums;
+  color: var(--asp-scene-ink);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 160ms, color 160ms;
+}
+.asp-vs-turn:last-child { grid-area: next; justify-self: end; }
+.asp-vs-turn:hover { border-color: var(--asp-gold); color: var(--asp-scene-lilac); }
+span.asp-vs-turn { visibility: hidden; }
+
+.asp-vs-place { grid-area: place; margin: 0; font-size: 12px; font-weight: 600; line-height: 1.7; text-transform: uppercase; }
+.asp-vs-place > span { display: block; }
+.asp-vs-place > span:first-child { letter-spacing: 0.3em; color: var(--asp-scene-gold); }
+.asp-vs-place > span + span { letter-spacing: 0.16em; color: var(--asp-scene-muted); }
+.asp-vs-h1 {
+  grid-area: ref;
+  margin: 26px 0 0;
+  font-family: var(--asp-serif);
+  font-weight: 600;
+  font-size: 72px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+  color: var(--asp-scene-ink);
+}
+.asp-vs-note { margin: 20px auto 0; max-width: 60ch; font-size: 15px; line-height: 1.6; color: var(--asp-scene-soft); }
+.asp-vs-script { margin: 34px 0 0; font-size: 30px; line-height: 1.75; white-space: pre-line; color: var(--asp-scene-gold); }
+.asp-vs-roman { margin: 24px 0 0; font-family: var(--asp-serif); font-style: italic; font-weight: 500; font-size: 25px; line-height: 1.5; white-space: pre-line; color: var(--asp-scene-soft); }
+.asp-vs-fade { height: 150px; }
+
+.asp-vs-part { margin-top: 64px; padding-top: 40px; border-top: 1px solid var(--asp-line); }
+.asp-vs-part:first-child { margin-top: 0; padding-top: 26px; border-top: 0; }
+.asp-vs-label { margin: 0; font-family: var(--asp-sans); font-size: 12px; font-weight: 600; letter-spacing: 0.28em; line-height: 1.6; text-transform: uppercase; color: var(--asp-violet); }
+
+.asp-vs-translation { margin: 16px 0 0; font-family: var(--asp-serif); font-weight: 400; font-size: 38px; line-height: 1.36; white-space: pre-line; color: var(--asp-ink-strong); }
+.asp-vs-translation[data-size="medium"] { font-size: 32px; line-height: 1.42; }
+.asp-vs-translation[data-size="long"] { font-size: 27px; line-height: 1.5; }
+
+.asp-vs-words { margin: 14px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }
+.asp-vs-words li { padding: 11px 0; border-bottom: 1px solid var(--asp-line); font-size: 15px; line-height: 1.5; color: var(--asp-ink); }
+.asp-vs-words a { font-family: var(--asp-serif); font-style: italic; font-weight: 600; font-size: 20px; line-height: 1.2; color: var(--asp-violet-strong); text-decoration: none; }
+.asp-vs-words a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.asp-vs-purport { margin-top: 18px; font-family: var(--asp-serif); font-size: 25px; line-height: 1.58; color: var(--asp-ink-strong); }
+.asp-vs-purport p { margin: 0 0 20px; white-space: pre-line; }
+.asp-vs-purport p:last-child { margin-bottom: 0; }
+.asp-vs-ref { display: inline; padding: 0; border: 0; background: none; font: inherit; color: var(--asp-violet-strong); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 4px; cursor: pointer; }
+.asp-vs-ref:hover { text-decoration-color: currentColor; }
+
+/* The previous ācāryas: the lilac card of Advanced, with one row for each. */
+.asp-vs-acharyas { margin-top: 84px; padding-bottom: 26px; }
+.asp-vs-acharyas .asp-advcard-sub { margin-bottom: 24px; font-size: 15px; }
+.asp-vs-acharya { border-top: 1px solid color-mix(in srgb, var(--asp-violet) 18%, transparent); }
+.asp-vs-acharya summary {
+  min-height: 72px;
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  list-style: none;
+  cursor: pointer;
+}
+.asp-vs-acharya summary::-webkit-details-marker { display: none; }
+.asp-vs-who { display: block; font-family: var(--asp-serif); font-weight: 600; font-size: 25px; line-height: 1.15; color: var(--asp-ink-strong); }
+.asp-vs-book { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.4; color: var(--asp-muted); }
+.asp-vs-sign {
+  position: relative;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--asp-violet) 38%, transparent);
+  color: var(--asp-violet-strong);
+}
+.asp-vs-sign::before,
+.asp-vs-sign::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 1.5px; margin: -0.75px 0 0 -5.5px; background: currentColor; }
+.asp-vs-sign::after { transform: rotate(90deg); transition: transform 200ms; }
+.asp-vs-acharya[open] .asp-vs-sign::after { transform: none; }
+.asp-vs-acharya summary:hover .asp-vs-sign { border-color: currentColor; }
+.asp-vs-acharya summary:focus-visible { outline: 3px solid var(--asp-violet); outline-offset: 3px; border-radius: 10px; }
+.asp-vs-said { padding: 0 0 26px; font-family: var(--asp-serif); font-size: 24px; line-height: 1.48; color: var(--asp-ink); }
+.asp-vs-said p { margin: 4px 0 0; }
+.asp-vs-said p + p { margin-top: 14px; }
+.asp-vs-said .asp-vs-said-note { font-family: var(--asp-sans); font-size: 14px; line-height: 1.55; color: var(--asp-muted); }
+.asp-vs-said a { margin-top: 8px; display: inline-flex; align-items: center; min-height: 44px; font-family: var(--asp-sans); font-size: 13.5px; font-weight: 500; color: var(--asp-violet-strong); text-decoration: none; }
+.asp-vs-said a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.asp-vs-end { margin: 48px auto 0; max-width: 62ch; text-align: center; font-size: 15px; line-height: 1.65; color: var(--asp-muted); }
+.asp-vs-missing { padding-top: 26px; text-align: center; }
+.asp-vs-missing p { margin: 0 auto 26px; max-width: 46ch; font-size: 17px; line-height: 1.6; color: var(--asp-muted); }
+
+/* The small window for a reference in the text */
+.asp-vs-preview { max-width: 680px; }
+.asp-vs-preview-body { padding: 0 16px; }
+.asp-vs-preview-line { margin: 10px 0 0; font-size: 15px; line-height: 1.55; color: var(--asp-scene-muted); }
+.asp-vs-preview-words { margin: 14px 0 0; font-family: var(--asp-serif); font-size: 25px; line-height: 1.42; white-space: pre-line; color: var(--asp-scene-ink); }
+.asp-vs-preview-body .asp-btn-ghost { margin-top: 22px; }
+
+@media (max-width: 880px) {
+  .asp-vs-words { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 767px) {
+  .asp-vs-head { padding: 10px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left)); }
+  .asp-vs-head .asp-rise { animation-name: asp-rise-sm; }
+  .asp-vs-top { grid-template-areas: "before ref next" "place place place"; column-gap: 8px; }
+  .asp-vs-top[data-long] { grid-template-areas: "before . next" "ref ref ref" "place place place"; }
+  .asp-vs-turn { min-height: 44px; padding: 0 14px; font-size: 17px; }
+  .asp-vs-h1 { margin: 0; font-size: 40px; letter-spacing: 0; }
+  .asp-vs-top[data-long] .asp-vs-h1 { margin-top: 12px; font-size: 38px; }
+  .asp-vs-place { margin-top: 14px; font-weight: 400; line-height: 1.5; text-transform: none; }
+  .asp-vs-place > span,
+  .asp-vs-place > span:first-child,
+  .asp-vs-place > span + span { display: inline; letter-spacing: 0; color: var(--asp-scene-muted); }
+  .asp-vs-place > span + span::before { content: " · "; }
+  .asp-vs-note { margin-top: 10px; font-size: 13px; }
+  .asp-vs-script { margin-top: 20px; font-size: 18px; line-height: 1.8; }
+  .asp-vs-roman { margin-top: 14px; font-size: 19px; line-height: 1.45; }
+  .asp-vs-fade { height: 48px; }
+
+  .asp-vs-part { margin-top: 32px; padding-top: 24px; }
+  .asp-vs-part:first-child { padding-top: 14px; }
+  .asp-vs-label { font-size: 10.5px; }
+  .asp-vs-translation,
+  .asp-vs-translation[data-size="medium"] { margin-top: 10px; font-size: 25px; line-height: 1.36; }
+  .asp-vs-translation[data-size="long"] { margin-top: 10px; font-size: 22px; line-height: 1.45; }
+  .asp-vs-words { margin-top: 8px; }
+  .asp-vs-words li { padding: 8px 0; font-size: 14px; }
+  .asp-vs-words a { font-size: 18px; }
+  .asp-vs-purport { margin-top: 12px; font-size: 21px; line-height: 1.52; }
+  .asp-vs-purport p { margin-bottom: 14px; }
+
+  .asp-vs-acharyas { margin-top: 36px; padding: 26px 20px 12px; }
+  .asp-vs-acharyas .asp-advcard-sub { margin-bottom: 16px; font-size: 13.5px; line-height: 1.5; }
+  .asp-vs-acharya summary { min-height: 60px; }
+  .asp-vs-who { font-size: 20px; }
+  .asp-vs-book { font-size: 12.5px; }
+  .asp-vs-said { padding-bottom: 18px; font-size: 20px; }
+  .asp-vs-end { margin-top: 32px; font-size: 14px; }
+  .asp-vs-preview-words { font-size: 21px; }
+}

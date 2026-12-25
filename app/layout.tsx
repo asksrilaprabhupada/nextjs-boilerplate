@@ -11,7 +11,9 @@ import { SITE_URL } from "@/app/lib/20-site";
 import { DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
 import "./globals.css";
 import "./redesign.css";
+import "./ask-home.css";
 import "./advanced.css";
+import "./verse.css";
 
 /*
  * The fonts live in app/fonts, so a build never waits for another server and a
@@ -52,7 +54,7 @@ const SOCIAL_IMAGE_ALT = "Ask Śrīla Prabhupāda — Books, Lectures, and Lette
 export const metadata: Metadata = {
   title: "Ask Śrīla Prabhupāda — Search His Books, Lectures & Letters",
   description:
-    "Search Śrīla Prabhupāda's 36 books, purports, 3,700 lectures, and 6,500 letters. Read his exact words with citations and Vedabase links. Nothing added, nothing invented.",
+    "Search Śrīla Prabhupāda's 34 books, 3,800 talks and 6,700 letters. Read his exact words with citations and Vedabase links. Nothing added, nothing invented.",
   keywords: [
     "Srila Prabhupada", "Bhagavad Gita", "Srimad Bhagavatam", "Caitanya Caritamrita",
     "ISKCON", "Krishna", "Vedic", "scripture search", "purport", "devotional service",
@@ -109,7 +111,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#16120c",
+  themeColor: "#fbf8f1",
 };
 
 export default function RootLayout({

@@ -15,8 +15,14 @@
  *     inset:-8%, glows are oversized and never scale below 1, no filter on text;
  *   • every animation stops under prefers-reduced-motion (bottom of file).
  *
- * The dark scenes keep the design's literal colours in both themes; the paper
- * surfaces read the site tokens so the Warm Evening theme still re-skins them.
+ * Light by day, everywhere (2026-12): the top of every screen, the header, the
+ * doorway and the Ask page are morning ivory. The dark look of the first
+ * redesign lives behind the moon button (Warm Evening, .dark). A scene takes its
+ * colours from the --asp-scene-… values below; where a picture needs its own
+ * drawing at night, a .dark rule stands beside the light one. The class name
+ * .asp-dark is from the first redesign and now only means "a scene".
+ * The parts that exist only on the Ask page are in app/ask-home.css.
+ *
  * The two text-gradient animations the owner asked for by name (the logotype
  * glint "asp-foil" and the doorway title "asp-shine") and the letters' gold →
  * ink settle are kept as designed: small, text-only, and stopped by reduced
@@ -26,11 +32,30 @@
 :root {
   --asp-serif: var(--font-display), "Cormorant Garamond", Georgia, serif;
   --asp-sans: var(--font-body), "DM Sans", system-ui, sans-serif;
-  --asp-night: #16120c;
-  --asp-cream: #fff8e8;
   --asp-gold: #d9b76a;
   --asp-gold-deep: #b0883a;
-  --asp-lilac: #c7b8fb;
+
+  /* The scene: the ground, the type and the lines at the top of every screen. */
+  --asp-scene: #fbf8f1;
+  --asp-scene-ink: #201b12;
+  --asp-scene-soft: #4a4132;
+  --asp-scene-muted: #6e6353;
+  --asp-scene-gold: #8a6414;
+  --asp-scene-line: rgba(120, 96, 50, 0.3);
+  --asp-scene-fill: rgba(255, 255, 255, 0.78);
+  --asp-scene-lilac: #51409a;
+  --asp-scene-shadow: rgba(98, 74, 28, 0.16);
+  --asp-scene-focus: #776ab0;
+  --asp-scene-title: linear-gradient(100deg, #51409a, #8a6414);
+
+  /* The logo: his face in colour by day, in gold in the evening. */
+  --asp-face: url("/images/redesign/logo/face-colour.webp");
+  --asp-med-ground: #f6ead0;
+  --asp-med-shadow: 0 0 0 1px rgba(138, 100, 20, 0.35), 0 2px 7px rgba(92, 70, 30, 0.22);
+  --asp-hairline: 160, 118, 31;
+  --asp-logo-name: linear-gradient(110deg, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0.9) 50%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, #3a2f6e 0%, #51409a 45%, #2b2519 100%);
+
   /* Paper surfaces follow the theme tokens (globals.css). */
   --asp-paper: var(--surface);
   --asp-card: var(--surface-raised);
@@ -43,15 +68,47 @@
   --asp-violet: var(--accent);
   --asp-violet-strong: var(--accent-strong);
   --asp-violet-tint: var(--accent-tint);
-  --asp-fade-to-paper: linear-gradient(180deg, #16120c 0%, #2e261b 22%, #6d6252 48%, #c9bea9 76%, #faf7f1 100%);
-  --asp-fade-answer: linear-gradient(180deg, rgba(22, 18, 12, 0) 0%, rgba(110, 98, 82, 0.55) 45%, #d8cfbd 78%, #faf7f1 100%);
-  --asp-fade-answer-phone: linear-gradient(180deg, rgba(22, 18, 12, 0) 0%, rgba(150, 138, 118, 0.6) 55%, #faf7f1 100%);
+
+  /* From the scene into the page below it. */
+  --asp-fade-answer: linear-gradient(180deg, rgba(250, 247, 241, 0) 0%, var(--surface) 100%);
 }
 
 .dark {
-  --asp-fade-to-paper: linear-gradient(180deg, #16120c 0%, var(--surface) 100%);
+  --asp-scene: #16120c;
+  --asp-scene-raised: #1a140b;
+  --asp-scene-ink: #fff8e8;
+  --asp-scene-soft: rgba(255, 248, 232, 0.88);
+  --asp-scene-muted: rgba(255, 248, 232, 0.74);
+  --asp-scene-gold: #e8cf8f;
+  --asp-scene-line: rgba(255, 248, 232, 0.25);
+  --asp-scene-fill: rgba(255, 248, 232, 0.08);
+  --asp-scene-lilac: #c7b8fb;
+  --asp-scene-lilac-bg: #1b1727;
+  --asp-scene-shadow: rgba(0, 0, 0, 0.55);
+  --asp-scene-focus: #c7b8fb;
+  --asp-scene-title: linear-gradient(100deg, #e6dcff, #d9b76a);
+  --asp-face: url("/images/redesign/logo/face-gold.webp");
+  --asp-med-ground: #120e09;
+  --asp-med-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 7px rgba(0, 0, 0, 0.42);
+  --asp-hairline: 217, 183, 106;
+  --asp-logo-name: linear-gradient(110deg, rgba(255, 255, 255, 0) 42%, rgba(255, 251, 238, 0.95) 50%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(180deg, #fffaf0 0%, #f6e7bf 36%, #d4ae5c 54%, #b58c3f 62%, #f3dfa6 100%);
   --asp-fade-answer: linear-gradient(180deg, rgba(22, 18, 12, 0) 0%, var(--surface) 100%);
-  --asp-fade-answer-phone: linear-gradient(180deg, rgba(22, 18, 12, 0) 0%, var(--surface) 100%);
+}
+
+/* The wide tab above an answer, by day (app/advanced.css keeps the evening's
+   own values as its defaults, so nothing is set for .dark here). */
+:root:not(.dark) {
+  --asp-scene-raised: #fffaf0;
+  --asp-scene-lilac-bg: #f0ebfd;
+  --asp-tab-mask: linear-gradient(90deg, rgba(0, 0, 0, 0) 10%, #000 62%);
+  --asp-tab-veil: transparent;
+  --asp-tab-pass: rgba(255, 255, 255, 0.75);
+  --asp-tab-violet: rgba(143, 123, 224, 0.24);
+  --asp-tab-edge: #a0761f;
+  --asp-tab-btn: linear-gradient(135deg, #6b57c9, #51409a);
+  --asp-tab-btn-lit: linear-gradient(135deg, #7a67d6, #5b49a8);
+  --asp-tab-btn-ink: #ffffff;
 }
 
 .asp-page,
@@ -63,6 +120,9 @@
   position: relative;
   width: 100%;
   min-width: 0;
+  /* A short page still fills the screen, so no strip shows below its foot. */
+  min-height: 100vh;
+  min-height: calc(100svh / var(--asp-zoom));
   overflow-x: hidden;
   background: var(--asp-paper);
   color: var(--asp-ink);
@@ -71,10 +131,22 @@
   line-height: 1.6;
 }
 
+/* On large monitors the whole page grows with the screen, as drawn. Heights in
+   vh are divided by the same number (var(--asp-zoom)). */
+:root { --asp-zoom: 1; }
+@media (min-width: 1800px) { :root { --asp-zoom: 1.2; } }
+@media (min-width: 2400px) { :root { --asp-zoom: 1.6; } }
+@media (min-width: 3600px) { :root { --asp-zoom: 2.4; } }
+@media (min-width: 1800px) { .asp-page { zoom: var(--asp-zoom); } }
+/* The doorway and the Searching screen already measure themselves in vh. */
+@media (min-width: 1800px) { .asp-door, .asp-searching { zoom: 0.8333; } }
+@media (min-width: 2400px) { .asp-door, .asp-searching { zoom: 0.625; } }
+@media (min-width: 3600px) { .asp-door, .asp-searching { zoom: 0.4167; } }
+
 .asp-dark {
   position: relative;
-  background: var(--asp-night);
-  color: var(--asp-cream);
+  background: var(--asp-scene);
+  color: var(--asp-scene-ink);
   overflow: hidden;
 }
 
@@ -109,7 +181,16 @@
   background-image: url("/images/redesign/grain.png");
   background-size: 128px 128px;
   background-repeat: repeat;
+  opacity: 0.028;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(#000 55%, rgba(0, 0, 0, 0));
+  mask-image: linear-gradient(#000 55%, rgba(0, 0, 0, 0));
+}
+.dark .asp-grain {
+  opacity: 0.1;
   mix-blend-mode: overlay;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .asp-page a:focus-visible,
@@ -123,7 +204,7 @@
 .asp-dark a:focus-visible,
 .asp-dark button:focus-visible,
 .asp-dark input:focus-visible {
-  outline-color: var(--asp-lilac);
+  outline-color: var(--asp-scene-focus);
 }
 
 /* ── Shared keyframes ─────────────────────────────────────────────── */
@@ -193,7 +274,7 @@
   min-height: 44px;
   min-width: 0;
   text-decoration: none;
-  color: var(--asp-cream);
+  color: var(--asp-scene-ink);
 }
 
 .asp-med {
@@ -204,7 +285,7 @@
   padding: 2px;
   border-radius: 9999px;
   background: linear-gradient(140deg, #fbeec6 0%, #d9b76a 38%, #8a6a2a 68%, #e8cf8f 100%);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 7px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--asp-med-shadow);
 }
 .asp-med > span {
   display: block;
@@ -212,21 +293,22 @@
   height: 100%;
   padding: 1px;
   border-radius: 9999px;
-  background: #120e09;
+  background: var(--asp-med-ground);
 }
-.asp-med img {
+/* A background, not an <img>: only the face of the chosen theme is fetched. */
+.asp-med-face {
   display: block;
   width: 100%;
   height: 100%;
   border-radius: 9999px;
-  object-fit: cover;
+  background: var(--asp-face) center / cover no-repeat;
 }
 
 .asp-brand-div {
   width: 1px;
   height: 32px;
   flex-shrink: 0;
-  background: linear-gradient(180deg, rgba(217, 183, 106, 0), rgba(217, 183, 106, 0.8), rgba(217, 183, 106, 0));
+  background: linear-gradient(180deg, rgba(var(--asp-hairline), 0), rgba(var(--asp-hairline), 0.75), rgba(var(--asp-hairline), 0));
 }
 
 .asp-logotype {
@@ -247,25 +329,25 @@
   font-weight: 500;
   font-size: 14px;
   letter-spacing: 0.02em;
-  color: var(--asp-gold);
+  color: var(--asp-scene-gold);
 }
 .asp-logo-ask::after {
   content: "";
   flex: 1 1 auto;
   height: 1px;
   margin-top: 2px;
-  background: linear-gradient(90deg, rgba(217, 183, 106, 0.75), rgba(217, 183, 106, 0));
+  background: linear-gradient(90deg, rgba(var(--asp-hairline), 0.65), rgba(var(--asp-hairline), 0));
 }
 
-/* The design's drop-shadow filter is drawn as a plain text layer instead, so
-   no filter ever touches text. */
+/* In the evening the design's drop-shadow filter is drawn as a plain text layer
+   instead, so no filter ever touches text. By day the name has no shadow. */
 .asp-logo-name-wrap {
   position: relative;
   display: inline-block;
   margin-top: 1px;
   white-space: nowrap;
 }
-.asp-logo-name-wrap::before {
+.dark .asp-logo-name-wrap::before {
   content: attr(data-text);
   position: absolute;
   top: 1px;
@@ -286,8 +368,7 @@
   font-size: 22px;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  background-image: linear-gradient(110deg, rgba(255, 255, 255, 0) 42%, rgba(255, 251, 238, 0.95) 50%, rgba(255, 255, 255, 0) 58%),
-    linear-gradient(180deg, #fffaf0 0%, #f6e7bf 36%, #d4ae5c 54%, #b58c3f 62%, #f3dfa6 100%);
+  background-image: var(--asp-logo-name);
   background-size: 260% 100%, 100% 100%;
   background-position: 130% 0, 0 0;
   background-repeat: no-repeat;
@@ -302,9 +383,9 @@
   height: 40px;
   flex-shrink: 0;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 248, 232, 0.25);
+  border: 1px solid var(--asp-scene-line);
   background: transparent;
-  color: var(--asp-cream);
+  color: var(--asp-scene-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -329,9 +410,9 @@
   min-height: 44px;
   padding: 0 20px;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 248, 232, 0.28);
+  border: 1px solid var(--asp-scene-line);
   font-size: 14px;
-  color: rgba(255, 248, 232, 0.85);
+  color: var(--asp-scene-soft);
   text-decoration: none;
   background: transparent;
   cursor: pointer;
@@ -339,7 +420,8 @@
   white-space: nowrap;
   transition: background 160ms;
 }
-.asp-ghost-pill:hover { background: rgba(255, 248, 232, 0.12); color: var(--asp-cream); }
+.asp-ghost-pill:hover,
+.asp-hdr-btn:hover { background: var(--asp-scene-fill); color: var(--asp-scene-ink); }
 .asp-only-phone { display: none; }
 @media (max-width: 767px) {
   .asp-only-phone { display: inline; }
@@ -355,9 +437,10 @@
   width: 340px;
   padding: 0 6px 0 16px;
   border-radius: 9999px;
-  background: rgba(255, 248, 232, 0.08);
-  border: 1px solid rgba(255, 248, 232, 0.24);
+  background: var(--asp-scene-fill);
+  border: 1px solid var(--asp-scene-line);
 }
+.asp-hsearch svg { flex-shrink: 0; stroke: var(--asp-scene-muted); }
 .asp-hsearch input {
   flex: 1 1 auto;
   min-width: 0;
@@ -366,18 +449,18 @@
   background: transparent;
   font-family: var(--asp-sans);
   font-size: 16px;
-  color: var(--asp-cream);
+  color: var(--asp-scene-ink);
 }
-.asp-hsearch input::placeholder { color: rgba(255, 248, 232, 0.7); opacity: 1; }
+.asp-hsearch input::placeholder { color: var(--asp-scene-muted); opacity: 1; }
 .asp-hsearch input:focus { outline: none; }
-.asp-hsearch:focus-within { outline: 3px solid var(--asp-lilac); outline-offset: 3px; }
+.asp-hsearch:focus-within { outline: 3px solid var(--asp-scene-focus); outline-offset: 3px; }
 .asp-hicon {
   display: none;
   width: 44px;
   height: 44px;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 248, 232, 0.25);
-  color: var(--asp-cream);
+  border: 1px solid var(--asp-scene-line);
+  color: var(--asp-scene-ink);
   align-items: center;
   justify-content: center;
 }
@@ -446,12 +529,12 @@
     padding-right: max(10px, env(safe-area-inset-right));
   }
   .asp-brand { gap: 10px; }
-  .asp-med { width: 34px; height: 34px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.42); }
+  .asp-med { width: 34px; height: 34px; }
   .asp-brand-div { height: 26px; }
   .asp-logo-ask { font-size: 12px; }
   .asp-logo-ask::after { margin-top: 1px; }
   .asp-logo-name,
-  .asp-logo-name-wrap::before { font-size: 18px; }
+  .dark .asp-logo-name-wrap::before { font-size: 18px; }
   .asp-ghost-pill { padding: 0 14px; font-size: 13px; }
 }
 
@@ -481,8 +564,8 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   left: 0;
   z-index: 1000;
   min-height: 100%;
-  background: #0b0906;
-  color: var(--asp-cream);
+  background: var(--asp-scene);
+  color: var(--asp-scene-ink);
   font-family: var(--asp-sans);
   overflow: hidden;
   opacity: 1;
@@ -493,12 +576,14 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 @media (max-width: 767px) { .asp-door-set-L { display: none; } }
 @media (min-width: 768px) { .asp-door-set-P { display: none; } }
 
+/* The photographs fill the upper four fifths; the name and the verse stand on
+   the ground below them, so no word ever covers a face. */
 .asp-ph {
   position: absolute;
-  top: -8%;
-  right: -8%;
-  bottom: -8%;
-  left: -8%;
+  top: 0;
+  right: 0;
+  bottom: 20%;
+  left: 0;
   overflow: hidden;
   isolation: isolate;
   opacity: 0;
@@ -515,6 +600,9 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   background-size: cover;
   background-repeat: no-repeat;
 }
+/* This scan carries the black edge of its negative: drawn a little larger, the
+   edge stays outside the frame. */
+.asp-ph-img[data-edge] { top: -4%; right: -4%; bottom: -4%; left: -4%; }
 .asp-ph-grade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 /* The first photo loads at once — but only the one this screen width shows. */
 @media (min-width: 768px) {
@@ -524,57 +612,46 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   .asp-door-set-P .asp-ph-first .asp-ph-img { background-image: url("/images/redesign/photos/folded-hands.webp"); }
 }
 
-.asp-weave { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
-
-/* Landscape set: 35 s cycle, 7 s per photo, 2.6 s transitions. The design's
-   focus-pull blur is dropped from these frames (filters never animate). */
+/* Landscape set: 35 s for five photographs. A photograph only fades in and grows
+   by 4.5% while it stands, at one even speed: nothing pushes, drifts or shakes. */
 @keyframes asp-Lp0 {
-  0% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.166); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  7.429% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  20% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 2; animation-timing-function: linear; }
-  20.01% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  26.314% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.051); z-index: 1; animation-timing-function: linear; }
-  26.334% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.166); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.166); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 1; transform: scale(1); }
+  26.857% { opacity: 1; transform: scale(1.045); }
+  26.886% { opacity: 0; transform: scale(1.045); }
+  99.971% { opacity: 0; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Lp1 {
-  0% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.123); z-index: 1; animation-timing-function: linear; }
-  20% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.123); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  27.429% { opacity: 1; transform: translate3d(-1.6%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  40% { opacity: 1; transform: translate3d(1.6%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  40.01% { opacity: 1; transform: translate3d(1.6%, 0, 0) scale(1.08); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  47.429% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.458); z-index: 1; animation-timing-function: linear; }
-  47.449% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.123); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.123); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 0; transform: scale(1); }
+  20% { opacity: 0; transform: scale(1); }
+  26.857% { opacity: 1; transform: scale(1.01149); }
+  46.857% { opacity: 1; transform: scale(1.045); }
+  46.886% { opacity: 0; transform: scale(1.045); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Lp2 {
-  0% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.257); z-index: 1; animation-timing-function: linear; }
-  40% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.257); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  47.429% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 2; animation-timing-function: linear; }
-  60% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  60.01% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.08); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  66.314% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.123); z-index: 1; animation-timing-function: linear; }
-  66.334% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.257); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.257); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 0; transform: scale(1); }
+  40% { opacity: 0; transform: scale(1); }
+  46.857% { opacity: 1; transform: scale(1.01149); }
+  66.857% { opacity: 1; transform: scale(1.045); }
+  66.886% { opacity: 0; transform: scale(1.045); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Lp3 {
-  0% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.134); z-index: 1; animation-timing-function: linear; }
-  60% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.134); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  67.429% { opacity: 1; transform: translate3d(1.6%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  80% { opacity: 1; transform: translate3d(-1.6%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  80.01% { opacity: 1; transform: translate3d(-1.6%, 0, 0) scale(1.08); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  87.429% { opacity: 0; transform: translate3d(-3.6%, 0, 0) scale(1.102); z-index: 1; animation-timing-function: linear; }
-  87.449% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.134); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.134); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 0; transform: scale(1); }
+  60% { opacity: 0; transform: scale(1); }
+  66.857% { opacity: 1; transform: scale(1.01149); }
+  86.857% { opacity: 1; transform: scale(1.045); }
+  86.886% { opacity: 0; transform: scale(1.045); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Lp4 {
-  0% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.1); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  0.01% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.1); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  7.429% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.188); z-index: 1; animation-timing-function: linear; }
-  7.449% { opacity: 0; transform: translate3d(2%, 0, 0) scale(1.092); z-index: 1; animation-timing-function: linear; }
-  80% { opacity: 0; transform: translate3d(2%, 0, 0) scale(1.092); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  87.429% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.04); z-index: 2; animation-timing-function: linear; }
-  100% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.1); z-index: 2; animation-timing-function: linear; }
+  0% { opacity: 1; transform: scale(1.03351); }
+  6.857% { opacity: 0; transform: scale(1.045); }
+  6.886% { opacity: 0; transform: scale(1); }
+  80% { opacity: 0; transform: scale(1); }
+  86.857% { opacity: 1; transform: scale(1.01149); }
+  100% { opacity: 1; transform: scale(1.03351); }
 }
 @keyframes asp-Lleak {
   0% { opacity: 0; transform: translate3d(-35%, 0, 0); }
@@ -606,65 +683,53 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 .asp-Lbloom { animation: asp-Lbloom 35s linear -4s infinite; }
 .asp-Lflare { animation: asp-Lflare 35s linear -4s infinite; }
 
-/* Portrait set: 42 s cycle, six photos. */
+/* Portrait set: 42 s for six photographs, in the same calm way. */
 @keyframes asp-Pp0 {
-  0% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.166); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  6.19% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  16.667% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 2; animation-timing-function: linear; }
-  16.677% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  21.929% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.051); z-index: 1; animation-timing-function: linear; }
-  21.949% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.166); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.166); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 1; transform: scale(1); }
+  22.381% { opacity: 1; transform: scale(1.045); }
+  22.405% { opacity: 0; transform: scale(1.045); }
+  99.976% { opacity: 0; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Pp1 {
-  0% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.123); z-index: 1; animation-timing-function: linear; }
-  16.667% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.123); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  22.857% { opacity: 1; transform: translate3d(-1.6%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  33.333% { opacity: 1; transform: translate3d(1.6%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  33.343% { opacity: 1; transform: translate3d(1.6%, 0, 0) scale(1.08); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  39.524% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.458); z-index: 1; animation-timing-function: linear; }
-  39.544% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.123); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.123); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 0; transform: scale(1); }
+  16.667% { opacity: 0; transform: scale(1); }
+  22.381% { opacity: 1; transform: scale(1.01149); }
+  39.048% { opacity: 1; transform: scale(1.045); }
+  39.071% { opacity: 0; transform: scale(1.045); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Pp2 {
-  0% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.257); z-index: 1; animation-timing-function: linear; }
-  33.333% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.257); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  39.524% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 2; animation-timing-function: linear; }
-  50% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  50.01% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.08); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  55.262% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.123); z-index: 1; animation-timing-function: linear; }
-  55.282% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.257); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.257); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 0; transform: scale(1); }
+  33.333% { opacity: 0; transform: scale(1); }
+  39.048% { opacity: 1; transform: scale(1.01149); }
+  55.714% { opacity: 1; transform: scale(1.045); }
+  55.738% { opacity: 0; transform: scale(1.045); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Pp3 {
-  0% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.134); z-index: 1; animation-timing-function: linear; }
-  50% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.134); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  56.19% { opacity: 1; transform: translate3d(1.6%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  66.667% { opacity: 1; transform: translate3d(-1.6%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  66.677% { opacity: 1; transform: translate3d(-1.6%, 0, 0) scale(1.08); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  69.762% { opacity: 0; transform: translate3d(-1.6%, 0, 0) scale(1.102); z-index: 1; animation-timing-function: linear; }
-  69.782% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.134); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(1.6%, 0, 0) scale(1.134); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 0; transform: scale(1); }
+  50% { opacity: 0; transform: scale(1); }
+  55.714% { opacity: 1; transform: scale(1.01149); }
+  72.381% { opacity: 1; transform: scale(1.045); }
+  72.405% { opacity: 0; transform: scale(1.045); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Pp4 {
-  0% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.071); z-index: 1; animation-timing-function: linear; }
-  66.667% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.071); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  69.762% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.071); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  72.857% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.04); z-index: 2; animation-timing-function: linear; }
-  83.333% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.1); z-index: 2; animation-timing-function: linear; }
-  83.343% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.1); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  89.524% { opacity: 0; transform: translate3d(-2%, 0, 0) scale(1.122); z-index: 1; animation-timing-function: linear; }
-  89.544% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.071); z-index: 1; animation-timing-function: linear; }
-  100% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.071); z-index: 1; animation-timing-function: linear; }
+  0% { opacity: 0; transform: scale(1); }
+  66.667% { opacity: 0; transform: scale(1); }
+  72.381% { opacity: 1; transform: scale(1.01149); }
+  89.048% { opacity: 1; transform: scale(1.045); }
+  89.071% { opacity: 0; transform: scale(1.045); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes asp-Pp5 {
-  0% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  0.01% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  6.19% { opacity: 0; transform: translate3d(0%, 0, 0) scale(1.061); z-index: 1; animation-timing-function: linear; }
-  6.21% { opacity: 0; transform: translate3d(2%, 0, 0) scale(1.134); z-index: 1; animation-timing-function: linear; }
-  83.333% { opacity: 0; transform: translate3d(2%, 0, 0) scale(1.134); z-index: 2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-  89.524% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.08); z-index: 2; animation-timing-function: linear; }
-  100% { opacity: 1; transform: translate3d(0%, 0, 0) scale(1.03); z-index: 2; animation-timing-function: linear; }
+  0% { opacity: 1; transform: scale(1.03351); }
+  5.714% { opacity: 0; transform: scale(1.045); }
+  5.738% { opacity: 0; transform: scale(1); }
+  83.333% { opacity: 0; transform: scale(1); }
+  89.048% { opacity: 1; transform: scale(1.01149); }
+  100% { opacity: 1; transform: scale(1.03351); }
 }
 @keyframes asp-Pleak {
   0% { opacity: 0; transform: translate3d(-35%, 0, 0); }
@@ -724,10 +789,14 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 }
 
 .asp-door-scrim { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
-.asp-door-scrim-1 { background: linear-gradient(180deg, rgba(22, 18, 12, 0.42) 0%, rgba(22, 18, 12, 0.1) 30%, rgba(22, 18, 12, 0.46) 60%, rgba(22, 18, 12, 0.92) 100%); }
-.asp-door-scrim-2 { background: radial-gradient(115% 62% at 50% 88%, rgba(22, 18, 12, 0.7), rgba(22, 18, 12, 0.32) 55%, rgba(22, 18, 12, 0) 78%); }
-.asp-door-scrim-3 { background: radial-gradient(120% 90% at 50% 92%, rgba(201, 162, 75, 0.16), rgba(201, 162, 75, 0) 55%); }
-.asp-door-scrim-4 { background: radial-gradient(120% 100% at 50% 42%, rgba(11, 9, 6, 0) 62%, rgba(11, 9, 6, 0.35) 100%); }
+/* --door-veil is the ground the words stand on, laid over the photograph. */
+.asp-door { --door-veil: 251, 248, 241; }
+.dark .asp-door { --door-veil: 22, 18, 12; }
+.asp-door-scrim-1 { background: linear-gradient(180deg, rgba(var(--door-veil), 0.12) 0%, rgba(var(--door-veil), 0) 26%, rgba(var(--door-veil), 0.16) 42%, rgba(var(--door-veil), 0.76) 60%, rgba(var(--door-veil), 0.96) 72%, rgb(var(--door-veil)) 79.5%); }
+.asp-door-scrim-2 { background: radial-gradient(90% 46% at 50% 92%, rgba(255, 240, 205, 0.75), rgba(255, 240, 205, 0) 78%); }
+.asp-door-scrim-3 { background: radial-gradient(70% 40% at 50% 100%, rgba(233, 190, 96, 0.2), rgba(233, 190, 96, 0) 80%); }
+.asp-door-scrim-4 { background: radial-gradient(110% 100% at 50% 40%, rgba(var(--door-veil), 0) 58%, rgba(var(--door-veil), 0.55) 100%); }
+.dark .asp-door-scrim-2 { background: radial-gradient(90% 46% at 50% 92%, rgba(77, 60, 34, 0.6), rgba(77, 60, 34, 0) 78%); }
 .asp-door .asp-grain { z-index: 4; opacity: 0.07; }
 
 @keyframes asp-sweep {
@@ -742,9 +811,11 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   width: 60%;
   height: 160%;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(255, 244, 214, 0) 0%, rgba(255, 244, 214, 0.05) 30%, rgba(255, 244, 214, 0.12) 50%, rgba(255, 244, 214, 0.05) 70%, rgba(255, 244, 214, 0) 100%);
+  background: linear-gradient(90deg, rgba(255, 250, 236, 0) 0%, rgba(255, 250, 236, 0.12) 30%, rgba(255, 250, 236, 0.34) 50%, rgba(255, 250, 236, 0.12) 70%, rgba(255, 250, 236, 0) 100%);
   animation: asp-sweep 11s ease-in-out infinite;
 }
+
+.dark .asp-sweep { opacity: 0.36; }
 
 @keyframes asp-up {
   from { opacity: 0; transform: translate3d(0, 40%, 0); }
@@ -775,68 +846,84 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding: 88px 24px clamp(56px, 13vh, 130px);
-  padding-bottom: max(clamp(56px, 13vh, 130px), env(safe-area-inset-bottom));
+  padding: 16px 24px max(6.5vh, env(safe-area-inset-bottom));
   text-align: center;
   pointer-events: none;
 }
-.asp-door-ask {
-  margin: 0 0 0 0.42em;
-  font-size: clamp(11px, 1.3vw, 14px);
-  font-weight: 600;
-  letter-spacing: 0.42em;
-  text-transform: uppercase;
-  color: #fff3d6;
-  text-shadow: 0 2px 18px rgba(22, 18, 12, 0.9), 0 0 34px rgba(22, 18, 12, 0.7);
+/* A soft light of the ground behind the name, where it still meets the photograph. */
+.asp-door-light { position: relative; width: 0; height: 0; }
+.asp-door-light span {
+  position: absolute;
+  left: -440px;
+  top: -46px;
+  width: 880px;
+  height: 230px;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(var(--door-veil), 0.72) 0%, rgba(var(--door-veil), 0.46) 46%, rgba(var(--door-veil), 0) 100%);
 }
+.asp-door-ask {
+  position: relative;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  font-family: var(--asp-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(24px, 4.6vh, 104px);
+  line-height: 1.1;
+  color: var(--asp-scene-gold);
+  text-shadow: 0 0 14px rgba(var(--door-veil), 0.95), 0 0 5px rgba(var(--door-veil), 0.8);
+}
+.asp-door-ask::before,
+.asp-door-ask::after {
+  content: "";
+  width: clamp(36px, 5vw, 150px);
+  height: 1px;
+  background: linear-gradient(90deg, rgba(var(--asp-hairline), 0), rgba(var(--asp-hairline), 0.8));
+}
+.asp-door-ask::after { background: linear-gradient(270deg, rgba(var(--asp-hairline), 0), rgba(var(--asp-hairline), 0.8)); }
 .asp-door-title {
   margin: 0;
   font-family: var(--asp-serif);
-  font-size: clamp(2.4rem, min(9vw, 11vh), 7.4rem);
+  position: relative;
+  font-size: clamp(2.2rem, min(10vw, 10.5vh), 15rem);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.08;
   padding-bottom: 0.06em;
-  background: linear-gradient(100deg, #fff8e8 0%, #f3dfa6 22%, #fff8e8 40%, #e6dcff 58%, #d9b76a 78%, #fff8e8 100%);
+  background-image: linear-gradient(100deg, #2b2112 0%, #8a6414 22%, #2b2112 40%, #51409a 58%, #a2771f 78%, #2b2112 100%);
   background-size: 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
+.dark .asp-door-title { background-image: linear-gradient(100deg, #fff8e8 0%, #f3dfa6 22%, #fff8e8 40%, #e6dcff 58%, #d9b76a 78%, #fff8e8 100%); }
 .asp-door-rule {
   width: 120px;
   height: 1px;
-  margin: 6px auto 14px;
-  background: linear-gradient(90deg, rgba(201, 162, 75, 0), rgba(201, 162, 75, 0.9), rgba(201, 162, 75, 0));
+  margin: 0.4vh auto 1.6vh;
+  background: linear-gradient(90deg, rgba(var(--asp-hairline), 0), rgba(var(--asp-hairline), 0.9), rgba(var(--asp-hairline), 0));
 }
-.asp-door-verse { position: relative; max-width: 640px; margin: 0 auto; }
-.asp-door-quote {
-  font-family: Georgia, serif;
-  font-size: 50px;
-  line-height: 1;
-  color: rgba(201, 162, 75, 0.42);
-  text-shadow: 0 2px 20px rgba(22, 18, 12, 0.9);
-  margin-bottom: -12px;
-}
+.asp-door-verse { position: relative; max-width: min(92vw, 152vh, 2600px); margin: 0 auto; }
 .asp-door-verses { display: grid; }
 .asp-v { grid-area: 1 / 1; align-self: end; opacity: 0; }
 .asp-v-text {
   margin: 0;
   font-family: var(--asp-serif);
-  font-size: clamp(16px, 1.95vw, 21px);
+  font-size: clamp(16px, min(2.7vh, 2.4vw), 60px);
   font-style: italic;
-  color: rgba(255, 248, 232, 0.95);
-  text-shadow: 0 2px 16px rgba(22, 18, 12, 0.85);
+  text-wrap: balance;
+  color: var(--asp-scene-soft);
   line-height: 1.56;
 }
 .asp-v-src {
-  margin: 16px 0 0;
-  font-size: 11px;
+  margin: 1.4vh 0 0;
+  font-size: clamp(11px, 1.35vh, 28px);
   font-weight: 600;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: rgba(201, 162, 75, 0.95);
-  text-shadow: 0 2px 12px rgba(22, 18, 12, 0.9);
+  color: var(--asp-scene-gold);
 }
 .asp-hit {
   position: absolute;
@@ -854,351 +941,35 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.asp-hit:focus-visible { outline: 3px solid var(--asp-lilac); outline-offset: -6px; }
+.asp-hit:focus-visible { outline: 3px solid var(--asp-scene-focus); outline-offset: -6px; }
 
 @media (max-width: 767px) {
-  .asp-door-copy { padding: 88px 24px 52px; padding-bottom: max(52px, env(safe-area-inset-bottom)); }
-  .asp-door-ask { font-size: 11px; }
+  .asp-door-scrim-1 { background: linear-gradient(180deg, rgba(var(--door-veil), 0.1) 0%, rgba(var(--door-veil), 0) 34%, rgba(var(--door-veil), 0.6) 53%, rgba(var(--door-veil), 0.94) 68%, rgb(var(--door-veil)) 79.5%); }
+  .asp-door-copy { padding: 88px 24px max(52px, env(safe-area-inset-bottom)); }
+  .asp-door-light span { left: -190px; top: -30px; width: 380px; height: 150px; }
+  .asp-door-ask { font-size: 28px; }
+  .asp-door-ask::before,
+  .asp-door-ask::after { width: 40px; }
   .asp-door-title { font-size: 38px; }
-  .asp-v-text { font-size: 16px; }
+  .asp-door-rule { margin: 6px auto 14px; }
+  .asp-door-verse { max-width: 640px; }
+  .asp-v-text { font-size: 16px; text-wrap: wrap; }
+  .asp-v-src { margin-top: 16px; font-size: 11px; }
 }
 
-/* ═════════════════════════ 3 · ASK (HOME) ═════════════════════════ */
+/* ═════════════════════════ 3 · PAPER SECTIONS ═════════════════════════
+   Shared by the Ask page, the answer, Dig Deeper and Advanced. What exists
+   only on the Ask page is in app/ask-home.css. */
 
-.asp-ask-hero {
-  min-height: 880px;
-  display: flex;
-  flex-direction: column;
-}
-.asp-ask-base { position: absolute; top: -4%; right: -4%; bottom: -4%; left: -4%; background: radial-gradient(ellipse 55% 65% at 50% 42%, #4d3c22 0%, #2b2217 42%, #16120c 78%); }
-.asp-ask-photo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; opacity: 0.4; }
-.asp-ask-photo-img {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background-image: url("/images/redesign/photos/vrindavan-deities.webp");
-  background-size: cover;
-  background-position: 56% 30%;
-  will-change: transform;
-}
-@keyframes asp-kb {
-  from { transform: scale(1.02); }
-  to { transform: scale(1.1); }
-}
-.asp-kb { animation: asp-kb 24s ease-out infinite alternate; }
-.asp-ask-dim { background: radial-gradient(ellipse 50% 45% at 50% 48%, rgba(22, 18, 12, 0.6), rgba(22, 18, 12, 0) 100%); }
-.asp-ask-glow-gold {
-  position: absolute;
-  left: 36%;
-  top: -22%;
-  width: 980px;
-  height: 980px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(217, 183, 106, 0.28) 0%, rgba(217, 183, 106, 0) 62%);
-  pointer-events: none;
-}
-.asp-ask-glow-violet {
-  position: absolute;
-  left: -18%;
-  bottom: -42%;
-  width: 1000px;
-  height: 1000px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(139, 110, 224, 0.24) 0%, rgba(139, 110, 224, 0) 60%);
-  animation-delay: -11s;
-  pointer-events: none;
-}
-.asp-ask-glow-phone { display: none; }
-.asp-ask-shade { background: linear-gradient(180deg, rgba(22, 18, 12, 0.55) 0%, rgba(22, 18, 12, 0.1) 34%, rgba(22, 18, 12, 0.5) 74%, #16120c 100%); }
-.asp-ask-hero .asp-grain { opacity: 0.1; }
-
-/* Floating light bubbles */
-@keyframes asp-bub-dA { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 14% { opacity: 1; } 50% { transform: translate3d(-14px, -280px, 0); } 86% { opacity: 1; } 100% { transform: translate3d(28px, -560px, 0); opacity: 0; } }
-@keyframes asp-bub-dB { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 14% { opacity: 1; } 50% { transform: translate3d(20px, -314px, 0); } 86% { opacity: 1; } 100% { transform: translate3d(-40px, -627px, 0); opacity: 0; } }
-@keyframes asp-bub-dC { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 14% { opacity: 1; } 50% { transform: translate3d(-28px, -246px, 0); } 86% { opacity: 1; } 100% { transform: translate3d(55px, -493px, 0); opacity: 0; } }
-@keyframes asp-bub-dD { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 14% { opacity: 1; } 50% { transform: translate3d(9px, -336px, 0); } 86% { opacity: 1; } 100% { transform: translate3d(-18px, -672px, 0); opacity: 0; } }
-@keyframes asp-bub-pA { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 14% { opacity: 1; } 50% { transform: translate3d(-14px, -190px, 0); } 86% { opacity: 1; } 100% { transform: translate3d(28px, -380px, 0); opacity: 0; } }
-@keyframes asp-bub-pB { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 14% { opacity: 1; } 50% { transform: translate3d(20px, -213px, 0); } 86% { opacity: 1; } 100% { transform: translate3d(-40px, -426px, 0); opacity: 0; } }
-@keyframes asp-bub-pC { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 14% { opacity: 1; } 50% { transform: translate3d(-28px, -167px, 0); } 86% { opacity: 1; } 100% { transform: translate3d(55px, -334px, 0); opacity: 0; } }
-@keyframes asp-bub-pD { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 14% { opacity: 1; } 50% { transform: translate3d(9px, -228px, 0); } 86% { opacity: 1; } 100% { transform: translate3d(-18px, -456px, 0); opacity: 0; } }
-.asp-bubs { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
-.asp-bub { position: absolute; pointer-events: none; will-change: transform, opacity; }
-.asp-bub > span { display: block; width: 100%; height: 100%; border-radius: 50%; }
-.asp-bubs-phone { display: none; }
-
-.asp-hero {
-  position: relative;
-  z-index: 1;
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 90px 40px 150px;
-}
 .asp-eyebrow {
   margin: 0;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.42em;
   text-transform: uppercase;
-  color: var(--asp-gold);
+  color: var(--asp-scene-gold);
 }
-.asp-word {
-  margin: 16px 0 0;
-  font-family: var(--asp-serif);
-  font-weight: 600;
-  font-size: 112px;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  background: linear-gradient(100deg, #fff8e8 10%, #e6dcff 52%, #d9b76a 96%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  padding-bottom: 0.04em;
-}
-.asp-word-br { display: none; }
-.asp-tagline {
-  margin: 18px 0 0;
-  font-family: var(--asp-serif);
-  font-style: italic;
-  font-weight: 500;
-  font-size: 24px;
-  color: rgba(255, 248, 232, 0.8);
-}
-
-/* The search box */
-.asp-ask-form { margin: 52px 0 0; width: 100%; max-width: 760px; }
-.asp-box { position: relative; border-radius: 21.5px; box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55); }
-@keyframes asp-halo {
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.03); }
-}
-.asp-halo {
-  position: absolute;
-  top: -26px;
-  left: -40px;
-  right: -40px;
-  bottom: -26px;
-  border-radius: 60px;
-  background: radial-gradient(ellipse 50% 60% at 50% 50%, rgba(217, 183, 106, 0.3), rgba(217, 183, 106, 0) 72%);
-  pointer-events: none;
-  animation: asp-halo 6s ease-in-out infinite;
-}
-.asp-frame {
-  position: relative;
-  padding: 1.5px;
-  border-radius: 21.5px;
-  overflow: hidden;
-  isolation: isolate;
-  -webkit-mask-image: linear-gradient(#000, #000);
-  mask-image: linear-gradient(#000, #000);
-  background: rgba(217, 183, 106, 0.45);
-}
-@keyframes asp-rim {
-  to { transform: rotate(360deg); }
-}
-.asp-rim {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 900px;
-  height: 900px;
-  margin: -450px 0 0 -450px;
-  background: conic-gradient(from 0deg, rgba(255, 240, 200, 0) 0deg, rgba(255, 240, 200, 0) 240deg, rgba(255, 236, 190, 0.95) 296deg, rgba(165, 140, 240, 0.9) 326deg, rgba(255, 240, 200, 0) 360deg);
-  animation: asp-rim 9s linear infinite;
-  will-change: transform;
-}
-.asp-box-inner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 10px 10px 22px;
-  background: #fefcf8;
-  border-radius: 20px;
-}
-.asp-box-icon { flex-shrink: 0; }
-.asp-qwrap {
-  position: relative;
-  flex: 1 1 200px;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  height: 52px;
-}
-.asp-qwrap input {
-  width: 100%;
-  height: 52px;
-  border: 0;
-  background: transparent;
-  font-family: var(--asp-sans);
-  font-size: 19px;
-  color: #201b12;
-  -webkit-appearance: none;
-  appearance: none;
-  border-radius: 0;
-}
-.asp-qwrap input:focus { outline: none; }
-.asp-qwrap input::-webkit-search-cancel-button { -webkit-appearance: none; }
-.asp-frame:focus-within { box-shadow: 0 0 0 3px var(--asp-lilac); }
-/* The self-typing overlay: on top of the real input, never in its way. It
-   carries no overflow clipping, so a letter's rise is never cut by a box. */
-.asp-tw {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  pointer-events: none;
-  white-space: nowrap;
-  font-family: var(--asp-serif);
-  font-style: italic;
-  font-weight: 500;
-  font-size: 23px;
-  color: #6e6353;
-  transition: opacity 200ms;
-}
-.asp-qwrap:focus-within .asp-tw,
-.asp-tw[data-hidden="true"] { opacity: 0; }
-.asp-tw-line { display: inline-flex; align-items: center; }
-.asp-tw-line[data-phase="out"] { opacity: 0; transform: translate3d(0, -8px, 0); transition: opacity 0.7s ease, transform 0.7s ease; }
-.asp-ch { display: inline-block; }
-@keyframes asp-chA {
-  from { opacity: 0; transform: translate3d(0, 0.32em, 0); color: #c9a24b; }
-  to { opacity: 1; transform: none; color: #6e6353; }
-}
-@keyframes asp-chB {
-  from { opacity: 0; transform: translate3d(0, 0.32em, 0); color: #c9a24b; }
-  to { opacity: 1; transform: none; color: #6e6353; }
-}
-@keyframes asp-caret {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0; }
-}
-.asp-caret-wrap { display: inline-flex; }
-.asp-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.05em;
-  margin-left: 3px;
-  border-radius: 1px;
-  background: #6b57c9;
-  animation: asp-caret 1s steps(1) infinite;
-}
-
-.asp-mic {
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
-  border-radius: 9999px;
-  border: 1px solid #d8ccb8;
-  background: #fefcf8;
-  color: #51409a;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-}
-.asp-mic[aria-pressed="true"] { background: #ece8f9; border-color: #6b57c9; animation: asp-mic-breathe 1.8s ease-in-out infinite; }
-.asp-mic[aria-busy="true"] { opacity: 0.55; cursor: progress; }
-@keyframes asp-mic-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-.asp-hero .asp-voice-note { margin: 14px 0 0; font-size: 16px; line-height: 1.45; text-align: center; color: #f3e9d4; opacity: 1; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
-.asp-voice-heard { display: block; margin-bottom: 4px; font-family: var(--asp-serif); font-size: 21px; line-height: 1.3; color: #fff8e8; }
-.asp-hero .asp-voice-note:empty { display: none; }
-
-.asp-cta {
-  position: relative;
-  overflow: hidden;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 52px;
-  padding: 0 28px;
-  border: 0;
-  border-radius: 9999px;
-  background: linear-gradient(135deg, #6b57c9, #51409a);
-  color: #ffffff;
-  font-family: var(--asp-sans);
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-decoration: none;
-  box-shadow: 0 10px 34px rgba(107, 87, 201, 0.3);
-  cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
-}
-.asp-cta:hover { transform: translateY(-2px); color: #ffffff; }
-.asp-cta:active { transform: scale(0.97); }
-.asp-cta-glint {
-  position: absolute;
-  top: -10%;
-  bottom: -10%;
-  left: 0;
-  width: 34%;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0));
-  pointer-events: none;
-  animation-delay: -3.5s;
-}
-.asp-cta-arrow-phone { display: none; }
-
-.asp-chips { margin-top: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.asp-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 9999px;
-  background: rgba(255, 248, 232, 0.07);
-  border: 1px solid rgba(255, 248, 232, 0.22);
-  color: rgba(255, 248, 232, 0.88);
-  font-family: var(--asp-sans);
-  font-size: 14px;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background 160ms, border-color 160ms;
-}
-.asp-chip:hover { background: rgba(255, 248, 232, 0.16); border-color: rgba(255, 248, 232, 0.45); color: var(--asp-cream); }
-
-@keyframes asp-cue {
-  0% { transform: scaleY(0); transform-origin: top; }
-  45% { transform: scaleY(1); transform-origin: top; }
-  55% { transform: scaleY(1); transform-origin: bottom; }
-  100% { transform: scaleY(0); transform-origin: bottom; }
-}
-.asp-scrollcue {
-  position: absolute;
-  left: 50%;
-  bottom: 28px;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  z-index: 1;
-}
-.asp-scrollcue-label { font-size: 10px; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: rgba(255, 248, 232, 0.5); }
-.asp-scrollcue-track { position: relative; width: 1px; height: 44px; background: rgba(255, 248, 232, 0.15); overflow: hidden; }
-.asp-scrollcue-line { position: absolute; top: 0; left: 0; width: 1px; height: 44px; background: var(--asp-gold); animation: asp-cue 2.6s cubic-bezier(0.2, 0, 0, 1) infinite; }
-
-.asp-fade { height: 260px; background: var(--asp-fade-to-paper); }
-
 .asp-sec { padding-left: max(40px, env(safe-area-inset-left)); padding-right: max(40px, env(safe-area-inset-right)); }
-.asp-lib {
-  position: relative;
-  padding-top: 40px;
-  padding-bottom: 130px;
-  background: radial-gradient(ellipse 45% 40% at 12% 10%, rgba(139, 110, 224, 0.08), rgba(139, 110, 224, 0) 70%),
-    radial-gradient(ellipse 45% 45% at 92% 95%, rgba(201, 162, 75, 0.11), rgba(201, 162, 75, 0) 70%), var(--asp-paper);
-}
 .asp-wrap { max-width: 1280px; margin: 0 auto; }
 .asp-kicker { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: var(--asp-violet); }
 .asp-h2 {
@@ -1222,119 +993,15 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 .dark .asp-h2 em,
 .dark .asp-grad-em { background: linear-gradient(100deg, #d9b76a, #c7b8fb); -webkit-background-clip: text; background-clip: text; }
 .asp-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.asp-stats { margin-top: 80px; gap: 0; }
-.asp-stat { padding: 36px 40px 8px 40px; border-left: 1px solid var(--asp-line); }
-.asp-stat:first-child { padding-left: 0; border-left: 0; }
-.asp-stat:last-child { padding-right: 0; }
-.asp-stat-n {
-  margin: 0;
-  font-family: var(--asp-serif);
-  font-weight: 500;
-  font-size: 120px;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  background: linear-gradient(170deg, #201b12 35%, #c9a24b 120%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.dark .asp-stat-n { background: linear-gradient(170deg, #f6efdf 35%, #c9a24b 120%); -webkit-background-clip: text; background-clip: text; }
-/* The real counts carry a "+" the mockup did not, so between the design's
-   1440 px and the single-column 880 px layout the numbers scale with the
-   window instead of spilling out of their column (iPad landscape is 1024). */
-.asp-stat-n { white-space: nowrap; }
-@media (min-width: 881px) and (max-width: 1279px) {
-  .asp-stat-n { font-size: 7.8vw; }
-}
-.asp-stat-label { margin: 22px 0 0; font-size: 13px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--asp-violet); }
-.asp-stat-desc { margin: 12px 0 0; max-width: 34ch; font-size: 16px; color: var(--asp-muted); }
-
-.asp-trust { position: relative; padding-top: 20px; padding-bottom: 140px; background: var(--asp-paper); }
-.asp-trust-rule { height: 1px; background: var(--asp-line); margin-bottom: 110px; }
-.asp-trust .asp-h2 { margin: 0; max-width: 20ch; font-size: 58px; line-height: 1.1; }
-.asp-cards { margin-top: 60px; gap: 24px; }
-.asp-card {
-  padding: 36px 32px 40px;
-  background: var(--asp-card);
-  border: 1px solid var(--asp-line);
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(43, 37, 25, 0.04), 0 10px 30px rgba(43, 37, 25, 0.06);
-  transition: transform 240ms cubic-bezier(0.2, 0, 0, 1), box-shadow 240ms;
-}
-.asp-card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(43, 37, 25, 0.05), 0 16px 40px rgba(43, 37, 25, 0.09); }
-.asp-card-num { margin: 0; font-family: var(--asp-serif); font-weight: 600; font-size: 22px; color: var(--asp-gold-deep); }
-.asp-card h3 { margin: 16px 0 0; font-family: var(--asp-serif); font-weight: 600; font-size: 30px; line-height: 1.15; color: var(--asp-ink-strong); }
-.asp-card p.asp-card-body { margin: 14px 0 0; font-size: 16px; color: var(--asp-muted); }
 
 @media (max-width: 880px) {
-  .asp-word { font-size: 58px; }
-  .asp-hero { padding: 72px 20px 130px; }
   .asp-g3 { grid-template-columns: minmax(0, 1fr); }
-  .asp-stat,
-  .asp-stat:first-child { border-left: 0; padding-left: 0; padding-right: 0; border-top: 1px solid var(--asp-line); }
-  .asp-h2,
-  .asp-trust .asp-h2 { font-size: 38px; }
+  .asp-h2 { font-size: 38px; }
   .asp-sec { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
 }
-
 @media (max-width: 767px) {
-  .asp-ask-hero { min-height: 0; }
-  .asp-ask-base { top: 0; right: 0; bottom: 0; left: 0; background: radial-gradient(ellipse 90% 55% at 60% 28%, #4d3c22 0%, #2b2217 48%, #16120c 84%); }
-  .asp-ask-photo { opacity: 0.38; }
-  .asp-ask-photo-img { background-position: 57% 30%; }
-  .asp-ask-dim,
-  .asp-ask-glow-gold,
-  .asp-ask-glow-violet,
-  .asp-ask-hero .asp-grain,
-  .asp-bubs-desk,
-  .asp-scrollcue { display: none; }
-  .asp-ask-shade { background: linear-gradient(180deg, rgba(22, 18, 12, 0.4) 0%, rgba(22, 18, 12, 0.55) 45%, rgba(22, 18, 12, 0.85) 100%); }
-  .asp-ask-glow-phone {
-    display: block;
-    position: absolute;
-    left: -40%;
-    bottom: -30%;
-    width: 520px;
-    height: 520px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(139, 110, 224, 0.26) 0%, rgba(139, 110, 224, 0) 60%);
-    animation: asp-drift-phone 22s cubic-bezier(0.2, 0, 0, 1) infinite;
-    pointer-events: none;
-  }
-  .asp-bubs-phone { display: block; }
-  .asp-hero { justify-content: flex-start; padding: 24px 20px 56px; }
-  .asp-hero .asp-rise { animation-name: asp-rise-sm; animation-duration: 1.1s; }
   .asp-eyebrow { font-size: 11px; }
-  .asp-word { margin-top: 10px; font-size: 54px; line-height: 0.98; background: linear-gradient(100deg, #fff8e8 10%, #e6dcff 55%, #d9b76a 100%); -webkit-background-clip: text; background-clip: text; }
-  .asp-word-br { display: inline; }
-  .asp-tagline { margin-top: 12px; font-size: 17px; }
-  .asp-ask-form { margin-top: 24px; }
-  .asp-box { border-radius: 19.5px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55); }
-  .asp-halo { top: -18px; left: -24px; right: -24px; bottom: -18px; }
-  .asp-frame { border-radius: 19.5px; }
-  .asp-rim { width: 520px; height: 520px; margin: -260px 0 0 -260px; }
-  .asp-box-inner { gap: 6px; padding: 6px 6px 6px 16px; border-radius: 18px; }
-  .asp-box-icon { display: none; }
-  .asp-qwrap,
-  .asp-qwrap input { height: 48px; }
-  /* 16 px keeps iOS Safari from zooming the page when the box is tapped. */
-  .asp-qwrap input { font-size: 16px; }
-  .asp-tw { font-size: 19px; }
-  .asp-mic { display: inline-flex; width: 44px; height: 44px; }
-  .asp-cta { width: 48px; height: 48px; padding: 0; box-shadow: 0 8px 24px rgba(107, 87, 201, 0.35); }
-  .asp-cta-label,
-  .asp-cta-arrow-desk { display: none; }
-  .asp-cta-arrow-phone { display: block; }
-  .asp-chips { margin-top: 22px; flex-direction: column; align-items: center; gap: 8px; }
-  .asp-chip { padding: 0 16px; color: rgba(255, 248, 232, 0.9); }
-  .asp-fade { height: 140px; }
-  .asp-lib { padding-bottom: 90px; }
-  .asp-stat-n { font-size: 88px; }
-  .asp-trust { padding-bottom: 96px; }
-  .asp-trust-rule { margin-bottom: 72px; }
 }
-
 /* ═════════════════════════ 4 · SEARCHING ═════════════════════════ */
 
 /* One picture: the first light of a sunrise behind a hill, under the question.
@@ -1381,7 +1048,7 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   --sun-edge: #ffe9b4;
   --sun-ink: #fff8e8;
   --sun-word: #c0b9ac;
-  --sun-focus: var(--asp-lilac);
+  --sun-focus: var(--asp-scene-focus);
 }
 .asp-searching[data-done="true"] { opacity: 0; pointer-events: none; }
 .asp-searching-inner {
@@ -1565,7 +1232,8 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 
 /* ═════════════════════════ 5 · ANSWER ═════════════════════════ */
 
-.asp-answer-hero-base { background: radial-gradient(ellipse 60% 70% at 50% 55%, #3d3020 0%, #231c13 45%, #16120c 80%); }
+.asp-answer-hero-base { background: radial-gradient(ellipse 60% 70% at 50% 55%, #fff4d8 0%, #fdf7e9 45%, #fbf8f1 80%); }
+.dark .asp-answer-hero-base { background: radial-gradient(ellipse 60% 70% at 50% 55%, #3d3020 0%, #231c13 45%, #16120c 80%); }
 .asp-answer-glow-gold {
   position: absolute;
   left: 35%;
@@ -1573,7 +1241,7 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   width: 900px;
   height: 900px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(217, 183, 106, 0.24) 0%, rgba(217, 183, 106, 0) 60%);
+  background: radial-gradient(circle, rgba(236, 190, 96, 0.24) 0%, rgba(236, 190, 96, 0) 60%);
   pointer-events: none;
 }
 .asp-answer-glow-violet {
@@ -1583,12 +1251,11 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   width: 900px;
   height: 900px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(139, 110, 224, 0.22) 0%, rgba(139, 110, 224, 0) 60%);
+  background: radial-gradient(circle, rgba(139, 110, 224, 0.13) 0%, rgba(139, 110, 224, 0) 60%);
   animation-delay: -10s;
   pointer-events: none;
 }
 .asp-answer-glow-phone { display: none; }
-.asp-dark .asp-grain.asp-grain-10 { opacity: 0.1; }
 
 .asp-answer-head { position: relative; z-index: 1; padding-top: 120px; padding-bottom: 70px; text-align: center; }
 .asp-answer-head .asp-rise { animation-name: asp-rise; animation-duration: 1.1s; }
@@ -1601,7 +1268,7 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   font-size: 84px;
   line-height: 1.04;
   letter-spacing: -0.02em;
-  color: var(--asp-cream);
+  color: var(--asp-scene-ink);
   overflow-wrap: anywhere;
 }
 .asp-answer-warning { max-width: 800px; margin: 28px auto 0; text-align: left; }
@@ -1611,7 +1278,7 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 .asp-answer-main {
   position: relative;
   padding-bottom: 100px;
-  background: radial-gradient(ellipse 40% 30% at 85% 30%, rgba(201, 162, 75, 0.08), rgba(201, 162, 75, 0) 70%), var(--asp-paper);
+  background: radial-gradient(ellipse 40% max(30%, 260px) at 85% max(30%, 260px), rgba(201, 162, 75, 0.08), rgba(201, 162, 75, 0) 70%), var(--asp-paper);
 }
 .asp-answer-col { max-width: 800px; margin: 0 auto; }
 
@@ -1926,14 +1593,15 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
   .asp-answer-glow-gold,
   .asp-answer-glow-violet,
   .asp-dark .asp-grain.asp-grain-10 { display: none; }
-  .asp-answer-hero-base { background: radial-gradient(ellipse 100% 80% at 60% 60%, #3d3020 0%, #231c13 50%, #16120c 85%); }
-  .asp-answer-glow-phone { display: block; position: absolute; right: -35%; top: -60%; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(217, 183, 106, 0.26) 0%, rgba(217, 183, 106, 0) 60%); pointer-events: none; }
+  .asp-answer-hero-base { background: radial-gradient(ellipse 100% 80% at 60% 60%, #fff4d8 0%, #fdf7e9 50%, #fbf8f1 85%); }
+  .dark .asp-answer-hero-base { background: radial-gradient(ellipse 100% 80% at 60% 60%, #3d3020 0%, #231c13 50%, #16120c 85%); }
+  .asp-answer-glow-phone { display: block; position: absolute; right: -35%; top: -60%; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, rgba(236, 190, 96, 0.26) 0%, rgba(236, 190, 96, 0) 60%); pointer-events: none; }
   .asp-answer-head { padding: 16px 24px 20px; }
   .asp-answer-head .asp-rise { animation-name: asp-rise-sm; }
   .asp-answer-head .asp-eyebrow { font-size: 10.5px; }
   .asp-answer-q { margin-top: 10px; font-size: 38px; max-width: none; letter-spacing: 0; }
   .asp-answer-warning { margin-top: 16px; }
-  .asp-answer-fade { height: 48px; background: var(--asp-fade-answer-phone); }
+  .asp-answer-fade { height: 48px; }
   .asp-answer-main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: 72px; }
   .asp-disc-short { margin-top: -10px; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--asp-card); }
   .asp-disc-short svg { width: 18px; height: 18px; margin-top: 1px; }
@@ -1973,10 +1641,14 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
 /* ═════════════════════════ 6 · DIG DEEPER ═════════════════════════ */
 
 .asp-dig-band-base {
-  background: radial-gradient(ellipse 55% 80% at 20% 70%, rgba(139, 110, 224, 0.22), rgba(139, 110, 224, 0) 65%),
-    radial-gradient(ellipse 50% 80% at 85% 20%, rgba(217, 183, 106, 0.22), rgba(217, 183, 106, 0) 65%), #16120c;
+  background: radial-gradient(ellipse 55% 80% at 20% 70%, rgba(139, 110, 224, 0.13), rgba(139, 110, 224, 0) 65%),
+    radial-gradient(ellipse 50% 80% at 85% 20%, rgba(233, 196, 112, 0.3), rgba(233, 196, 112, 0) 65%), var(--asp-scene);
 }
-.asp-dig-head { position: relative; z-index: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding-top: 70px; padding-bottom: 64px; }
+.dark .asp-dig-band-base {
+  background: radial-gradient(ellipse 55% 80% at 20% 70%, rgba(139, 110, 224, 0.22), rgba(139, 110, 224, 0) 65%),
+    radial-gradient(ellipse 50% 80% at 85% 20%, rgba(217, 183, 106, 0.22), rgba(217, 183, 106, 0) 65%), var(--asp-scene);
+}
+.asp-dig-head { position: relative; z-index: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding-top: 56px; padding-bottom: 52px; }
 .asp-dig-head .asp-rise { animation: asp-rise-18 1s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .asp-dig-h1 {
   margin: 16px 0 0;
@@ -1985,16 +1657,16 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
   font-size: 72px;
   line-height: 1.04;
   letter-spacing: -0.03em;
-  color: var(--asp-cream);
+  color: var(--asp-scene-ink);
 }
 .asp-dig-h1 em {
   font-style: italic;
-  background: linear-gradient(100deg, #e6dcff, #d9b76a);
+  background: var(--asp-scene-title);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-.asp-dig-sub { margin: 16px 0 0; font-size: 16px; color: rgba(255, 248, 232, 0.72); overflow-wrap: anywhere; }
+.asp-dig-sub { margin: 16px 0 0; font-size: 16px; color: var(--asp-scene-muted); overflow-wrap: anywhere; }
 
 .asp-dig-main { padding-top: 48px; padding-bottom: 110px; }
 .asp-dig-layout { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px; }
@@ -2138,7 +1810,7 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
   .asp-fx { display: none !important; }
   /* The doorway rests on its first photograph. */
   .asp-Lp0,
-  .asp-Pp0 { opacity: 1 !important; transform: scale(1.03) !important; }
+  .asp-Pp0 { opacity: 1 !important; transform: none !important; }
   .asp-door .asp-up1,
   .asp-door .asp-shine,
   .asp-door .asp-in,
