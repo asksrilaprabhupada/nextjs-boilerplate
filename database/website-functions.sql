@@ -84,6 +84,7 @@ set search_path = library, public, pg_temp
 set hnsw.ef_search = '400'
 set hnsw.iterative_scan = 'relaxed_order'
 set enable_sort = off  -- for a large choice of books: take the index (0.05 s), do not compare and sort every piece (1 s)
+set jit = off  -- a small choice must sort all the same; compiling that plan first would cost 0.1 s for each vector
 as $f$
 declare v text; k integer := 0; ask text; books text[] := array(select distinct split_part(x, '|', 1) from unnest(only_from) x);
 begin
