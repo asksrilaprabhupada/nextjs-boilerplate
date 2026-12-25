@@ -6,8 +6,8 @@ Instructions for Claude Code
 
 The website reads from the library's own PostgreSQL database (Hostinger, Germany)
 through one small read-only service. Supabase is gone from the code: no client, no
-migrations, no thumbs votes. Visits, questions and the exact answers are kept in a
-database of their own, apart from the books (see "The visit book"). Reports in `docs/` that
+migrations, no thumbs votes. The questions, their exact answers and a plain count of visits are
+kept in a database of their own, apart from the books (see "The visit book"). Reports in `docs/` that
 describe Supabase are history; see `docs/README.md`.
 
 Project: Ask Śrīla Prabhupāda
@@ -95,13 +95,13 @@ The database listens to nobody but its own server. In front of it stands a small
 
 To change a function: edit `database/website-functions.sql`, have it loaded on the server (it replaces only its own functions), then deploy the website. Keep an old signature working until the old website is gone.
 
-### The visit book (what is kept of a visit)
+### The visit book (the count, the questions, the exact answers)
 
-The owner, 25 December 2026: keep the visits, the questions and the answers exactly as they were seen, to review them. They live in a database of their own (`visits`) behind a small service of their own (`server/visits`: README, setup, check); its login has no rights in the library, and the library's none here. The website reaches it at `<LIBRARY_API_URL>/visits/` with the same key; no new setting.
+The owner, 25 December 2026: keep the questions and the answers exactly as they were seen, to review them; and "I just need visitor count. Not who and not even name or IP address. Just question and answers." They live in a database of their own (`visits`) behind a small service of their own (`server/visits`: README, setup, check); its login has no rights in the library, and the library's none here. The website reaches it at `<LIBRARY_API_URL>/visits/` with the same key; no new setting.
 
-- **What is told.** `/api/search` hands over the question, how it was understood and each answer as the very JSON that was sent (`42-keep-answers.ts`). The page tells `/api/visit` which page was opened and what happened to an answer (`41-tell.ts`, marks in the HTML: `data-answer`, `data-shelf`, `data-nr`, `data-tell`). Whoever changes a card keeps these marks.
+- **What is told.** `/api/search` hands over the question, its corrected spelling, topics and filters, and each answer as the very JSON that was sent (`42-keep-answers.ts`). When somebody arrives, the page sends one empty message to `/api/visit` (`41-tell.ts`), and one is added to the day's number. Moving inside the site, a reload and the Back button do not count. Somebody who comes twice counts twice: counting people once would need their address or a cookie.
 - **Never in the way.** Everything is handed over after the response (`40-visits.ts`, `after()`), and a visit book that is slow, broken or not there changes nothing for a visitor.
-- **Never kept:** a name, an internet address, a cookie that knows a visitor again. The address is used on our server only, to make a mark that changes every night. Nothing is kept of robots, of a browser that says "do not track", or after the button on `/privacy`.
+- **Never kept, and never handed over:** anything about who asked. No name, internet address, country, device, cookie, page or click, and nothing that would show that two questions came from one person. A test holds the exact list of fields (`tests/visits.test.ts`). `mayKeep` in `40-visits.ts` keeps nothing of robots, of a browser that says "do not track", or after the button on `/privacy`.
 - **Told to visitors:** a line under the question box, `/privacy`, a link in the footer. Whoever keeps something more changes `/privacy` in the same commit. Kept for 12 months (`KEPT_MONTHS` in `44-privacy.ts`, `VISITS_KEEP_MONTHS` on the server: change both).
 - **`/review`** is the owner's private page: numbers, the list of questions, each exact answer printed by the same components as on the site (`01-narrative-response.tsx`, `06-acharya-card.tsx`; an older answer they can no longer print shows its words), Good / Partly / Wrong, a note, "does not fit" on a passage, and an Excel file. The password is checked on our server; the browser holds a cookie no script can read.
 
@@ -123,7 +123,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   └── heic/route.ts          (HEIC/HEVC + mismatch normalization to JPEG)
 │   │   ├── search/route.ts            (request boundary only: check → pipeline → JSON or SSE)
 │   │   ├── listen/route.ts            (a spoken question → text, through our own listener; keeps nothing)
-│   │   ├── visit/route.ts             (what a page tells the visit book; always 204)
+│   │   ├── visit/route.ts             (counts one visit and learns nothing else; always 204)
 │   │   ├── review/route.ts            (the one address of the review page: sign-in and passing on)
 │   │   └── verse/route.ts             (single verse by id, or by textual cross-reference)
 │   ├── components/
@@ -161,7 +161,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── verse/
 │   │   │   ├── 01-verse-view.tsx      (one verse: script, translation, word meanings, purport; swipe; a window for each reference)
 │   │   │   └── 02-verse-acharyas.tsx  (server, streamed after the verse: the previous ācāryas on this verse)
-│   │   ├── visits/01-visit-teller.tsx (in the layout: tells opened pages and presses inside an answer) · 02-privacy-choice.tsx (the button on /privacy)
+│   │   ├── visits/01-visit-teller.tsx (in the layout: counts an arrival) · 02-privacy-choice.tsx (the button on /privacy)
 │   │   ├── review/                    (the owner's page: 01 the page and its password, 02 bar chart, 03 numbers, 04 list, 05 one question with its exact answer)
 │   │   ├── layout/03-theme-toggle.tsx (light/warm-evening toggle, used by the site header)
 │   │   ├── search/05-search-progress.tsx
@@ -191,8 +191,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 37-doorway-photos.ts       (the doorway's two photo sets, their soft forms, and how long each stands)
 │   │   ├── 38-answer-store.ts         (asks once for both answers and keeps them for the tab)
 │   │   ├── 39-search-report.ts        ("How this search went" in plain words)
-│   │   ├── 40-visits.ts               (who is counted, and handing a record to the visit book; server only)
-│   │   ├── 41-tell.ts                 (what a page tells about an answer; browser only)
+│   │   ├── 40-visits.ts               (whether anything may be kept, and handing it to the visit book; server only)
+│   │   ├── 41-tell.ts                 (counts an arrival once; browser only)
 │   │   ├── 42-keep-answers.ts         (the question and its exact answers, on their way to the visit book)
 │   │   ├── 43-review.ts               (the contract of the review page, numbers in words)
 │   │   ├── 44-privacy.ts              (who is responsible, how long things are kept)
@@ -217,7 +217,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── types/01-search.ts         (shared server↔client search contract + SSE stage events)
 │   │   ├── types/02-advanced.ts       (the same for Advanced; the two contracts share no passage type)
 │   │   └── server/01-lockscreen-images.ts (validated build-time photo discovery + normalization)
-│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen; 04 tells how far an answer was seen; 05 one question of the review page)
+│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen; 04 one question of the review page)
 │   ├── types/01-speech.d.ts           (Web Speech API types)
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
 │   ├── review/page.tsx                (the owner's private page; noindex) · privacy/page.tsx ("What we keep")

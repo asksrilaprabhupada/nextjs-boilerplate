@@ -1,6 +1,6 @@
 r"""Is the visit book well?   KEY=... PASSWORD=... python3 -I check.py          wanted: ALL WELL
 
-It writes one made-up visit with one made-up question, reads it back through the same door as the website, judges it, downloads it,
+It counts one visit and writes one made-up question, reads it back through the same door as the website, judges it, downloads it,
 tries what must be refused, and takes everything it wrote away again. It prints no key, no password and no question of a visitor.
 
 KEY is the website's key, PASSWORD the owner's. Run it on the server, as root (it cleans up with psql); with an address
@@ -50,7 +50,7 @@ def check(name, right, more=""):
 if not KEY or not PASSWORD:
     sys.exit("KEY or PASSWORD is missing")
 one = f"check-{secrets.token_hex(8)}"
-visitor = {"who": f"192.0.2.7|{one}", "country": "DE", "device": "Phone · Android", "own": False}
+counted = 0
 passage = {"type": "verse", "label": f"A made-up verse {one}", "reference": "BG 0.0", "text": "ā ṛ ṣ ṁ “quoted” \\ \n two lines", "purport": None, "rerankScore": 0.9123456789, "alsoAppearsIn": 0}
 his = {"query": one, "passages": [passage, {**passage, "label": f"Another {one}", "rerankScore": None}], "additional": [{"type": "letter", "label": f"A letter {one}", "snippet": "…", "rerankScore": 0.1}],
        "additionalCount": 1, "degraded": False, "requestId": one}
@@ -67,33 +67,33 @@ try:
     for function in ("overview", "questions", "one", "judge", "download"):
         check(f"{function} without signing in: refused", ask(function, {"id": one})[0] == 403)
     check("another function: refused", ask("tidy", {"months": 1}, token=token)[0] == 404)
-    check("an unknown record: refused", ask("save", {**visitor, "what": "other"})[0] == 400)
+    check("an unknown record: refused", ask("save", {"what": "other"})[0] == 400)
 
-    seen = {**visitor, "what": "act", "id": one, "shelf": "prabhupada", "act": "seen"}
-    check("a page is kept", ask("save", {**visitor, "what": "page", "page": f"/{one}", "came_from": "example.org"})[0] == 200)
-    check("the browser may be first", ask("save", seen)[0] == 200)
-    question = {**visitor, "what": "answer", "id": one, "words": f"  {one}?", "corrected": None, "topics": [{"name": one, "side": "practice"}], "filters": None, "ms": 1234}
+    visits = ask("overview", {"days": 1}, token=token)[1]["totals"]["visits"]
+    counted = ask("save", {"what": "visit"})[0] == 200
+    check("a visit is counted", counted and ask("overview", {"days": 1}, token=token)[1]["totals"]["visits"] > visits)
+    question = {"what": "answer", "id": one, "words": f"  {one}?", "corrected": None, "topics": [{"name": one, "side": "practice"}], "filters": None, "ms": 1234}
     check("his answer is kept", ask("save", {**question, "shelf": "prabhupada", "state": "ok", "answer": his})[0] == 200)
     check("their answer is kept", ask("save", {**question, "shelf": "acharyas", "state": "missing", "answer": theirs})[0] == 200)
     check("a second record of the same answer changes nothing", ask("save", {**question, "shelf": "prabhupada", "state": "failed", "answer": None})[0] == 200)
-    check("a passage opened", ask("save", {**seen, "act": "open", "nr": 2})[0] == 200)
 
     status, found = ask("one", {"id": one}, token=token)
     check("the exact answers come back", status == 200 and found["exact"] == {"prabhupada": his, "acharyas": theirs}, found)
-    check("with the question as typed", found["words"] == f"  {one}?" and found["answers"]["prabhupada"]["state"] == "ok" and len(found["acts"]) == 2)
+    check("with the question as typed", found["words"] == f"  {one}?" and found["answers"]["prabhupada"]["state"] == "ok")
     check("the judgement is kept", ask("judge", {"id": one, "shelf": "prabhupada", "mark": "partly", "note": "a note", "unfit": [2, 1, 2]}, token=token)[0] == 200)
     status, rows = ask("questions", {"days": 1, "find": one, "only": "partly"}, token=token)
     check("the list finds it", status == 200 and [r["id"] for r in rows["rows"]] == [one] and rows["rows"][0]["answers"]["prabhupada"]["unfit"] == [1, 2], rows)
     check("and leaves it out where it does not belong", ask("questions", {"find": one, "only": "open"}, token=token)[1] == {"rows": [], "more": False})
-    status, numbers = ask("overview", {"days": 7, "mine": True}, token=token)
-    check("the overview counts it", status == 200 and numbers["totals"]["questions"] >= 1 and len(numbers["days"]) == 7 and sum(numbers["hours"]) >= 1, numbers)
+    status, numbers = ask("overview", {"days": 7}, token=token)
+    check("the overview counts it", status == 200 and numbers["totals"]["questions"] >= 1 and len(numbers["days"]) == 7 and numbers["days"][-1]["questions"] >= 1, numbers)
     status, file = ask("download", {"days": 1}, token=token)
     check("the Excel file has it", status == 200 and one in zipfile.ZipFile(io.BytesIO(file)).read("xl/worksheets/sheet1.xml").decode())
     check("signing out", ask("sign-out", {}, token=token)[0] == 200 and ask("overview", {}, token=token)[0] == 403)
 finally:
     try:
-        sql(f"""delete from visits.visit where id in (select visit from visits.page where page = '/{one}'); delete from visits.question where id = '{one}';
-                delete from visits.act where question = '{one}'; delete from visits.piece where body::text like '%{one}%' or body = '{{"by": [], "volumes": 0}}'""")
+        if counted:
+            sql("update visits.daily set visits = visits - 1 where day = (now() at time zone 'Europe/Berlin')::date")
+        sql(f"""delete from visits.question where id = '{one}'; delete from visits.piece where body::text like '%{one}%' or body = '{{"by": [], "volumes": 0}}'""")
         check("everything made up is gone", sql(f"select count(*) from visits.piece where body::text like '%{one}%'") == "0")
         check("the login cannot read a table", sql("select has_table_privilege('website_visits', 'visits.question', 'select, insert, update, delete')") == "f")
     except (OSError, subprocess.CalledProcessError) as error:

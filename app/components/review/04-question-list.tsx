@@ -2,14 +2,14 @@
  * 04-question-list.tsx — Every question, the newest first
  *
  * Search in the questions, choose which ones to see, open one, or take the whole
- * list as an Excel file. Each line says whether the answer was seen, how far down
- * it was read, and what the owner thought of it.
+ * list as an Excel file. Each line says when it was asked, how the search went,
+ * and what the owner thought of the answer.
  */
 "use client";
 
 import { useState, type FormEvent } from "react";
 import {
-  countryName, MARKS, ONLY, seconds, when,
+  MARKS, ONLY, seconds, when,
   type Only, type QuestionRow, type ReviewShelf,
 } from "@/app/lib/43-review";
 
@@ -26,15 +26,14 @@ export function MarkBadges({ row }: { row: QuestionRow }) {
   );
 }
 
-/** "20 passages, read down to 9" */
+/** "20 passages · 2.9 s" */
 function answerWords(row: QuestionRow): string {
   const his = row.answers.prabhupada;
   const one = his ?? row.answers.acharyas;
   if (!one) return "No answer was kept";
   if (one.state === "failed") return "The search failed";
   const count = `${one.passages} ${one.passages === 1 ? "passage" : "passages"}`;
-  const looked = one.seen ? (one.reach ? `read down to ${one.reach}` : "seen") : "left before the answer came";
-  return [`${count}, ${looked}`, one.state === "missing" ? "a step was missing" : "", seconds(one.ms)].filter(Boolean).join(" · ");
+  return [count, one.state === "missing" ? "a step was missing" : "", seconds(one.ms)].filter(Boolean).join(" · ");
 }
 
 export default function QuestionList({ rows, more, loading, find, only, onFind, onOnly, onMore, onOpen, onDownload }: {
@@ -89,12 +88,8 @@ export default function QuestionList({ rows, more, loading, find, only, onFind, 
               <span className="rv-badges">
                 <MarkBadges row={row} />
                 {row.filters && <span className="rv-badge">Only the ācāryas</span>}
-                {row.own && <span className="rv-badge">You</span>}
               </span>
-              <span className="rv-meta">
-                {[when(row.at), row.country && countryName(row.country), row.device].filter(Boolean).join(" · ")}
-              </span>
-              <span className="rv-meta">{answerWords(row)}</span>
+              <span className="rv-meta">{when(row.at)} · {answerWords(row)}</span>
             </button>
           </li>
         ))}

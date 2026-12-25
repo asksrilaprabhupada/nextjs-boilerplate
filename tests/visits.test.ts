@@ -1,9 +1,10 @@
-/** What is kept of a visit, what is never kept, and that the search does not depend on it. */
+/** What is kept (a count, the questions, the exact answers), what is never kept, and that the search does not depend on it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "@/app/api/search/route";
 import { POST as VISIT } from "@/app/api/visit/route";
-import { deviceName, forgetNotThere, readTold, save, visitorOf, type Visitor } from "@/app/lib/40-visits";
+import { forgetNotThere, mayKeep, save, type VisitRecord } from "@/app/lib/40-visits";
+import { isArrival, type Arrival } from "@/app/lib/41-tell";
 import { filterNames } from "@/app/lib/42-keep-answers";
 import { forgetShelf } from "@/app/lib/search-v2/advanced";
 import { forgetTags } from "@/app/lib/search-v2/understand";
@@ -16,7 +17,6 @@ vi.mock("next/cache", () => ({ unstable_cache: (read: () => unknown) => read }))
 const PHONE = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
 const browser = (over: Record<string, string> = {}) =>
   new Headers({ "user-agent": PHONE, "x-forwarded-for": "192.0.2.7, 10.0.0.1", "x-vercel-ip-country": "DE", "sec-fetch-site": "same-origin", ...over });
-const VISITOR: Visitor = { who: "192.0.2.7|x", country: "DE", device: "Phone · Android", own: false };
 
 type Sent = { address: string; record: Record<string, unknown> };
 /** A made-up server: the library answers from the table, the visit book writes down what it gets. */
@@ -61,11 +61,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("who is there", () => {
-  it("knows the country, the kind of device and a mark for our own server, nothing else", () => {
-    expect(visitorOf(browser())).toEqual({ who: `192.0.2.7|${PHONE}`, country: "DE", device: "Phone · Android", own: false });
-    expect(visitorOf(browser({ "x-vercel-ip-country": "somewhere" }))?.country).toBeNull();
-    expect(visitorOf(browser({ cookie: "a=1; asp-review=token" }))?.own).toBe(true);
+describe("whether anything may be kept", () => {
+  it("of an ordinary visitor: yes", () => {
+    expect(mayKeep(browser())).toBe(true);
   });
 
   it.each([
@@ -77,22 +75,12 @@ describe("who is there", () => {
     ["a script", { "user-agent": "node" }],
     ["no browser at all", { "user-agent": "" }],
   ])("keeps nothing: %s", (_why, headers) => {
-    expect(visitorOf(browser(headers))).toBeNull();
+    expect(mayKeep(browser(headers))).toBe(false);
   });
 
   it("keeps the owner's own questions even when the browser says do not track, but not after switching it off", () => {
-    expect(visitorOf(browser({ dnt: "1", cookie: "asp-review=token" }))?.own).toBe(true);
-    expect(visitorOf(browser({ cookie: "asp-review=token; asp-private=1" }))).toBeNull();
-  });
-
-  it.each([
-    ["Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)", "Phone · iPhone"],
-    ["Mozilla/5.0 (Linux; Android 15; SM-X910)", "Tablet · Android"],
-    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Computer · Windows"],
-    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "Computer or iPad · Apple"],
-    ["Something new", "Other"],
-  ])("%s", (agent, name) => {
-    expect(deviceName(agent)).toBe(name);
+    expect(mayKeep(browser({ dnt: "1", cookie: "asp-review=token" }))).toBe(true);
+    expect(mayKeep(browser({ cookie: "asp-review=token; asp-private=1" }))).toBe(false);
   });
 });
 
@@ -109,9 +97,19 @@ describe("the question and its exact answers", () => {
     expect(theirs.record.answer).toEqual(eventData(stream, "acharyas"));
     expect(his.record).toMatchObject({
       what: "answer", id: eventData(stream, "result").requestId, words: "teh soul", corrected: "the soul",
-      topics: [{ name: "The soul", side: "understanding" }], filters: null, country: "DE", device: "Phone · Android", own: false,
-      state: "ok", code: null,
+      topics: [{ name: "The soul", side: "understanding" }], filters: null, state: "ok", code: null,
     });
+  });
+
+  it("says nothing about who asked", async () => {
+    const kept = server(LIBRARY);
+    await (await search("?q=the%20soul&stream=1&both=1", browser({ cookie: "asp-review=token", referer: "https://www.example.org/x" }))).text();
+    await vi.waitFor(() => expect(kept).toHaveLength(2));
+    for (const { record } of kept) {
+      // Whoever adds a field here also changes /privacy.
+      expect(Object.keys(record).sort()).toEqual(["answer", "code", "corrected", "filters", "id", "ms", "shelf", "state", "topics", "what", "words"]);
+      expect(JSON.stringify(record)).not.toMatch(/192\.0|10\.0\.0|Android|Mozilla|token|example\.org|"DE"/);
+    }
   });
 
   it("marks an answer in which a step was missing", async () => {
@@ -156,54 +154,53 @@ describe("the question and its exact answers", () => {
 });
 
 describe("handing a record over", () => {
-  const page = { what: "page", page: "/", came_from: null } as const;
+  const answer: VisitRecord = { what: "answer", id: "a-question", shelf: "prabhupada", words: "soul", corrected: null, topics: [], filters: null, state: "ok", code: null, ms: 1, answer: null };
 
-  it("tries twice when the server stumbles, and logs neither question nor address", async () => {
+  it("tries an answer twice when the server stumbles, a visit once, and logs no question and no address", async () => {
     const kept = server({}, async () => new Response("", { status: 503 }));
-    await save(VISITOR, page);
+    await save(answer);
     expect(kept).toHaveLength(2);
+    await save({ what: "visit" });
+    expect(kept).toHaveLength(3);
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).toContain("HTTP503");
-    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toMatch(/192\.0|library\.example/);
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toMatch(/soul|library\.example/);
   });
 
   it("leaves the server in peace while the visit book is not there", async () => {
     const kept = server({}, async () => new Response("", { status: 404 }));
-    await save(VISITOR, page);
-    await save(VISITOR, page);
+    await save(answer);
+    await save(answer);
     expect(kept).toHaveLength(1);
   });
 
   it("replaces what a database cannot store, and nothing else", async () => {
     const kept = server({});
-    await save(VISITOR, { ...page, page: "/a\u0000b\ud800c ṛṣṇa 🙏" });
-    expect(kept[0].record.page).toBe("/a\ufffdb\ufffdc ṛṣṇa 🙏");
+    await save({ ...answer, words: "a\u0000b\ud800c ṛṣṇa 🙏" });
+    expect(kept[0].record.words).toBe("a\ufffdb\ufffdc ṛṣṇa 🙏");
   });
 });
 
-describe("/api/visit", () => {
-  it.each([
-    [{ page: "/verse/bg/2/13", from: "google.com" }, { what: "page", page: "/verse/bg/2/13", came_from: "google.com" }],
-    [{ page: "/", from: "https://evil/<script>" }, { what: "page", page: "/", came_from: null }],
-    [{ id: "bf1643e4-f952", shelf: "dig", act: "open", nr: 3 }, { what: "act", id: "bf1643e4-f952", shelf: "dig", act: "open", nr: 3 }],
-    [{ id: "bf1643e4-f952", shelf: "prabhupada", act: "seen", nr: -1 }, { what: "act", id: "bf1643e4-f952", shelf: "prabhupada", act: "seen", nr: null }],
-  ])("reads %j", (told, record) => {
-    expect(readTold(JSON.stringify(told))).toEqual(record);
-  });
-
-  it.each([
-    "", "null", "[]", '{"page":"javascript:1"}', '{"page":"/review"}', '{"id":"bf1643e4-f952","shelf":"other","act":"seen"}',
-    '{"id":"bf1643e4-f952","shelf":"dig","act":"delete"}', '{"id":"x","shelf":"dig","act":"open"}',
-  ])("throws away %s", (body) => {
-    expect(readTold(body)).toBeNull();
-  });
-
-  it("always answers 204, kept or not", async () => {
+describe("counting visits", () => {
+  it("adds one and hands over nothing else; the reply is always 204", async () => {
     const kept = server({});
-    const tell = (body: string, headers = browser()) => VISIT(new NextRequest("http://localhost/api/visit", { method: "POST", body, headers }));
-    expect((await tell('{"page":"/"}')).status).toBe(204);
-    expect((await tell('{"page":"/"}', browser({ "sec-fetch-site": "cross-site" }))).status).toBe(204);
-    expect((await tell("rubbish")).status).toBe(204);
-    expect((await tell(`{"page":"/","x":"${"a".repeat(3000)}"}`)).status).toBe(204);
+    const open = (headers = browser()) => VISIT(new NextRequest("http://localhost/api/visit", { method: "POST", body: '{"who":"me"}', headers }));
+    expect((await open()).status).toBe(204);
+    expect((await open(browser({ "sec-fetch-site": "cross-site" }))).status).toBe(204);
+    expect((await open(browser({ cookie: "asp-private=1" }))).status).toBe(204);
     await vi.waitFor(() => expect(kept).toHaveLength(1));
+    expect(kept[0].record).toEqual({ what: "visit" });
+  });
+
+  const arrival: Arrival = { referrer: "", host: "ask.example", path: "/", how: "navigate", wokenUp: false };
+  it.each<[string, Partial<Arrival>, boolean]>([
+    ["typed the address", {}, true],
+    ["came from a search engine to a verse", { referrer: "https://www.google.com/", path: "/verse/bg/2/13" }, true],
+    ["a step from one page to another", { referrer: "https://ask.example/search?q=soul", path: "/verse/bg/2/13" }, false],
+    ["a reload", { how: "reload" }, false],
+    ["the Back button", { how: "back_forward", referrer: "https://www.google.com/" }, false],
+    ["a phone that had put the tab to sleep", { wokenUp: true }, false],
+    ["the owner's own page", { path: "/review" }, false],
+  ])("%s", (_what, over, counts) => {
+    expect(isArrival({ ...arrival, ...over })).toBe(counts);
   });
 });

@@ -12,9 +12,9 @@ import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-narrative-response";
 import DigDeeperPage, { type DigSource } from "../results/03-cinematic-dig-deeper";
 import AcharyaCard from "../results/06-acharya-card";
-import { useReview } from "@/app/hooks/05-use-review";
+import { useReview } from "@/app/hooks/04-use-review";
 import {
-  askReview, countryName, didWords, MARKS, ReviewError, seconds, TROUBLE_WORDS, when,
+  askReview, MARKS, ReviewError, seconds, TROUBLE_WORDS, when,
   type Judged, type OneQuestion, type ReviewShelf, type ReviewTrouble,
 } from "@/app/lib/43-review";
 
@@ -161,10 +161,9 @@ function Answer({ one, shelf, judged, onJudged, onDig, view, onView, onKept, onN
   );
 }
 
-export default function OneQuestionView({ id, onBack, onOpen, onKept, onNext, onTrouble }: {
+export default function OneQuestionView({ id, onBack, onKept, onNext, onTrouble }: {
   id: string;
   onBack: () => void;
-  onOpen: (id: string) => void;
   /** A judgement was stored: the list and the numbers are no longer fresh. */
   onKept: () => void;
   onNext: (() => void) | null;
@@ -204,42 +203,25 @@ export default function OneQuestionView({ id, onBack, onOpen, onKept, onNext, on
 
   const there = SHELVES.filter(({ shelf }) => one.answers[shelf]);
   const shelf = picked ?? there[0]?.shelf ?? "prabhupada";
-  const did = didWords(one.acts);
-  const facts = [
-    when(one.at), one.country && countryName(one.country), one.device, one.own && "your own visit",
-    one.came_from && `came from ${one.came_from}`, `waited ${seconds(one.answers[there[0]?.shelf ?? "prabhupada"]?.ms ?? null)}`,
-  ];
 
   return (
     <>
       <div className="rv-body rv-one">
         <button type="button" className="rv-back" onClick={onBack}>← All questions</button>
         <h1 ref={heading} tabIndex={-1}>{one.words}</h1>
-        <p className="rv-meta">{facts.filter(Boolean).join(" · ")}</p>
+        <p className="rv-meta">{when(one.at)} · the answer took {seconds(one.answers[there[0]?.shelf]?.ms ?? null)}</p>
         <dl className="rv-facts">
           {one.corrected && <><dt>Also searched as</dt><dd>{one.corrected}</dd></>}
           {one.topics.length > 0 && <><dt>Topics</dt><dd>{one.topics.map((t) => t.name).join(", ")}</dd></>}
           {one.filters && <><dt>Only the ācāryas</dt><dd>{Object.values(one.filters).flat().join(", ") || "without filters"}</dd></>}
           {there.some(({ shelf: s }) => one.answers[s]?.state === "missing") && <><dt>Search</dt><dd>A step was missing</dd></>}
         </dl>
-        <details className="rv-did">
-          <summary>What this visitor did</summary>
-          {did.length === 0 ? <p className="rv-note">Nothing was seen: the visitor left before the answer came, or the browser told nothing.</p> : (
-            <ol>{did.map((line, i) => <li key={i}><time>{when(line.at).split(", ")[1]}</time> {line.words}</li>)}</ol>
-          )}
-          {one.same_visitor.length > 0 && (
-            <>
-              <h3>The same visitor also asked that day</h3>
-              <ul>{one.same_visitor.map((other) => <li key={other.id}><button type="button" onClick={() => onOpen(other.id)}>{other.words}</button></li>)}</ul>
-            </>
-          )}
-        </details>
         <p className="rv-exact-head">The exact answer</p>
         {there.length > 1 && (
           <div className="rv-chips" role="group" aria-label="Whose words">
             {there.map(({ shelf: s, name }) => (
               <button key={s} type="button" aria-pressed={s === shelf} onClick={() => setPicked(s)}>
-                {name} <small>{one.answers[s]?.passages}{one.answers[s]?.seen ? "" : ", not looked at"}</small>
+                {name} <small>{one.answers[s]?.passages}</small>
               </button>
             ))}
           </div>

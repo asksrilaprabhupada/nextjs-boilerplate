@@ -32,7 +32,7 @@
 .rv-page [aria-busy="true"] { opacity: 0.6; }
 
 .rv-trouble { max-width: 1016px; margin: 0 auto 8px; padding: 14px 20px; border-radius: 14px; border: 1px solid var(--asp-line-firm); background: var(--asp-card); font-size: 15px; }
-.rv-trouble button, .rv-back, .rv-did button { border: 0; padding: 0; background: none; font: inherit; color: var(--asp-violet-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rv-trouble button, .rv-back { border: 0; padding: 0; background: none; font: inherit; color: var(--asp-violet-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rv-back { min-height: 44px; text-decoration: none; font-weight: 500; }
 
 /* ── signing in ── */
@@ -55,8 +55,6 @@
 .rv-chips button { min-height: 40px; padding: 0 16px; border-radius: 9999px; border: 1px solid var(--asp-line-firm); background: var(--asp-card); color: var(--asp-ink); font: inherit; font-size: 15px; cursor: pointer; }
 .rv-chips button[aria-pressed="true"] { border-color: var(--rv-a); background: var(--asp-violet-tint); color: var(--asp-violet-strong); font-weight: 500; }
 .rv-chips small { font-size: 13px; opacity: 0.85; }
-.rv-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; cursor: pointer; }
-.rv-switch input { width: 20px; height: 20px; margin: 0; accent-color: var(--rv-a); }
 
 /* ── the numbers ── */
 .rv-numbers { display: flex; flex-direction: column; gap: 24px; margin-top: 24px; }
@@ -80,9 +78,9 @@ button.rv-tile:hover { border-color: var(--rv-a); }
 .rv-counted li > i { grid-column: 1 / -1; display: block; height: 4px; border-radius: 4px; background: var(--rv-track); }
 .rv-counted li > i > i { display: block; height: 100%; border-radius: 4px; background: var(--rv-a); }
 
-.rv-more > summary, .rv-table > summary, .rv-did > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; color: var(--asp-violet-strong); }
-.rv-more > summary::before, .rv-did > summary::before { content: "＋"; margin-right: 8px; }
-.rv-more[open] > summary::before, .rv-did[open] > summary::before { content: "－"; }
+.rv-more > summary, .rv-table > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; color: var(--asp-violet-strong); }
+.rv-more > summary::before { content: "＋"; margin-right: 8px; }
+.rv-more[open] > summary::before { content: "－"; }
 .rv-more > .rv-two { margin: 8px 0 16px; }
 
 /* ── bars ── */
@@ -139,10 +137,6 @@ button.rv-tile:hover { border-color: var(--rv-a); }
 .rv-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 20px; margin: 14px 0 0; font-size: 15px; }
 .rv-facts dt { color: var(--asp-muted); }
 .rv-facts dd { margin: 0; }
-.rv-did { margin-top: 8px; }
-.rv-did ol, .rv-did ul { margin: 4px 0 12px; padding: 0; list-style: none; font-size: 15px; line-height: 1.8; }
-.rv-did time { display: inline-block; min-width: 52px; color: var(--asp-muted); font-variant-numeric: tabular-nums; }
-.rv-did h3 { margin: 14px 0 0; font-size: 15px; font-weight: 600; }
 .rv-exact-head { margin: 22px 0 12px; padding-top: 22px; border-top: 1px solid var(--asp-line); font-size: 12px; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; color: var(--asp-violet); }
 /* The answer as the visitor saw it, without the parts that are the same under every answer. */
 .rv-exact { padding-bottom: 140px; }

@@ -200,7 +200,6 @@ export function CitationPill({
                 <span className="asp-cdiv" aria-hidden="true" />
                 <a
                   className="asp-cseg"
-                  data-tell="open"
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -217,7 +216,6 @@ export function CitationPill({
             <button
               type="button"
               className="asp-cseg asp-cseg-copy"
-              data-tell="copy"
               onClick={copy}
               data-copied={copied === "done" ? "true" : undefined}
               aria-label={copied === "done" ? "Copied with reference" : "Copy with reference"}

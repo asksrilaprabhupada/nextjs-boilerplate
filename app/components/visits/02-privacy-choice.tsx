@@ -1,8 +1,8 @@
 /**
- * 02-privacy-choice.tsx — "Do not save my visits"
+ * 02-privacy-choice.tsx — "Do not save my questions"
  *
  * One button on /privacy. It sets a cookie of our own that says only "keep
- * nothing", and from then on nothing is kept of this browser (visitorOf in
+ * nothing", and from then on nothing is kept from this browser (mayKeep in
  * app/lib/40-visits.ts). Pressing again takes it away.
  */
 "use client";
@@ -28,7 +28,7 @@ export default function PrivacyChoice() {
   return (
     <div className="asp-privacy-choice">
       <button type="button" className="asp-btn-ghost" aria-pressed={on} onClick={choose}>
-        {on ? "✓ Nothing of your visits is saved" : "Do not save my visits"}
+        {on ? "✓ Your questions are not saved" : "Do not save my questions"}
       </button>
       <p role="status">{on ? "It holds for this browser. Press again to change it." : ""}</p>
     </div>

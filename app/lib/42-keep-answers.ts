@@ -4,9 +4,9 @@
  * Server code, used by app/api/search/route.ts. It notes what the search sends to
  * the visitor and hands it over when the visitor has everything (40-visits.ts):
  * the question, what the language model read in it, and each answer as the very
- * JSON the page received, a failed one with its short code.
+ * JSON the page received, a failed one with its short code. Who asked is not in it.
  */
-import { afterResponse, save, visitorOf, type KeptTopic, type VisitRecord } from "@/app/lib/40-visits";
+import { afterResponse, mayKeep, save, type KeptTopic, type VisitRecord } from "@/app/lib/40-visits";
 import type { Tag } from "@/app/lib/search-v2/library";
 import type { sharedWork } from "@/app/lib/search-v2/together";
 import type { Understanding } from "@/app/lib/search-v2/understand";
@@ -55,9 +55,8 @@ export function answerKeeper(asked: {
   filters: FilterChoice | null;
   tags: () => Promise<Tag[]>;
 }): AnswerKeeper {
-  const visitor = visitorOf(asked.headers);
   const words = (asked.rawQuery ?? "").trim();
-  if (!visitor || !words) return NOTHING_KEPT;
+  if (!words || !mayKeep(asked.headers)) return NOTHING_KEPT;
 
   const began = performance.now();
   const outcomes: Outcome[] = [];
@@ -72,7 +71,7 @@ export function answerKeeper(asked: {
     const topics = await topicsOf(read, asked.tags);
     for (const { json, ...outcome } of outcomes) {
       const answer = json === null ? null : (JSON.parse(json) as { degraded?: boolean; filters?: AdvancedFilters });
-      await save(visitor, {
+      await save({
         what: "answer",
         id: asked.requestId,
         words,

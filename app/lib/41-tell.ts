@@ -1,69 +1,54 @@
 /**
- * 41-tell.ts — The page tells the visit book what happens to an answer
+ * 41-tell.ts — The page says "somebody opened the website", and nothing else
  *
- * Browser code. Three things are told, each in one tiny message that nobody
- * waits for: a page was opened, an answer came onto the screen (and how far down
- * it was read), and a passage was opened, copied or read in full. Nothing is
- * stored in the browser for it, no cookie and no number that would know a visitor
- * again. What is kept and for how long: /privacy and server/visits/README.md.
- *
- * An answer marks itself in the HTML: `data-answer` (its request id) and
- * `data-shelf` around it, `data-nr` on each passage, `data-tell` on a button or
- * link worth knowing about. app/components/visits/01-visit-teller.tsx listens.
+ * Browser code. One empty message for each arrival, so that the visits of a day
+ * can be counted. It says nothing about who came, and nothing is stored in the
+ * browser for it. So somebody who comes back an hour later is one more visit; to
+ * count people instead, the website would have to know them again.
  */
 
-/** Set on /privacy: "keep nothing of my visits". */
+/** Set on /privacy: "keep nothing of me". */
 export const PRIVATE_COOKIE = "asp-private";
 /** The owner's sign-in for /review. The browser cannot read it. */
 export const REVIEW_COOKIE = "asp-review";
 
-export type ActShelf = "prabhupada" | "dig" | "acharyas";
-/** seen: on the screen. reach: the furthest passage on the screen. whole: "show the others". read: unfolded. open: the source. */
-export type ActKind = "seen" | "reach" | "whole" | "read" | "open" | "copy";
+/** What a browser knows about how this page came to be on the screen. */
+export interface Arrival {
+  /** The page before this one, if the browser tells it. */
+  referrer: string;
+  /** The name of this website. */
+  host: string;
+  path: string;
+  /** "navigate", "reload" or "back_forward". */
+  how: string;
+  /** A phone had put the tab to sleep and loads it anew. */
+  wokenUp: boolean;
+}
 
-const ADDRESS = "/api/visit";
-const told = new Set<string>();
-
-function send(message: object): void {
-  // The owner reading a stored answer is not a visit.
-  if (window.location.pathname.startsWith("/review")) return;
-  const body = JSON.stringify(message);
+/** Whether somebody has just come to the website: not a reload, not Back, not a step from one of its pages to another. */
+export function isArrival({ referrer, host, path, how, wokenUp }: Arrival): boolean {
+  if (how !== "navigate" || wokenUp || path.startsWith("/review")) return false;
   try {
-    if (navigator.sendBeacon?.(ADDRESS, body)) return;
-    void fetch(ADDRESS, { method: "POST", body, keepalive: true }).catch(() => undefined);
+    return !referrer || new URL(referrer).host !== host;
   } catch {
-    // Nobody waits for it.
+    return true;
   }
 }
 
-/** `from`: the other website somebody came from; only its name is sent. */
-export function tellPage(page: string, from: string): void {
-  let site: string | null = null;
-  try {
-    site = from ? new URL(from).hostname.replace(/^www\./, "") : null;
-  } catch { /* not an address */ }
-  send({ page, from: site && site !== window.location.hostname.replace(/^www\./, "") ? site : null });
-}
+let told = false;
 
-/** Tells the same thing about the same answer only once. */
-export function tellAct(id: string | undefined, shelf: ActShelf, act: ActKind, nr: number | null = null): void {
-  const key = `${id}:${shelf}:${act}:${nr}`;
-  if (!id || told.has(key)) return;
-  told.add(key);
-  send({ id, shelf, act, nr });
-}
-
-/** What a press inside an answer means, read from the marks in the HTML; null when it means nothing. */
-export function readPress(target: Element): { id: string; shelf: ActShelf; act: ActKind; nr: number | null } | null {
-  const button = target.closest<HTMLElement>("[data-tell]");
-  const answer = button?.closest<HTMLElement>("[data-answer]");
-  if (!button || !answer?.dataset.answer) return null;
-  // "Read in full" folds the passage up again at the second press.
-  if (button.getAttribute("aria-expanded") === "true") return null;
-  return {
-    id: answer.dataset.answer,
-    shelf: answer.dataset.shelf as ActShelf,
-    act: button.dataset.tell as ActKind,
-    nr: Number(button.closest<HTMLElement>("[data-nr]")?.dataset.nr) || null,
+/** Called once the page is there. Nobody waits for it. */
+export function tellVisit(): void {
+  if (told) return;
+  told = true;
+  const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  const arrival: Arrival = {
+    referrer: document.referrer,
+    host: window.location.host,
+    path: window.location.pathname,
+    how: entry?.type ?? "navigate",
+    wokenUp: (document as { wasDiscarded?: boolean }).wasDiscarded === true,
   };
+  if (!isArrival(arrival)) return;
+  void fetch("/api/visit", { method: "POST", keepalive: true }).catch(() => undefined);
 }

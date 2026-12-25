@@ -1,25 +1,16 @@
 /**
- * route.ts — A page tells what happened: opened, seen, read, copied
+ * route.ts — The website was opened: one more visit today
  *
- * POST /api/visit   body: { page, from } or { id, shelf, act, nr }   → 204
+ * POST /api/visit   no body   → 204, always
  *
- * The other end of app/lib/41-tell.ts. Everything is checked field by field and
- * handed to the visit book after the reply (app/lib/40-visits.ts). The reply is
- * always the same, whether something is kept or not: a page never waits for it
- * and never shows an error because of it. No question and no answer passes here;
- * those are kept where the search is made (app/api/search/route.ts).
+ * The other end of app/lib/41-tell.ts. The page sends nothing about anybody, and
+ * nothing of the request is passed on; the visit book only adds one to the number
+ * of the day, after the reply (app/lib/40-visits.ts).
  */
 import { NextRequest } from "next/server";
-import { afterResponse, readTold, save, visitorOf } from "@/app/lib/40-visits";
-
-const MOST_CHARACTERS = 2_000;
+import { afterResponse, mayKeep, save } from "@/app/lib/40-visits";
 
 export async function POST(request: NextRequest) {
-  const visitor = visitorOf(request.headers);
-  if (visitor && Number(request.headers.get("content-length") ?? 0) <= MOST_CHARACTERS) {
-    const body = await request.text();
-    const record = body.length <= MOST_CHARACTERS ? readTold(body) : null;
-    if (record) afterResponse(() => save(visitor, record));
-  }
+  if (mayKeep(request.headers)) afterResponse(() => save({ what: "visit" }));
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }

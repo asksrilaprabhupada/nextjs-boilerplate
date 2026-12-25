@@ -32,7 +32,7 @@ export default function AcharyaCard({ p, index, queryTerms, under }: Props) {
   const shown = open && more ? p.parts.map((part) => (part.gap ? `… ${part.text}` : part.text)).join("\n\n") : p.text;
 
   return (
-    <article className="asp-acard" aria-label={`Passage ${index + 1}`} data-nr={index + 1}>
+    <article className="asp-acard" aria-label={`Passage ${index + 1}`}>
       <div className="asp-acard-head">
         <span aria-hidden="true" className="asp-acard-idx">{String(index + 1).padStart(2, "0")}</span>
         <div>
@@ -56,7 +56,7 @@ export default function AcharyaCard({ p, index, queryTerms, under }: Props) {
         <div className="asp-acard-words" dangerouslySetInnerHTML={{ __html: open || !preview.truncated ? whole(p.text) : preview.previewHtml }} />
       )}
       {(more || preview.truncated) && (
-        <button type="button" className="asp-fold-btn" data-tell="read" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? "Show less ↑" : more ? `Show all ${p.parts.length} parts that were found ↓` : "Read in full ↓"}
         </button>
       )}

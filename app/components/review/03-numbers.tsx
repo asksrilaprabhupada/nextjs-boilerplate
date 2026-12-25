@@ -1,17 +1,19 @@
 /**
- * 03-numbers.tsx — The overview: how many came, what they asked, what they did
+ * 03-numbers.tsx — The overview: how many visits, how many questions, which ones
  *
- * First the few numbers that matter, the days, the most asked questions and what
- * people do with an answer. Everything else waits behind "More numbers".
+ * First the few numbers that matter, the days and the most asked questions. The
+ * topics and the books wait behind "More numbers". All of it is counted from the
+ * questions and answers; nothing here is about who asked.
  */
 "use client";
 
 import type { ReactNode } from "react";
 import BarChart from "./02-bar-chart";
 import {
-  barsOf, compared, countryName, dayName, inFull, seconds,
+  barsOf, compared, dayName, inFull, seconds,
   type Counted, type Only, type Overview, type Period,
 } from "@/app/lib/43-review";
+import { KEPT_MONTHS } from "@/app/lib/44-privacy";
 
 function Tile({ name, value, note, onOpen }: { name: string; value: string; note: string | null; onOpen?: () => void }) {
   const inside = <><span>{name}</span><strong>{value}</strong>{note && <small>{note}</small>}</>;
@@ -53,35 +55,21 @@ function CountedList({ title, list, of, empty, note, onOpen }: {
 const some = (...parts: [count: number, words: string][]): string =>
   parts.filter(([count]) => count > 0).map(([count, words]) => `${inFull(count)} ${words}`).join(" · ");
 
-const PAGE_NAMES: Record<string, string> = {
-  "/": "Ask (home)", "/search": "An answer", "/advanced": "The ācāryas' page", "/privacy": "Privacy",
-};
-
 export default function Numbers({ overview, days, onQuestion, onList }: {
   overview: Overview;
   days: Period;
   onQuestion: (id: string) => void;
   onList: (only: Only) => void;
 }) {
-  const { totals: now, before, steps } = overview;
+  const { totals: now, before } = overview;
   const bars = barsOf(overview.days);
-  const compare = (key: "visitors" | "questions" | "pages") => compared(now[key], before?.[key], days);
-  const named = (list: Counted[], name: (raw: string) => string) => list.map((x) => ({ ...x, name: name(x.name) }));
-  const did: Counted[] = [
-    { name: "Saw the answer", times: steps.seen },
-    { name: "Showed all passages", times: steps.whole },
-    { name: "Read a passage in full", times: steps.read },
-    { name: "Opened Dig Deeper", times: steps.dig },
-    { name: "Looked at the ācāryas", times: steps.acharyas },
-    { name: "Opened a source", times: steps.open },
-    { name: "Copied a passage", times: steps.copy },
-  ];
+  const daily = bars.length === overview.days.length;
 
   return (
     <div className="rv-numbers">
       <div className="rv-tiles">
-        <Tile name="Visitors" value={inFull(now.visitors)} note={compare("visitors")} />
-        <Tile name="Questions" value={inFull(now.questions)} note={compare("questions")} onOpen={() => onList(null)} />
+        <Tile name="Visits" value={inFull(now.visits)} note={compared(now.visits, before?.visits, days)} />
+        <Tile name="Questions" value={inFull(now.questions)} note={compared(now.questions, before?.questions, days)} onOpen={() => onList(null)} />
         <Tile
           name="Reviewed by you"
           value={`${inFull(now.reviewed)} of ${inFull(now.questions + now.filtered)}`}
@@ -97,58 +85,38 @@ export default function Numbers({ overview, days, onQuestion, onList }: {
       </div>
 
       <BarChart
-        title={bars.length === overview.days.length ? "Each day" : "Over time"}
-        first={bars.length === overview.days.length ? "Day" : "Stretch"}
+        title={daily ? "Each day" : "Over time"}
+        first={daily ? "Day" : "Stretch"}
         names={bars.map((b) => b.name)}
         series={[
-          { name: "Visitors", values: bars.map((b) => b.visitors) },
+          { name: "Visits", values: bars.map((b) => b.visits) },
           { name: "Questions", values: bars.map((b) => b.questions) },
         ]}
       />
 
-      <div className="rv-two">
-        <CountedList
-          title="Most asked"
-          list={overview.asked.map((x) => ({ name: x.words, times: x.times, id: x.id }))}
-          empty="No questions in this time."
-          onOpen={onQuestion}
-        />
-        <CountedList
-          title="What people do with an answer"
-          list={did}
-          of={now.questions + now.filtered}
-          empty=""
-          note={steps.reach ? `Half of them read down to passage ${steps.reach} or further.` : undefined}
-        />
-      </div>
+      <CountedList
+        title="Most asked"
+        list={overview.asked.map((x) => ({ name: x.words, times: x.times, id: x.id }))}
+        empty="No questions in this time."
+        onOpen={onQuestion}
+      />
 
       <details className="rv-more">
         <summary>More numbers</summary>
         <div className="rv-two">
           <CountedList title="Topics" list={overview.topics} empty="No topics yet." note="Picked by the language model from the library's own list." />
           <CountedList title="Books shown" list={overview.books} empty="No passages yet." note="How many passages each gave to Śrīla Prabhupāda's answers." />
-          <CountedList title="Passages opened or copied" list={overview.opened} empty="None yet." />
-          <CountedList title="Pages opened" list={named(overview.pages, (p) => PAGE_NAMES[p] ?? p)} empty="None yet." note={`${inFull(now.pages)} in all.`} />
-          <CountedList title="Countries" list={named(overview.countries, countryName)} empty="None yet." />
-          <CountedList title="Devices" list={named(overview.devices, (d) => d || "Not known")} empty="None yet." />
-          <CountedList title="Came from" list={named(overview.came_from, (s) => s || "Typed the address, or not known")} empty="None yet." />
           <section className="rv-card">
-            <h2>How long people wait</h2>
+            <h2>How long an answer takes</h2>
             <p className="rv-big">{seconds(now.median_ms)}</p>
             <p className="rv-note">Half of the answers were there sooner, half later.</p>
           </section>
         </div>
-        <BarChart
-          title="Questions by the hour, German time"
-          first="Hour"
-          names={overview.hours.map((_, h) => `${h}:00`)}
-          series={[{ name: "Questions", values: overview.hours }]}
-        />
       </details>
 
       <p className="rv-foot">
-        {overview.first ? `Kept since ${dayName(overview.first.slice(0, 10))}. ` : "Nothing has been kept yet. "}
-        A visitor is counted once a day; somebody who comes back tomorrow counts again. Everything older than 12 months is deleted.
+        {overview.first ? `Kept since ${dayName(overview.first)}. ` : "Nothing has been kept yet. "}
+        Each time somebody opens the website is one visit. Nothing is kept about who it was. Everything older than {KEPT_MONTHS} months is deleted.
       </p>
     </div>
   );

@@ -1,7 +1,7 @@
 /**
- * The visit book in a real browser: what an answer page tells, that somebody can
- * say no, and the owner's review page on a phone and on a computer. Every search
- * and every stored question is a made-up fixture.
+ * The visit book in a real browser: that a visit is counted once and nothing else
+ * is told, that somebody can say no, and the owner's review page on a phone and on
+ * a computer. Every search and every stored question is a made-up fixture.
  */
 import { expect, test, type Page } from "@playwright/test";
 import type { KeptAnswer, OneQuestion, Overview, QuestionList, Totals } from "@/app/lib/43-review";
@@ -14,11 +14,11 @@ const sideways = (page: Page) =>
 
 /* ── what the pages tell ──────────────────────────────────────────────────── */
 
-/** Everything the page tells the visit book, in order. */
-async function listen(page: Page): Promise<Record<string, unknown>[]> {
-  const told: Record<string, unknown>[] = [];
+/** Every message to the visit book, with what it says. */
+async function listen(page: Page): Promise<(string | null)[]> {
+  const told: (string | null)[] = [];
   await page.route("**/api/visit", (route) => {
-    told.push(JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>);
+    told.push(route.request().postData());
     return route.fulfill({ status: 204 });
   });
   await page.route("**/api/search?**", (route) => new URL(route.request().url()).searchParams.has("warm")
@@ -27,22 +27,20 @@ async function listen(page: Page): Promise<Record<string, unknown>[]> {
   return told;
 }
 
-test("an answer tells that it was seen, how far, and what was opened, each once", async ({ page }) => {
+test("a visit is counted once, whatever is asked, opened or loaded anew, and nothing else is told", async ({ page }) => {
   const told = await listen(page);
-  await page.goto(`/search?q=${encodeURIComponent(RESPONSIVE_TEST_QUERY)}`);
+  await page.goto("/?entrance=0");
+  await expect.poll(() => told).toHaveLength(1);
+  await page.getByRole("searchbox", { name: "Your question" }).fill(RESPONSIVE_TEST_QUERY);
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("article").first()).toBeVisible();
-  const id = CLEAN_RESPONSIVE_SEARCH_RESULT.requestId;
-  await expect.poll(() => told).toContainEqual({ id, shelf: "prabhupada", act: "seen", nr: null });
-  expect(told[0]).toEqual({ page: "/search", from: null });
-
-  const copy = page.getByRole("article").first().getByRole("button", { name: /Copy/ });
-  await copy.click();
-  await copy.click();
+  await page.getByRole("article").first().getByRole("button", { name: /Copy/ }).click();
   await page.getByRole("button", { name: "Open Dig Deeper" }).click();
-  await expect.poll(() => told).toContainEqual({ id, shelf: "dig", act: "seen", nr: null });
-  expect(told.filter((message) => message.act === "copy")).toEqual([{ id, shelf: "prabhupada", act: "copy", nr: 1 }]);
-  // Neither the question nor anything that knows the visitor again is told.
-  expect(JSON.stringify(told)).not.toContain(RESPONSIVE_TEST_QUERY);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The one message is empty, and no cookie was set.
+  expect(told).toEqual([null]);
   expect(await page.context().cookies()).toEqual([]);
 });
 
@@ -54,38 +52,31 @@ test("the note under the question box leads to a page where somebody can say no"
   await expect(page.getByRole("heading", { name: "What we keep" })).toBeVisible();
   expect(await sideways(page)).toBe(0);
 
-  await page.getByRole("button", { name: "Do not save my visits" }).click();
-  const chosen = page.getByRole("button", { name: "Nothing of your visits is saved" });
+  await page.getByRole("button", { name: "Do not save my questions" }).click();
+  const chosen = page.getByRole("button", { name: "Your questions are not saved" });
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
   expect(await page.context().cookies()).toMatchObject([{ name: "asp-private", value: "1" }]);
   await page.reload();
   await chosen.click();
-  await expect(page.getByRole("button", { name: "Do not save my visits" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Do not save my questions" })).toBeVisible();
   expect(await page.context().cookies()).toEqual([]);
 });
 
 /* ── the review page ──────────────────────────────────────────────────────── */
 
 const TOTALS: Totals = {
-  visitors: 12, pages: 40, questions: 31, filtered: 4, trouble: 3, failed: 1, missing: 1, nothing: 1,
+  visits: 12, questions: 31, filtered: 4, trouble: 3, failed: 1, missing: 1, nothing: 1,
   median_ms: 2900, reviewed: 5, good: 3, partly: 1, wrong: 1,
 };
 const OVERVIEW: Overview = {
-  totals: TOTALS, before: { ...TOTALS, visitors: 9, questions: 20 }, first: "2026-12-20T08:00:00Z",
-  days: [{ day: "2026-12-24", visitors: 5, questions: 11 }, { day: "2026-12-25", visitors: 7, questions: 20 }],
-  hours: Array.from({ length: 24 }, (_, hour) => hour % 5),
-  asked: [{ words: "What is the soul?", times: 3, id: "question-1" }], topics: [{ name: "The soul", times: 5 }],
-  countries: [{ name: "DE", times: 9 }], devices: [{ name: "Phone · Android", times: 9 }], came_from: [{ name: "google.com", times: 2 }],
-  pages: [{ name: "/", times: 20 }], steps: { seen: 28, whole: 9, read: 6, dig: 5, acharyas: 7, open: 4, copy: 2, reach: 6 },
-  books: [{ name: "Made-up Book", times: 12 }], opened: [{ name: "Made-up Book 1.1", times: 2 }],
+  totals: TOTALS, before: { ...TOTALS, visits: 9, questions: 20 }, first: "2026-12-20",
+  days: [{ day: "2026-12-24", visits: 5, questions: 11 }, { day: "2026-12-25", visits: 7, questions: 20 }],
+  asked: [{ words: "What is the soul?", times: 3, id: "question-1" }], topics: [{ name: "The soul", times: 5 }], books: [{ name: "Made-up Book", times: 12 }],
 };
-const answer = (over: Partial<KeptAnswer> = {}): KeptAnswer =>
-  ({ state: "ok", code: null, ms: 2900, passages: 2, more: 2, seen: true, reach: 2, mark: null, note: null, unfit: null, ...over });
+const ANSWER: KeptAnswer = { state: "ok", code: null, ms: 2900, passages: 2, more: 2, mark: null, note: null, unfit: null };
 const question = (nr: number, words: string): OneQuestion => ({
   id: `question-${nr}`, at: `2026-12-25T1${nr}:05:00Z`, words, corrected: null, topics: [{ name: "The soul", side: "understanding" }], filters: null,
-  country: "DE", device: "Phone · Android", own: false, answers: { prabhupada: answer(), acharyas: answer({ seen: false, reach: null }) },
-  came_from: null, exact: { prabhupada: CLEAN_RESPONSIVE_SEARCH_RESULT, acharyas: ADVANCED_RESULT },
-  acts: [{ at: `2026-12-25T1${nr}:05:03Z`, shelf: "prabhupada", act: "seen", nr: null }], same_visitor: [],
+  answers: { prabhupada: ANSWER, acharyas: ANSWER }, exact: { prabhupada: CLEAN_RESPONSIVE_SEARCH_RESULT, acharyas: ADVANCED_RESULT },
 });
 const QUESTIONS = [question(2, "What is the soul?"), question(1, "Why do we suffer?")];
 const PASSWORD = "four plain words 12";

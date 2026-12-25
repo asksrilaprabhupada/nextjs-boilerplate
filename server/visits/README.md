@@ -1,8 +1,8 @@
-# The visit book: visits, questions and the exact answers
+# The visit book: a count of visits, the questions and the exact answers
 
 The website tells this small program what happened, and the owner's private page
-`/review` reads it back: how many visitors, what they asked, and word for word
-what they were shown. It runs on the library's server but apart from the books.
+`/review` reads it back: how many visits, what was asked, and word for word
+what was shown. It runs on the library's server but apart from the books.
 
 | File | What it is |
 | --- | --- |
@@ -13,19 +13,16 @@ what they were shown. It runs on the library's server but apart from the books.
 
 ## What is kept, and what is not
 
-- **A visit:** the day, the pages looked at, the country (two letters), the kind
-  of device ("Phone · Android"), and the name of the website somebody came from.
+- **A count of visits:** one number for each day, how often the website was opened.
 - **A question:** the words as typed, the corrected spelling, the topics, and
   the time.
 - **The answer:** the same data the visitor's page received, passage by passage
   in the same order. A passage shown a thousand times is stored once.
-- **What was done with it:** seen, how far down, opened, copied, read in full, Dig
-  Deeper.
 - **The owner's judgement:** good, partly, wrong, a note, passages that do not fit.
-- **Never:** a name, an e-mail address, an internet address, the browser's own
-  description, a cookie. "The same visitor" is a mark made from the address and
-  a secret that is thrown away every night, so it holds for one day only.
-- After 12 months a visit and its questions are deleted (`VISITS_KEEP_MONTHS`).
+- **Nothing about who asked.** No name, no internet address, no country, no
+  device, no cookie, and nothing that would tie two questions together. None of
+  it even reaches this program.
+- After 12 months everything is deleted (`VISITS_KEEP_MONTHS`).
 - At 20 GB nothing more is taken (`VISITS_MOST_GB`), long before the disk is full.
 
 ## Who can do what

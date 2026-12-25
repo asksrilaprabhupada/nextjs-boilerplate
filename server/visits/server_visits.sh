@@ -37,9 +37,6 @@ After=postgresql.service
 User=website_visits
 ExecStart=/usr/bin/python3 -I /opt/website-visits/visits.py
 LoadCredential=key.sha256:/etc/library-door/key.sha256
-RuntimeDirectory=website-visits
-RuntimeDirectoryMode=0700
-RuntimeDirectoryPreserve=yes
 Restart=always
 RestartSec=3
 # the library's searches always go first

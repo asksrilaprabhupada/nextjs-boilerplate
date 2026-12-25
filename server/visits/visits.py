@@ -5,12 +5,11 @@ r"""The visit book: keeps what the website tells it, and shows it to the owner. 
 
 - It listens only inside the server (127.0.0.1:8772). nginx stands in front, with https, beside the library's door.
 - First lock: every request needs the website's key (Authorization: Bearer <key>), the same as for the library.
-  With it alone the website can WRITE: a visit, a question with its exact answer, what was done with an answer.
+  With it alone the website can WRITE: one more visit, or a question with its exact answer.
 - Second lock: READING also needs somebody signed in with the owner's password (X-Review: <token>). Only a scrypt hash of the
   password and the sha256 of each token are kept.
 - It uses the database `visits` and nothing else. The books are in another database, which its login cannot read or change.
-- The visitor's internet address comes in, is mixed with a secret of the day, and is forgotten: no log, no table and no file
-  ever holds it. The secret lives in /run (memory, not disk) and is replaced every night, so yesterday's marks lead nowhere.
+- Nothing about the visitor comes here: no name, no internet address, no country, no device. A visit is one more in the day's number.
 - No question is written into any log: only the function, the answer's number and the time.
 Uses only what is on the server already: Python and libpq, the library that psql itself uses.
 """
@@ -29,24 +28,20 @@ import threading
 import time
 import zipfile
 from collections import deque
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from xml.sax.saxutils import escape
-from zoneinfo import ZoneInfo
 
 PORT = int(os.environ.get("VISITS_PORT", "8772"))
 DATABASE = os.environ.get("VISITS_DATABASE", "dbname=visits")
 KEYS = Path(os.environ.get("CREDENTIALS_DIRECTORY", "/etc/library-door")) / os.environ.get("VISITS_KEY_FILE", "key.sha256")
 PASSWORD = Path(os.environ.get("VISITS_PASSWORD_FILE", "/etc/website-visits/password"))
-SECRET = Path(os.environ.get("RUNTIME_DIRECTORY", "/run/website-visits")) / "secret-of-the-day"
 KEEP_MONTHS = int(os.environ.get("VISITS_KEEP_MONTHS", "12"))
 MOST_GB = float(os.environ.get("VISITS_MOST_GB", "20"))
 
 MOST_BYTES, LINES = 4 * 1024 * 1024, 4
 READ = {"overview", "questions", "one", "judge", "download"}
 WRONG_PASSWORDS, IN_SECONDS = 10, 600
-GERMANY = ZoneInfo("Europe/Berlin")
 
 pq = ctypes.CDLL("libpq.so.5")
 P, S, I = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int
@@ -95,37 +90,6 @@ class Database:
                     raise Refused("no connection")
         finally:
             self.lines.put(line)
-
-
-class DayMark:
-    """Turns "address + browser" into a mark that holds for one visitor and one day only."""
-
-    def __init__(self):
-        self.lock, self.day, self.secret = threading.Lock(), "", b""
-
-    def of(self, visitor):
-        today = datetime.now(GERMANY).date().isoformat()
-        with self.lock:
-            if self.day != today:
-                self.day, self.secret = today, self.read(today)
-            secret = self.secret
-        return hmac.new(secret, visitor.encode("utf-8", "replace"), hashlib.sha256).hexdigest()[:24]
-
-    @staticmethod
-    def read(today):
-        """The secret outlives a restart of this program, but not the day and not a restart of the server."""
-        try:
-            day, secret = SECRET.read_text().split()
-            if day == today:
-                return bytes.fromhex(secret)
-        except (OSError, ValueError):
-            pass
-        secret = secrets.token_bytes(32)
-        try:
-            SECRET.write_text(f"{today} {secret.hex()}")
-        except OSError:
-            pass                        # kept in memory only
-        return secret
 
 
 # ---- the password
@@ -185,26 +149,19 @@ class Guard:
 
 MARKS = {"good": "Good", "partly": "Partly", "wrong": "Wrong"}
 STATES = {"ok": "Complete", "missing": "A step was missing", "failed": "Failed"}
-COLUMNS = (("Time (Germany)", 17), ("Question", 50), ("Corrected spelling", 30), ("Topics", 30), ("Country", 9), ("Device", 20), ("My own visit", 9),
-           ("Search", 16), ("Seconds", 9), ("Passages", 9), ("Read down to", 9), ("Dig Deeper", 9), ("My mark", 10), ("My note", 40), ("Passages that do not fit", 16),
-           ("What was shown (Śrīla Prabhupāda)", 60), ("Looked at the ācāryas", 11), ("My mark (ācāryas)", 10), ("My note (ācāryas)", 40),
-           ("What was shown (ācāryas)", 60), ("What the visitor did", 40))
-DID = {"prabhupada:whole": "opened all passages", "prabhupada:read": "read a passage in full", "dig:seen": "opened Dig Deeper", "acharyas:seen": "looked at the ācāryas",
-       "acharyas:read": "read an ācārya in full"}
+COLUMNS = (("Time (Germany)", 17), ("Question", 50), ("Corrected spelling", 30), ("Topics", 30), ("Search", 16), ("Seconds", 9), ("Passages", 9), ("Dig Deeper", 9),
+           ("My mark", 10), ("My note", 40), ("Passages that do not fit", 16), ("What was shown (Śrīla Prabhupāda)", 60),
+           ("My mark (ācāryas)", 10), ("My note (ācāryas)", 40), ("Ācārya passages that do not fit", 16), ("What was shown (ācāryas)", 60))
 
 
 def excel_row(row):
     his, theirs = row["answers"].get("prabhupada") or {}, row["answers"].get("acharyas") or {}
     names = {shelf: "\n".join(f"{n}. {x}" for n, x in enumerate(list_, 1)) for shelf, list_ in row["names"].items()}
-    acts = [DID[a] for a in row["acts"] if a in DID]
-    for act, words in (("open", "opened a source"), ("copy", "copied a passage")):
-        if any(a.endswith(f":{act}") for a in row["acts"]):
-            acts.append(words)
     first = his or theirs
-    return (row["day"], row["words"], row["corrected"], ", ".join(t["name"] for t in row["topics"]), row["country"], row["device"], "yes" if row["own"] else "",
-            STATES.get(first.get("state"), ""), round(first["ms"] / 1000, 1) if first.get("ms") else None, his.get("passages"), his.get("reach"), his.get("more"),
+    return (row["day"], row["words"], row["corrected"], ", ".join(t["name"] for t in row["topics"]),
+            STATES.get(first.get("state"), ""), round(first["ms"] / 1000, 1) if first.get("ms") else None, his.get("passages"), his.get("more"),
             MARKS.get(his.get("mark")), his.get("note"), ", ".join(map(str, his.get("unfit") or [])), names.get("prabhupada"),
-            "yes" if theirs.get("seen") else "", MARKS.get(theirs.get("mark")), theirs.get("note"), names.get("acharyas"), ", ".join(acts))
+            MARKS.get(theirs.get("mark")), theirs.get("note"), ", ".join(map(str, theirs.get("unfit") or [])), names.get("acharyas"))
 
 
 def excel(rows):
@@ -300,7 +257,6 @@ class Door(BaseHTTPRequestHandler):
         if function == "save":
             if self.server.full:
                 return self.error(507, "full")
-            question["who"] = self.server.mark.of(str(question.get("who") or ""))
             return self.answer(200, ask("save", question))
         if function == "sign-in":
             let_in = self.server.guard.lets_in(str(question.get("password") or "")[:200])
@@ -343,7 +299,7 @@ def main():
         sys.exit("no key")
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Door)
     server.daemon_threads, server.keys, server.database = True, keys, Database(LINES)
-    server.mark, server.guard, server.full = DayMark(), Guard(), False
+    server.guard, server.full = Guard(), False
     threading.Thread(target=keep_tidy, args=(server,), daemon=True).start()
     print("open", flush=True)
     server.serve_forever()

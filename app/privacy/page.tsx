@@ -16,7 +16,7 @@ import "../privacy.css";
 
 export const metadata: Metadata = {
   title: "Privacy — Ask Śrīla Prabhupāda",
-  description: "What this website keeps of your visit, for how long, and how to switch it off.",
+  description: "What this website keeps, for how long, and how to switch it off.",
 };
 
 const { name, address, email } = RESPONSIBLE;
@@ -28,26 +28,26 @@ export default function Privacy() {
       <main className="asp-privacy">
         <h1>What we keep</h1>
         <p className="asp-privacy-lead">
-          Your question and the answer you were shown are saved, without your name, so that the answers can be checked and made better.
-          There is no account, no advertising, and no cookie that follows you.
+          We keep the questions that are asked and the answers that are shown, so that the answers can be checked and made better.
+          We do not keep who asked.
         </p>
         <p>Please do not write names or private matters into a question.</p>
 
         <h2>What is saved</h2>
         <ul>
-          <li>your question, and the passages you were shown</li>
-          <li>what you did with them: read, opened, or copied a passage</li>
-          <li>the pages you opened, and when</li>
-          <li>your country and the kind of device, for example “Germany” and “Phone · Android”</li>
-          <li>the name of the website you came from, if your browser tells it</li>
+          <li>the question, the topics it was about, and the time it was asked</li>
+          <li>the answer that was shown</li>
+          <li>how often this website is opened each day, as one number</li>
         </ul>
 
         <h2>What is not saved</h2>
         <ul>
-          <li>your name or your e-mail address</li>
-          <li>your internet address. Our server only uses it to count visitors: it mixes it with a secret that is thrown away every night, so nobody can tell tomorrow that it was you</li>
+          <li>your name, your e-mail address or your internet address</li>
+          <li>your country or your device</li>
+          <li>what you read or press, or which questions came from the same person</li>
           <li>the recording when you ask by voice</li>
         </ul>
+        <p>There is no account, no advertising, and no cookie that follows you.</p>
 
         <h2>How long, and where</h2>
         <p>

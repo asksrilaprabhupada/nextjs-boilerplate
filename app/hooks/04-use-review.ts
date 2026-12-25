@@ -1,5 +1,5 @@
 /**
- * 05-use-review.ts — One question to the visit book, for the review page
+ * 04-use-review.ts — One question to the visit book, for the review page
  *
  * Asks again whenever the question changes and keeps the last answer on the
  * screen until the next one is there. An answer that comes too late is dropped.

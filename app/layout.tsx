@@ -140,7 +140,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: DOORWAY_DECISION_SCRIPT }} />
         {/* A reloaded answer that this tab still has: no Searching screen for it. */}
         <script dangerouslySetInnerHTML={{ __html: KEPT_ANSWER_SCRIPT }} />
-        {/* Shows nothing: tells our own server which page was opened and what was read. */}
+        {/* Shows nothing: counts that the website was opened, and nothing else. */}
         <VisitTeller />
         {/* Garden Wash Background */}
         <div

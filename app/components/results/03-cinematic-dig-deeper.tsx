@@ -32,7 +32,6 @@ import {
   type DigOrder,
   type DigSource,
 } from "@/app/lib/31-dig-deeper";
-import { useAnswerTold } from "@/app/hooks/04-use-answer-told";
 import type { AdditionalSearchPassage } from "@/app/lib/types/01-search";
 
 export type { DigSource } from "@/app/lib/31-dig-deeper";
@@ -101,9 +100,9 @@ function Check({ on }: { on: boolean }) {
   return on ? <span aria-hidden="true">✓</span> : null;
 }
 
-function Row({ passage, nr }: { passage: AdditionalSearchPassage; nr: number }) {
+function Row({ passage }: { passage: AdditionalSearchPassage }) {
   return (
-    <li className="asp-row" data-nr={nr}>
+    <li className="asp-row">
       {passage.label ? <p className="asp-passage-label">{passage.label}</p> : null}
       {passage.provenanceNote ? <p className="asp-passage-note" style={{ marginTop: 0, marginBottom: 8 }}>{passage.provenanceNote}</p> : null}
       {passage.snippet ? <p className="asp-row-text">{passage.snippet}</p> : null}
@@ -118,7 +117,6 @@ export default function DigDeeperPage({
   totalCount,
   truncated = false,
   initialSource,
-  requestId,
   onBack,
 }: {
   q: string;
@@ -126,8 +124,6 @@ export default function DigDeeperPage({
   totalCount?: number;
   truncated?: boolean;
   initialSource?: DigSource | null;
-  /** The answer this list belongs to. */
-  requestId?: string;
   onBack: () => void;
 }) {
   const [filters, setFilters] = useState<DigFilters>(() => ({ ...NO_FILTERS, source: initialSource ?? null }));
@@ -135,7 +131,6 @@ export default function DigDeeperPage({
   const [shown, setShown] = useState(PAGE_SIZE);
   const [moreBooks, setMoreBooks] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const told = useAnswerTold<HTMLDivElement>("dig", requestId, list.length);
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
@@ -177,7 +172,7 @@ export default function DigDeeperPage({
     : `Showing ${sorted.length.toLocaleString("en-US")} of ${trueTotal.toLocaleString("en-US")} passages retrieved in this search`;
 
   return (
-    <div className="asp-page" {...told}>
+    <div className="asp-page">
       <section className="asp-dark" aria-label="Dig deeper">
         <div aria-hidden="true" className="asp-layer asp-dig-band-base" />
         <div aria-hidden="true" className="asp-grain" style={{ opacity: 0.1 }} />
@@ -307,10 +302,9 @@ export default function DigDeeperPage({
               </div>
             ) : (
               <ol className="asp-rows">
-                {visible.map((passage) => {
-                  const place = list.indexOf(passage);
-                  return <Row key={place} passage={passage} nr={place + 1} />;
-                })}
+                {visible.map((passage) => (
+                  <Row key={list.indexOf(passage)} passage={passage} />
+                ))}
               </ol>
             )}
 

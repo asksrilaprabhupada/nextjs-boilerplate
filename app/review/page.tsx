@@ -10,7 +10,7 @@ import ReviewPage from "../components/review/01-review-page";
 import "../review.css";
 
 export const metadata: Metadata = {
-  title: "Visits and answers",
+  title: "Questions and answers",
   robots: { index: false, follow: false },
 };
 

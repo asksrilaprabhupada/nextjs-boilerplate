@@ -1,5 +1,5 @@
 /**
- * 01-review-page.tsx — The owner's private page: visits, questions, exact answers
+ * 01-review-page.tsx — The owner's private page: the visits counted, the questions, the exact answers
  *
  * Behind a password that is checked on our own server. Two views, the overview
  * and the list of questions, and each question opens with the exact answer. What
@@ -8,32 +8,17 @@
  */
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import SiteHeader from "../cinematic/11-site-header";
 import Numbers from "./03-numbers";
 import QuestionList from "./04-question-list";
 import OneQuestionView from "./05-one-question";
-import { useReview } from "@/app/hooks/05-use-review";
+import { useReview } from "@/app/hooks/04-use-review";
 import {
   askReview, downloadQuestions, ONLY, PERIODS, ReviewError, TROUBLE_WORDS,
   type Only, type Overview, type Period, type QuestionList as Questions, type QuestionRow, type ReviewTrouble,
 } from "@/app/lib/43-review";
-
-/** Remembered on this device: count the owner's own visits or not. */
-const WITHOUT_ME = "asp-review-without-me";
-const listeners = new Set<() => void>();
-const readWithoutMe = (): boolean => {
-  try { return localStorage.getItem(WITHOUT_ME) === "1"; } catch { return false; }
-};
-const watchWithoutMe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-};
-const setWithoutMe = (on: boolean) => {
-  try { localStorage.setItem(WITHOUT_ME, on ? "1" : "0"); } catch { /* it holds for no longer than this page, then */ }
-  for (const listener of [...listeners]) listener();
-};
 
 function SignIn({ onIn }: { onIn: () => void }) {
   const [password, setPassword] = useState("");
@@ -54,7 +39,7 @@ function SignIn({ onIn }: { onIn: () => void }) {
   };
   return (
     <form className="rv-signin" onSubmit={submit}>
-      <h1>Visits and answers</h1>
+      <h1>Questions and answers</h1>
       <p className="rv-note">This page is private. Please enter your password.</p>
       <label htmlFor="rv-password">Password</label>
       {/* Four plain words and a number: easier to type when they can be seen. */}
@@ -79,14 +64,13 @@ export default function ReviewPage() {
   const id = params.get("id");
   const listing = params.get("view") === "questions" || id !== null;
 
-  const withoutMe = useSyncExternalStore(watchWithoutMe, readWithoutMe, () => false);
   const [signedOut, setSignedOut] = useState(false);
   const [trouble, setTrouble] = useState<ReviewTrouble | null>(null);
   const [version, setVersion] = useState(0);
   const stale = useRef(false);
   const place = useRef(0);
 
-  const which = { days: period, mine: !withoutMe };
+  const which = { days: period };
   const numbers = useReview<Overview>("overview", listing || signedOut ? null : { ...which, version });
   const listQuestion = { ...which, only, find, version };
   const list = useReview<Questions>("questions", listing && !signedOut ? listQuestion : null);
@@ -196,7 +180,6 @@ export default function ReviewPage() {
           key={id}
           id={id}
           onBack={() => go({ id: null })}
-          onOpen={open}
           onKept={() => { stale.current = true; }}
           onNext={next ? () => open(next.id) : null}
           onTrouble={onTrouble}
@@ -204,7 +187,7 @@ export default function ReviewPage() {
       )}
 
       <main className="rv-body" hidden={id !== null}>
-        <h1>Visits and answers</h1>
+        <h1>Questions and answers</h1>
         <div className="rv-tabs" role="group" aria-label="View">
           <button type="button" aria-pressed={!listing} onClick={() => go({ view: null, only: null, find: null })}>Overview</button>
           <button type="button" aria-pressed={listing} onClick={() => go({ view: "questions" })}>Questions</button>
@@ -215,10 +198,6 @@ export default function ReviewPage() {
               <button key={p.name} type="button" aria-pressed={p.days === period} onClick={() => go({ days: String(p.days ?? "all") }, true)}>{p.name}</button>
             ))}
           </div>
-          <label className="rv-switch">
-            <input type="checkbox" checked={withoutMe} onChange={(event) => setWithoutMe(event.target.checked)} />
-            Leave out my own visits
-          </label>
         </div>
 
         {listing ? (

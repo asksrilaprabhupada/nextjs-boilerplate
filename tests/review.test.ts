@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/review/route";
-import { barsOf, compared, countryName, didWords, scale, when, type DayCount, type KeptAct } from "@/app/lib/43-review";
+import { barsOf, compared, scale, when, type DayCount } from "@/app/lib/43-review";
 
 const HOME = { "sec-fetch-site": "same-origin" };
 const post = (body: unknown, headers: Record<string, string> = HOME) =>
@@ -77,15 +77,15 @@ describe("/api/review", () => {
 
 describe("numbers in words", () => {
   const stretch = (days: number): DayCount[] => Array.from({ length: days }, (_, i) => ({
-    day: new Date(Date.UTC(2026, 11, 25 - (days - 1 - i))).toISOString().slice(0, 10), visitors: 1, questions: 2,
+    day: new Date(Date.UTC(2026, 11, 25 - (days - 1 - i))).toISOString().slice(0, 10), visits: 1, questions: 2,
   }));
   const sum = (days: number) => barsOf(stretch(days)).reduce((all, bar) => all + bar.questions, 0);
 
   it("draws days, then weeks, then months, and loses nothing", () => {
     expect(barsOf(stretch(30))).toHaveLength(30);
-    expect(barsOf(stretch(30)).at(-1)).toEqual({ name: "25 Dec", visitors: 1, questions: 2 });
+    expect(barsOf(stretch(30)).at(-1)).toEqual({ name: "25 Dec", visits: 1, questions: 2 });
     expect(barsOf(stretch(70))).toHaveLength(10);
-    expect(barsOf(stretch(70)).at(-1)).toEqual({ name: "from 19 Dec", visitors: 7, questions: 14 });
+    expect(barsOf(stretch(70)).at(-1)).toEqual({ name: "from 19 Dec", visits: 7, questions: 14 });
     expect(barsOf(stretch(360)).at(-1)?.name).toBe("Dec 26");
     for (const days of [30, 71, 360]) expect(sum(days)).toBe(2 * days);
   });
@@ -105,22 +105,8 @@ describe("numbers in words", () => {
     expect(compared(9, undefined, null)).toBeNull();
   });
 
-  it("tells times in Germany and countries by name", () => {
+  it("tells times in Germany", () => {
     expect(when("2026-12-25T14:58:22.1+00:00")).toBe("Fri 25 Dec, 15:58");
     expect(when("2026-07-01T22:30:00Z")).toBe("Thu 2 Jul, 00:30");
-    expect(countryName("DE")).toBe("Germany");
-    expect(countryName("")).toBe("Not known");
-  });
-
-  it("tells what a visitor did, in order, with the furthest passage once", () => {
-    const act = (at: number, shelf: KeptAct["shelf"], what: KeptAct["act"], nr: number | null = null): KeptAct =>
-      ({ at: `2026-12-25T10:00:0${at}Z`, shelf, act: what, nr });
-    expect(didWords([
-      act(1, "prabhupada", "seen"), act(2, "prabhupada", "reach", 4), act(3, "prabhupada", "read", 2),
-      act(4, "dig", "seen"), act(5, "dig", "open", 9), act(6, "prabhupada", "reach", 12), act(7, "acharyas", "copy", 1),
-    ]).map((line) => line.words)).toEqual([
-      "Saw Śrīla Prabhupāda's answer", "Read passage 2 in full, in Śrīla Prabhupāda's answer", "Opened Dig Deeper",
-      "Opened the source of line 9, in Dig Deeper", "Read down to passage 12 of Śrīla Prabhupāda's answer", "Copied passage 1, in the ācāryas' passages",
-    ]);
   });
 });

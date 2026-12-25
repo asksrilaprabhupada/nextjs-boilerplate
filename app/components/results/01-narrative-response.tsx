@@ -46,7 +46,6 @@ import {
 import { stripPurportBoilerplate } from "@/app/lib/09-purport-format";
 import { countSources, sourceOf } from "@/app/lib/31-dig-deeper";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
-import { useAnswerTold } from "@/app/hooks/04-use-answer-told";
 import type { SearchPassage, SearchResults } from "@/app/lib/types/01-search";
 
 /** The words a card shows, as copied with its reference. */
@@ -109,7 +108,7 @@ function PassageCard({ p, index, queryTerms, hidden, under }: { p: SearchPassage
             {p.purportLabel && <p className="asp-passage-label">{p.purportLabel}</p>}
             <div className="asp-body" dangerouslySetInnerHTML={{ __html: open ? purportFull : preview.previewHtml }} />
             {preview.truncated && (
-              <button type="button" className="asp-fold-btn" data-tell="read" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+              <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                 {open ? "Show less ↑" : "Read the full purport ↓"}
               </button>
             )}
@@ -126,7 +125,7 @@ function PassageCard({ p, index, queryTerms, hidden, under }: { p: SearchPassage
       <>
         <div className="asp-body" dangerouslySetInnerHTML={{ __html: open ? fullHtml : preview.previewHtml }} />
         {preview.truncated && (
-          <button type="button" className="asp-fold-btn" data-tell="read" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             {open ? "Show less ↑" : "Read in full ↓"}
           </button>
         )}
@@ -141,7 +140,6 @@ function PassageCard({ p, index, queryTerms, hidden, under }: { p: SearchPassage
       style={{ animationDelay: `${300 + Math.min(index, 6) * 70}ms` }}
       aria-label={`Passage ${index + 1}`}
       data-passage-type={p.type}
-      data-nr={index + 1}
       hidden={hidden}
       tabIndex={-1}
     >
@@ -186,7 +184,6 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
   const additional = results.additional || [];
   const listRef = useRef<HTMLDivElement>(null);
   const [touched, setTouched] = useState(false);
-  const told = useAnswerTold<HTMLElement>("prabhupada", results.requestId, passages.length);
 
   const counts = countSources(passages);
   const tabs = SOURCE_TABS.filter((tab) => tab.source === null || counts[tab.source] > 0);
@@ -205,7 +202,7 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
   };
 
   return (
-    <main className="asp-answer-main asp-sec" {...told}>
+    <main className="asp-answer-main asp-sec">
       <div className="asp-answer-col">
         <aside aria-label="Read in full" className="asp-disc-short">
           <BookIcon />
@@ -268,7 +265,7 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
 
             {folded && (
               <div className={`asp-others${passages.length > OPENING.computer ? "" : " asp-only-phone"}`}>
-                <button type="button" className="asp-btn-ghost" data-tell="whole" onClick={showWhole}>
+                <button type="button" className="asp-btn-ghost" onClick={showWhole}>
                   {passages.length > OPENING.computer && (
                     <OtherPassages className="asp-not-phone" total={passages.length} shown={OPENING.computer} />
                   )}

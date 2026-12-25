@@ -22,8 +22,8 @@
  *
  * WHAT IS KEPT. After the visitor has the answer, the question and the exact
  * answer go to the visit book (app/lib/42-keep-answers.ts), so that the owner can
- * review them; without a name or an address, for 12 months. The search never
- * waits for it and works the same without it. Beside that only the library's own
+ * review them, for 12 months; nothing about who asked goes with it. The search
+ * never waits for it and works the same without it. Beside that only the library's own
  * lists are kept, for an hour: the ācāryas' books and the tags. The server log
  * holds one line of numbers per search, without the question.
  */
