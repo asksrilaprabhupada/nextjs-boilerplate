@@ -1,11 +1,55 @@
 /**
- * doorway.spec.ts — The opening photographs stand still, and the ācāryas' books
- * open in a window
+ * doorway.spec.ts — The opening photographs stand still and show his whole head,
+ * and the ācāryas' books open in a window
  *
  * The doorway is watched on every frame while its fonts arrive late, as they do
  * on a slow phone: nothing that can be seen may change its place.
  */
 import { expect, test } from "@playwright/test";
+import { LANDSCAPE, PORTRAIT } from "../../app/lib/37-doorway-photos";
+import { SCREENS as DEVICES } from "./fixtures/screens";
+
+test("his whole head stands above the words, in every photograph on every screen", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("dialog", { name: "Ask Śrīla Prabhupāda" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const { name, width, height } of DEVICES) {
+    await page.setViewportSize({ width, height });
+    const photos = (width >= 768 ? LANDSCAPE : PORTRAIT).map(({ src, shape, head }) => ({ src, shape, head }));
+    const places = await page.evaluate((list) => {
+      const frame = [...document.querySelectorAll<HTMLElement>(".asp-ph")].find((e) => e.offsetWidth > 0)!;
+      const fit = frame.querySelector<HTMLElement>(".asp-ph-fit")!;
+      const place = frame.getBoundingClientRect();
+      const words = document.querySelector(".asp-door-ask")!.getBoundingClientRect().top;
+      return list.map(({ src, shape, head }) => {
+        fit.style.setProperty("--shape", String(shape));
+        fit.style.setProperty("--head-x", String(head.x));
+        fit.style.setProperty("--head-top", String(head.top));
+        fit.style.setProperty("--head-chin", String(head.chin));
+        const { left, top, width: w, height: h } = fit.getBoundingClientRect();
+        return {
+          src,
+          words,
+          shape: w / h,
+          crown: top + h * head.top,
+          chin: top + h * head.chin,
+          middle: (left + w * head.x) / place.width,
+          covered: top <= 0.5 && top + h >= place.bottom - 0.5,
+        };
+      });
+    }, photos);
+    places.forEach((place, i) => {
+      const what = `${name}, ${place.src}`;
+      expect(place.crown, `${what}: his head is not cut at the top`).toBeGreaterThan(height * 0.04);
+      expect(place.chin, `${what}: the words stand below his face`).toBeLessThan(place.words);
+      expect(place.middle, `${what}: he stands near the middle`).toBeGreaterThan(0.3);
+      expect(place.middle, `${what}: he stands near the middle`).toBeLessThan(0.7);
+      expect(place.covered, `${what}: the photograph reaches from top to bottom`).toBe(true);
+      expect(Math.abs(place.shape - photos[i].shape), `${what}: not stretched`).toBeLessThan(0.01);
+    });
+  }
+});
 
 const SCREENS = [
   { name: "phone", size: { width: 412, height: 839 } },
@@ -23,8 +67,10 @@ for (const screen of SCREENS) {
       const seen: Record<string, Set<string>> = {};
       (window as unknown as { seen: typeof seen }).seen = seen;
       const watch = () => {
-        for (const selector of [".asp-ph", ".asp-ph-sharp", ".asp-door-ask", ".asp-door-title", ".asp-door-verses"]) {
-          for (const element of document.querySelectorAll(selector)) {
+        for (const name of [".asp-ph", ".asp-ph-fit", ".asp-door-ask", ".asp-door-title", ".asp-door-verses"]) {
+          for (const element of document.querySelectorAll(name)) {
+            // Every photograph has a place of its own, and keeps it.
+            const selector = name === ".asp-ph-fit" ? `photo ${element.getAttribute("style")}` : name;
             const box = element.getBoundingClientRect();
             const block = element.closest(".asp-door-copy > *");
             const visible = box.width > 0 && (!block || Number(getComputedStyle(block).opacity) > 0.01);
@@ -39,15 +85,18 @@ for (const screen of SCREENS) {
     await page.goto("/");
     const door = page.getByRole("dialog", { name: "Ask Śrīla Prabhupāda" });
     await expect(door).toBeVisible();
-    // Until the second photograph stands.
-    await expect(page.locator(".asp-door-pass")).toHaveCount(1, { timeout: 30_000 });
-    await page.waitForTimeout(4500);
+    // Until the second photograph stands over the first, a few seconds later.
+    await expect(page.locator(".asp-ph:visible")).toHaveCount(2, { timeout: 12_000 });
+    await page.waitForTimeout(2500);
     const seen = await page.evaluate(() =>
       Object.fromEntries(Object.entries((window as unknown as { seen: Record<string, Set<string>> }).seen).map(([k, v]) => [k, [...v]])),
     );
     for (const selector of [".asp-ph", ".asp-door-ask", ".asp-door-title", ".asp-door-verses"]) {
       expect(seen[selector], selector).toHaveLength(1);
     }
+    const photos = Object.keys(seen).filter((key) => key.startsWith("photo"));
+    expect(photos.length).toBeGreaterThanOrEqual(2);
+    for (const photo of photos) expect(seen[photo], photo).toHaveLength(1);
     // Never more than two photographs in the page at once.
     expect(await page.locator(".asp-ph:visible").count()).toBe(2);
 

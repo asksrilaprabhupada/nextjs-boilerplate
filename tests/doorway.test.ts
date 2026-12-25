@@ -7,8 +7,9 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { LANDSCAPE, PORTRAIT, standingTime } from "@/app/lib/37-doorway-photos";
+import { LANDSCAPE, LONG_VERSE, PHOTO_MS, PORTRAIT, SMALL_SCREEN, photosPerVerse } from "@/app/lib/37-doorway-photos";
 
 const ROOT = join(__dirname, "..");
 const CSS = readFileSync(join(ROOT, "app/redesign.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -19,7 +20,7 @@ describe("nothing moves in the doorway", () => {
   it("animates opacity and nothing else", () => {
     expect(DOOR.length).toBeGreaterThan(3000);
     const names = [...DOOR.matchAll(/animation:\s*([\w-]+)/g)].map((m) => m[1]);
-    expect(new Set(names)).toEqual(new Set(["asp-melt", "asp-door-pass", "asp-door-breathe"]));
+    expect(new Set(names)).toEqual(new Set(["asp-melt", "asp-door-breathe"]));
     for (const name of names) {
       const body = CSS.match(new RegExp(`@keyframes ${name} \\{((?:[^{}]*\\{[^{}]*\\})+)\\s*\\}`))?.[1] ?? "";
       const properties = [...body.matchAll(/([\w-]+)\s*:/g)].map((m) => m[1]);
@@ -57,9 +58,33 @@ describe("the photographs", () => {
     expect(CSS).toContain(`.asp-door-set-P .asp-ph-first .asp-ph-sharp { background-image: url("${PORTRAIT[0].src}")`);
   });
 
-  it("stand long enough for their verse", () => {
-    expect(standingTime("short")).toBe(9000);
-    expect(standingTime("x".repeat(200))).toBe(13200);
-    expect(standingTime("x".repeat(900))).toBe(20000);
+  it("say truly what shape they have, and where his head is", async () => {
+    for (const photo of [...LANDSCAPE, ...PORTRAIT]) {
+      const { width, height } = await sharp(join(ROOT, "public", photo.src)).metadata();
+      expect(photo.shape, photo.src).toBeCloseTo(width! / height!, 2);
+      expect(photo.head.chin).toBeGreaterThan(photo.head.top);
+      expect(photo.head.x).toBeGreaterThan(0.3);
+      expect(photo.head.x).toBeLessThan(0.7);
+    }
+  });
+
+  it("change every five seconds, each once before the first comes back", () => {
+    expect(PHOTO_MS).toBe(5000);
+    expect(LANDSCAPE.length).toBeGreaterThanOrEqual(7);
+    expect(PORTRAIT.length).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe("the verses", () => {
+  it("stand while at least two photographs pass, and long enough to be read", () => {
+    expect(photosPerVerse("short")).toBe(2);
+    expect(photosPerVerse("x".repeat(200))).toBe(3);
+    expect(photosPerVerse("x".repeat(900))).toBe(4);
+  });
+
+  it("are never so long on a small screen that they push the name over his face", () => {
+    expect(CSS).toMatch(new RegExp(`@media ${SMALL_SCREEN.replace(/[()]/g, "\\$&")} \\{\\s*\\.asp-v\\[data-long\\] \\{ display: none; \\}`));
+    const verses = JSON.parse(readFileSync(join(ROOT, "public/data/entrance-quotes.json"), "utf8")).quotes as { text: string }[];
+    expect(verses.filter((v) => v.text.length <= LONG_VERSE).length).toBeGreaterThan(12);
   });
 });
