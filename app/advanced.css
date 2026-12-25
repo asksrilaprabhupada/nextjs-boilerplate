@@ -430,8 +430,7 @@ html[data-still] .asp-answer-head .asp-rise { animation: none; }
 .asp-pick-tabs button:hover { background: var(--asp-card); }
 .asp-pick-tabs button[aria-pressed="true"] { background: var(--asp-card); font-weight: 600; color: var(--asp-ink-strong); box-shadow: 0 2px 8px rgba(92, 70, 30, 0.1); }
 .asp-pick-key { margin: 0; display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--asp-muted); }
-.asp-pick-key span { flex-shrink: 0; width: 24px; height: 12px; border-radius: 3px; background: #ece8f9; box-shadow: inset 0 -2px 0 #6b57c9; }
-.dark .asp-pick-key span { background: rgba(167, 139, 250, 0.22); box-shadow: inset 0 -2px 0 #c7b8fb; }
+.asp-pick-key span { flex-shrink: 0; width: 24px; height: 12px; border-radius: 3px; background: var(--read-line); }
 .asp-pick + .asp-passages { margin-top: 22px; }
 
 /* What "All" opens with: the same two numbers as OPENING in 01-narrative-response.tsx. */
