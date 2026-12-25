@@ -46,6 +46,12 @@ KEY=... PASSWORD=... python3 -I check.py https://<address>/<door>/visits      # 
 The nightly backup must hold the database `visits` as well. The website needs no
 new setting: it asks at `LIBRARY_API_URL` with `/visits/` behind it.
 
+When the library door's key changes, run `systemctl restart website-visits` too:
+the program reads the key only when it starts.
+
+The server's own log shows how long a call took, never its words: `visits.sql`
+switches the values off for this login.
+
 A forgotten password: `bash server_visits.sh password` makes a new one and signs
 every device out. To close or remove everything, see the head of
 `server_visits.sh`. The website then keeps nothing and says so on `/review`.

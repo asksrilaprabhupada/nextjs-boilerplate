@@ -25,6 +25,9 @@ do $$ begin
 end $$;
 alter role website_visits set statement_timeout = '15s';
 alter role website_visits set temp_file_limit = '1GB';
+-- no question and no answer in the server's log: not with a slow statement, not with an error
+alter role website_visits set log_parameter_max_length = 0;
+alter role website_visits set log_error_verbosity = 'terse';
 do $$ begin
   execute format('revoke all on database %I from public', current_database());
   execute format('grant connect on database %I to website_visits, visits_owner', current_database());   -- the owner: to ask for the size
