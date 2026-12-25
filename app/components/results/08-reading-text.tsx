@@ -23,6 +23,8 @@ interface Props {
   text: string;
   /** A talk: "Name:" at the start of a paragraph is a speaker. */
   talk?: boolean;
+  /** An ācārya's book: its lines and paragraphs are those of the printed page (45-reading-form.ts). */
+  linesKept?: boolean;
   /** The words of the question; without them no line is marked. */
   queryTerms?: readonly string[];
   folded?: boolean;
@@ -84,8 +86,8 @@ export function VerseItself({ sanskrit, transliteration }: { sanskrit?: string |
   );
 }
 
-export default function ReadingText({ text, talk = false, queryTerms, folded = false, words = asTheyAre }: Props) {
-  const whole = readingForm(text, { talk });
+export default function ReadingText({ text, talk = false, linesKept = false, queryTerms, folded = false, words = asTheyAre }: Props) {
+  const whole = readingForm(text, { talk, linesKept });
   const line = queryTerms?.length ? closestLine(text, whole, queryTerms) : null;
   const form = folded ? openingOf(text, whole, line) : whole;
   const lineOf = (spans: Span[]) => pieces(text, spans, form.terms, line, words);

@@ -33,6 +33,12 @@ describe("the commentaries on a verse", () => {
     expect(db.calls[0].args).toMatchObject({ verse: "8", places: expect.arrayContaining(["sb-visvanatha/10/14"]) });
   });
 
+  it("keeps the lines of a verse inside its paragraph", async () => {
+    const one = { ...parts[0], body: "It is said:\n\nfirst line of a verse\nsecond line of it\n\nSo it is." };
+    const [found] = await commentariesOn(door({ find_commentaries: [one], read_pieces: [one] }), "sb/10/14/8", CTX);
+    expect(found.paragraphs).toEqual(["It is said:", "first line of a verse\nsecond line of it", "So it is."]);
+  });
+
   it("asks each edition by itself when long commentaries fill the list", async () => {
     const many = Array.from({ length: 60 }, (_, i) => ({ id: i === 59 ? parts[0].id : `other-${i}` }));
     const db = door({
