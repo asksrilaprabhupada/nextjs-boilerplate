@@ -1,5 +1,6 @@
 /** Fixed search payloads used only by responsive Playwright verification. */
 import type { PassageIdentity, SearchResults, SearchStageEvent } from "@/app/lib/types/01-search";
+import type { AdvancedPassage, AdvancedResults } from "@/app/lib/types/02-advanced";
 
 export const RESPONSIVE_TEST_QUERY = "responsive layout verification";
 
@@ -187,6 +188,67 @@ export const CLEAN_RESPONSIVE_SEARCH_RESULT: SearchResults = {
   degradedSources: [],
 };
 
+const ACHARYA_PASSAGE: AdvancedPassage = {
+  id: "fixture-1",
+  acharya: "Śrīla Viśvanātha Cakravartī Ṭhākura",
+  place: { before: "", title: "Sārārtha-darśinī", after: ", commentary on Śrīmad-Bhāgavatam 11.23.47" },
+  translator: "HH Bhanu Swami",
+  note: "",
+  medal: "SB",
+  number: "11.23.47",
+  text: "[Responsive fixture: the best part of a commentary.]",
+  parts: [
+    { text: "[Responsive fixture: an earlier part.]", gap: false },
+    { text: "[Responsive fixture: the best part of a commentary.]", gap: true },
+  ],
+  alsoIn: [],
+  url: "https://books.example/sarartha",
+  opens: "book",
+};
+
+/** The other shelf: made-up passages, real names of ācāryas and books. */
+export const ADVANCED_RESULT: AdvancedResults = {
+  query: RESPONSIVE_TEST_QUERY,
+  passages: [
+    ACHARYA_PASSAGE,
+    {
+      ...ACHARYA_PASSAGE,
+      id: "fixture-2",
+      acharya: "Śrīla Rūpa Gosvāmī",
+      place: { before: "", title: "Bhakti-rasāmṛta-sindhu", after: ` 2.5.1, ${LONG_TOKEN}` },
+      medal: "Brs",
+      number: "2.5.1",
+      text: "[Responsive fixture: a verse of his own book.]",
+      parts: [],
+    },
+  ],
+  queryTerms: ["responsive", "fixture"],
+  filters: {
+    by: [
+      { id: "rupa-gosvami", name: "Śrīla Rūpa Gosvāmī" },
+      { id: "visvanatha-cakravarti-thakura", name: "Śrīla Viśvanātha Cakravartī Ṭhākura" },
+    ],
+    book: [
+      { id: "brs", name: "Bhakti-rasāmṛta-sindhu · 4 volumes", under: "Śrīla Rūpa Gosvāmī" },
+      { id: "sb-visvanatha", name: "Sārārtha-darśinī, on Śrīmad-Bhāgavatam · 12 volumes", under: "Śrīla Viśvanātha Cakravartī Ṭhākura" },
+    ],
+    scripture: [{ id: "sb", name: "Śrīmad-Bhāgavatam" }, { id: "none", name: "Other books" }],
+    kind: [{ id: "commentary", name: "Commentaries on a verse" }, { id: "book", name: "Their own books" }],
+    fits: [
+      { by: ["rupa-gosvami"], book: "brs", scripture: "none", kind: "book" },
+      { by: ["visvanatha-cakravarti-thakura"], book: "sb-visvanatha", scripture: "sb", kind: "commentary" },
+    ],
+    volumes: 167,
+  },
+  chosen: { by: [], book: [], scripture: [], kind: [] },
+  droppedBlocks: 0,
+  requestId: "advanced-e2e-fixture",
+  degraded: false,
+  retrievalStatus: "complete",
+  degradedSources: [],
+  rankingUnavailable: false,
+};
+
 export const RESPONSIVE_STAGE: SearchStageEvent = {
   stage: "verifying",
   pct: 84,
@@ -199,7 +261,7 @@ function frame(event: string, data: unknown): string {
 }
 
 export function resultEventStream(
-  result: SearchResults = RESPONSIVE_SEARCH_RESULT,
+  result: SearchResults | AdvancedResults = RESPONSIVE_SEARCH_RESULT,
 ): string {
   return [
     frame("stage", RESPONSIVE_STAGE),

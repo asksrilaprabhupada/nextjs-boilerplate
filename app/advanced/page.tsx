@@ -1,29 +1,35 @@
 /**
- * advanced/page.tsx — Advanced (the previous ācāryas' books), switched off
+ * advanced/page.tsx — Advanced: the previous ācāryas' books (dynamic)
  *
- * Answers 404 unless the deployment sets NEXT_PUBLIC_ADVANCED_ENABLED="true".
- * The ācāryas' books are not in the database yet; even when switched on, the
- * page shows the chooser and says honestly that there is nothing to search.
- * Never indexed.
+ * Thin server shell: reads the question and the filters from the address and
+ * hands them to the page, which searches. Without a question there is nothing to
+ * show, so it goes home. Never indexed, like every result page.
  */
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import AdvancedPage from "../components/cinematic/20-advanced-page";
-import { ADVANCED_ENABLED } from "../lib/28-advanced-flag";
+import { readFilterChoice } from "../lib/33-advanced-address";
+import { FILTER_GROUPS } from "../lib/types/02-advanced";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Advanced — Ask Śrīla Prabhupāda",
+  description: "The previous ācāryas' own books in English translation, every passage with its writer and translator.",
   robots: { index: false, follow: false },
 };
 
 export default async function Advanced({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!ADVANCED_ENABLED) notFound();
-  const { q } = await searchParams;
-  return <AdvancedPage q={(q || "").trim().slice(0, 500)} />;
+  const given = await searchParams;
+  const q = String([given.q].flat()[0] ?? "").trim();
+  if (!q) redirect("/");
+  const params = new URLSearchParams(
+    FILTER_GROUPS.flatMap((group) => [given[group] ?? []].flat().map((id): [string, string] => [group, id])),
+  );
+  // A new question is a new page; a changed filter is not.
+  return <AdvancedPage key={q} q={q} initialChoice={readFilterChoice(params)} />;
 }

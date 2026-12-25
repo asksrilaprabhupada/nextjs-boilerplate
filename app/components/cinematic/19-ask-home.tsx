@@ -7,26 +7,24 @@
  * gold and violet glows, a grain tile, and floating light bubbles that are
  * already mid-flight), "Ask / Śrīla Prabhupāda / Nothing added. Nothing
  * invented.", the search box with its travelling gold-and-violet rim and
- * breathing halo, the self-typing questions, the "Search in" switch (only when
- * Advanced is switched on), three sample questions, the library numbers, the
- * three trust cards, and the footer.
+ * breathing halo, the self-typing questions, three sample questions, the
+ * library numbers, the three trust cards, and the footer.
  *
  * The Moments filmstrip, manifesto, 1965 teaser, sample voices and closing door
  * of the previous home (01-cinematic-home.tsx) are kept in that file, unmounted.
  *
- * Submitting goes to /search?q=… (or /advanced?q=… when Advanced is chosen).
+ * Submitting goes to /search?q=…; the ācāryas' books open from the answer.
  * Everything behind the doorway waits, paused, until the doorway opens.
  */
 "use client";
 
 import { useCallback, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { buildSearchHref } from "@/app/lib/22-search-navigation";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
 import Doorway from "./16-doorway";
 import SelfTyping from "./17-self-typing";
-import SearchInSwitch, { type SearchScope } from "./18-search-in-switch";
-import { ADVANCED_ENABLED } from "@/app/lib/28-advanced-flag";
 import { VOICE_MESSAGES } from "@/app/lib/32-voice-question";
 import { useVoiceQuestion } from "@/app/hooks/01-use-voice-question";
 
@@ -110,7 +108,6 @@ export default function AskHome() {
   const [doorOpen, setDoorOpen] = useState(false);
   const [doorShowing, setDoorShowing] = useState(false);
   const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<SearchScope>("prabhupada");
   const voice = useVoiceQuestion(setQuery);
   const listening = voice.state === "listening";
 
@@ -121,10 +118,9 @@ export default function AskHome() {
     (q: string) => {
       const trimmed = q.trim();
       if (!trimmed) return;
-      const base = ADVANCED_ENABLED && scope === "advanced" ? "/advanced" : "/search";
-      router.push(`${base}?q=${encodeURIComponent(trimmed)}`);
+      router.push(buildSearchHref(trimmed));
     },
-    [router, scope],
+    [router],
   );
 
   const submit = (event: FormEvent) => {
@@ -221,8 +217,6 @@ export default function AskHome() {
                 {voice.state === "idle" ? "" : VOICE_MESSAGES[voice.state]}
               </p>
             </form>
-
-            {ADVANCED_ENABLED && <SearchInSwitch value={scope} onChange={setScope} />}
 
             <div className="asp-chips asp-rise" style={{ animationDelay: "520ms" }}>
               {SAMPLE_QUESTIONS.map((q) => (

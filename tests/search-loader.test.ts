@@ -17,6 +17,10 @@ const loaderSource = readFileSync(
   resolve(process.cwd(), "app", "components", "cinematic", "10-search-loader.tsx"),
   "utf8",
 );
+const streamSource = readFileSync(
+  resolve(process.cwd(), "app", "hooks", "02-use-answer-stream.ts"),
+  "utf8",
+);
 const experienceSource = readFileSync(
   resolve(process.cwd(), "app", "components", "cinematic", "09-search-experience.tsx"),
   "utf8",
@@ -82,10 +86,10 @@ describe("truthful loader progress", () => {
 
   it("renders 100 only during the short result-ready handoff", () => {
     expect(loaderSource).toContain("const visiblePercent = done ? 100 : progressPercent");
-    expect(experienceSource).toContain('type Phase = "loading" | "completing" | "ready" | "error"');
+    expect(streamSource).toContain('type Phase = "loading" | "completing" | "ready" | "error"');
     expect(experienceSource).toContain('done={phase === "completing"}');
-    expect(experienceSource).toContain('setPhase("completing")');
-    expect(experienceSource).toContain('setTimeout(() => setPhase("ready"), COMPLETION_HOLD_MS)');
+    expect(streamSource).toContain('setPhase("completing")');
+    expect(streamSource).toContain('setTimeout(() => setPhase("ready"), COMPLETION_HOLD_MS)');
   });
 
   it("has no fabricated timer of any kind", () => {

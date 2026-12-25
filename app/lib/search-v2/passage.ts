@@ -11,6 +11,7 @@
  * names him as its writer or as the speaker of its words. Anyone else is named,
  * and on his own shelf a note says that the words are not his.
  */
+import { describe } from "@/app/lib/search-v2/acharyas";
 import type { Piece, PieceParagraph } from "@/app/lib/search-v2/library";
 import {
   transcriptSpeakerDisplay,
@@ -275,6 +276,23 @@ export interface Candidate {
 
 export function candidateFrom(piece: Piece, fusedScore: number, pinned: boolean): Candidate {
   const type = passageType(piece);
+  if (piece.collection === "acharyas") {
+    // Here the "writer" of a translation is only its translator: acharyas.ts knows who speaks.
+    const { acharya, place } = describe(piece);
+    return {
+      passage_key: piece.id,
+      source_type: type,
+      retrieval_text: piece.search_text || piece.body,
+      reference: `${place.before}${place.title}${place.after}`,
+      speaker: acharya,
+      recipient: null,
+      occurred_on: null,
+      location: null,
+      fusedScore,
+      pinned,
+      piece,
+    };
+  }
   return {
     passage_key: piece.id,
     source_type: type,

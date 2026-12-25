@@ -98,6 +98,18 @@ export interface Tag {
   not_for: string | null;
 }
 
+/** One kind of text by one writer in one book, and how much of it is searched. */
+export interface ShelfRow {
+  book_id: string;
+  title: string | null;
+  author: string | null;
+  translator: string | null;
+  kind: string;
+  /** "" when the library has no writer for it. */
+  writer: string;
+  pieces: number;
+}
+
 export interface LibraryHealth {
   pieces_prabhupada: number;
   pieces_acharyas: number;
@@ -116,18 +128,32 @@ function idsByPoints(rows: FoundRow[]): string[] {
     .map((row) => row.id);
 }
 
+/**
+ * What part of the library is searched. `onlyFrom` keeps the search to some of
+ * the shelf's sources ("book id|kind|writer", see acharyas.ts). It is sent only
+ * when there is one, so the search of the whole shelf is asked for exactly as it
+ * always was.
+ */
+export interface SearchScope {
+  shelf: Shelf;
+  onlyFrom?: string[];
+}
+
+const scopeArgs = ({ shelf, onlyFrom }: SearchScope) =>
+  onlyFrom ? { which: shelf, only_from: onlyFrom } : { which: shelf };
+
 /** Search by meaning: the pieces nearest to one question's vector. */
 export async function searchMeaning(
   db: RpcCapableClient,
   vector: number[],
-  shelf: Shelf,
+  scope: SearchScope,
   howMany: number,
   ctx: RpcContext,
 ): Promise<string[]> {
   return idsByPoints(await rpcOrThrow<FoundRow[]>(
     db,
     "search_meaning",
-    { vectors: [vectorText(vector)], which: shelf, how_many: howMany },
+    { vectors: [vectorText(vector)], ...scopeArgs(scope), how_many: howMany },
     ctx,
   ));
 }
@@ -136,14 +162,14 @@ export async function searchMeaning(
 export async function searchWords(
   db: RpcCapableClient,
   question: string,
-  shelf: Shelf,
+  scope: SearchScope,
   howMany: number,
   ctx: RpcContext,
 ): Promise<string[]> {
   return idsByPoints(await rpcOrThrow<FoundRow[]>(
     db,
     "search_words",
-    { questions: [question], which: shelf, how_many: howMany },
+    { questions: [question], ...scopeArgs(scope), how_many: howMany },
     ctx,
   ));
 }
@@ -153,7 +179,7 @@ export async function searchTags(
   db: RpcCapableClient,
   tags: { understanding: string[]; practice: string[] },
   vector: number[] | null,
-  shelf: Shelf,
+  scope: SearchScope,
   howMany: number,
   ctx: RpcContext,
 ): Promise<string[]> {
@@ -164,7 +190,7 @@ export async function searchTags(
       understanding: tags.understanding,
       practice: tags.practice,
       vector: vector ? vectorText(vector) : null,
-      which: shelf,
+      ...scopeArgs(scope),
       how_many: howMany,
     },
     ctx,
@@ -204,6 +230,26 @@ export async function findVerse(
   );
   const row = rows.find((r) => r.id);
   return row ? { id: row.id as string, verse_id: row.verse_id } : null;
+}
+
+/** The ācāryas' commentaries on a named verse, edition by edition. */
+export async function findCommentaries(
+  db: RpcCapableClient,
+  places: string[],
+  verse: string,
+  ctx: RpcContext,
+): Promise<string[]> {
+  const rows = await rpcOrThrow<{ id: string }[]>(db, "find_commentaries", { places, verse }, ctx);
+  return rows.map((row) => row.id);
+}
+
+/** What stands on a shelf, by book, kind of text and writer. */
+export async function readShelf(
+  db: RpcCapableClient,
+  shelf: Shelf,
+  ctx: RpcContext,
+): Promise<ShelfRow[]> {
+  return rpcOrThrow<ShelfRow[]>(db, "read_shelf", { which: shelf }, ctx);
 }
 
 export async function readTags(db: RpcCapableClient, ctx: RpcContext): Promise<Tag[]> {

@@ -1,20 +1,25 @@
 /**
  * route.ts — Search API Route
  *
- * GET /api/search?q=…             the answer as JSON
- * GET /api/search?q=…&stream=1    progress events, then the same answer
+ * GET /api/search?q=…                  the answer as JSON
+ * GET /api/search?q=…&stream=1         progress events, then the same answer
+ * GET /api/search?q=…&shelf=acharyas   the same question in the previous ācāryas'
+ *                                      books (Advanced). Its filters are ids, each
+ *                                      as often as wanted: by=, book=, scripture=, kind=
  *
  * The request boundary and nothing else: check the question, call the pipeline
  * (app/lib/search-v2/pipeline.ts), answer. There is one search; a `mode=` in an
- * old link is ignored.
+ * old link is ignored, and only the exact word `acharyas` opens the other shelf.
  *
  * FAILURE IS NEVER AN EMPTY ANSWER. A failed search is a 503 with a code and a
  * request id, never "no passages found". A search that lost one of its parts
  * says so in `degraded` and `degradedSources`.
  *
- * Nothing is stored: no question, no answer, no cache. The server log holds one
- * line of numbers per search, without the question.
+ * Nothing about a visitor is stored: no question, no answer. The only thing kept
+ * is the list of the ācāryas' books, for an hour. The server log holds one line
+ * of numbers per search, without the question.
  */
+import { unstable_cache } from "next/cache";
 import { NextRequest } from "next/server";
 import { getLibraryDoor } from "@/app/lib/01-library-door";
 import {
@@ -28,9 +33,12 @@ import {
   type PipelineStageInfo,
 } from "@/app/lib/search-v2/pipeline";
 import { adaptToSearchResults } from "@/app/lib/search-v2/adapt";
+import { readAcharyaShelf, runAdvancedSearch } from "@/app/lib/search-v2/advanced";
 import { SEARCH_PROGRESS_LABELS } from "@/app/lib/24-search-progress";
 import { SEARCH_STAGE_PERCENT } from "@/app/lib/25-search-stage-events";
+import { readFilterChoice } from "@/app/lib/33-advanced-address";
 import type { SearchResults, SearchStageKey } from "@/app/lib/types/01-search";
+import type { FilterChoice } from "@/app/lib/types/02-advanced";
 
 /** A search takes seconds; this leaves room for a slow provider's own limits. */
 export const maxDuration = 60;
@@ -126,25 +134,49 @@ function toWireStage(onStage: OnStage): (stage: PipelineStage, info?: PipelineSt
   };
 }
 
-async function search(query: string, requestId: string, onStage?: OnStage): Promise<string> {
-  const out = await runSearchV2({
+/**
+ * The list of the ācāryas' books takes the library about a second and changes
+ * only when books are added, so the host keeps it for an hour. A failure is
+ * thrown and never kept.
+ */
+const keptAcharyaShelf = unstable_cache(
+  () => readAcharyaShelf(getLibraryDoor(), "book-list"),
+  ["acharya-shelf"],
+  { revalidate: 3600 },
+);
+
+/** `filters` is null for the main search, a choice (often empty) for Advanced. */
+async function search(
+  query: string,
+  filters: FilterChoice | null,
+  requestId: string,
+  onStage?: OnStage,
+): Promise<string> {
+  const input = {
     db: getLibraryDoor(),
     query,
     requestId,
     onStage: onStage ? toWireStage(onStage) : undefined,
-  });
+  };
+  if (filters) {
+    const advanced = { ...input, choice: filters, shelfRows: keptAcharyaShelf };
+    return JSON.stringify(await runAdvancedSearch(advanced));
+  }
+  const out = await runSearchV2(input);
   return JSON.stringify(guardPayloadSize(adaptToSearchResults(query, out), requestId));
 }
 
-/** The only content-bearing input is `q`. Anything else unknown is ignored. */
+/** The question, the shelf and its filters. Anything else is ignored. */
 export function parseSearchRequestUrl(requestUrl: string): {
   rawQuery: string | null;
   wantStream: boolean;
+  filters: FilterChoice | null;
 } {
   const searchParams = new URL(requestUrl).searchParams;
   return {
     rawQuery: searchParams.get("q"),
     wantStream: searchParams.get("stream") === "1",
+    filters: searchParams.get("shelf") === "acharyas" ? readFilterChoice(searchParams) : null,
   };
 }
 
@@ -201,7 +233,7 @@ export function failureResponseBody(err: unknown, requestId: string): {
 }
 
 export async function GET(request: NextRequest) {
-  const { rawQuery, wantStream } = parseSearchRequestUrl(request.url);
+  const { rawQuery, wantStream, filters } = parseSearchRequestUrl(request.url);
   const requestId = newRequestId();
 
   if (!wantStream) {
@@ -210,7 +242,7 @@ export async function GET(request: NextRequest) {
       "Cache-Control": "no-store",
     };
     try {
-      const json = await search(checkedQuery(rawQuery, requestId), requestId);
+      const json = await search(checkedQuery(rawQuery, requestId), filters, requestId);
       return new Response(json, { status: 200, headers });
     } catch (err) {
       const { status, body } = failureResponseBody(err, requestId);
@@ -245,7 +277,7 @@ export async function GET(request: NextRequest) {
       };
 
       try {
-        const json = await search(checkedQuery(rawQuery, requestId), requestId, onStage);
+        const json = await search(checkedQuery(rawQuery, requestId), filters, requestId, onStage);
         sendSerialized("result", json);
         // The explicit end: the client closes on it, so the browser never
         // reconnects on its own and runs the whole search again.

@@ -25,7 +25,7 @@ import {
   searchMeaning,
   searchTags,
   searchWords,
-  type Shelf,
+  type SearchScope,
 } from "@/app/lib/search-v2/library";
 import type { DegradationLog, RpcCapableClient, RpcContext } from "@/app/lib/search-v2/rpc";
 import type { Understanding } from "@/app/lib/search-v2/understand";
@@ -43,7 +43,8 @@ const FRIENDLY: Record<Lane, FriendlySearchLane> = {
 export interface RetrievalInput {
   db: RpcCapableClient;
   question: string;
-  shelf: Shelf;
+  /** Which shelf, and which of its sources when not all. */
+  scope: SearchScope;
   /** Already running; the visitor's own words do not wait for it. */
   understanding: Promise<Understanding>;
   requestId: string;
@@ -63,7 +64,7 @@ export interface RetrievalResult {
 }
 
 export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> {
-  const { db, question, shelf, requestId, degraded } = input;
+  const { db, question, scope, requestId, degraded } = input;
   const embed = input.embed ?? embedQueries;
   const { weights, perLane, tagsBudgetMs } = SEARCH_CONFIG;
 
@@ -132,8 +133,8 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
   const vector = vectorFor(question, "embedding");
   const ownWords = [
     vector.then((v) =>
-      v ? run("meaning", "meaning", weights.meaning, (ctx) => searchMeaning(db, v, shelf, perLane, ctx)) : undefined),
-    run("words", "words", weights.words, (ctx) => searchWords(db, question, shelf, perLane, ctx)),
+      v ? run("meaning", "meaning", weights.meaning, (ctx) => searchMeaning(db, v, scope, perLane, ctx)) : undefined),
+    run("words", "words", weights.words, (ctx) => searchWords(db, question, scope, perLane, ctx)),
   ];
 
   const understanding = await input.understanding;
@@ -144,10 +145,10 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
       vectorFor(corrected, "embedding_corrected").then((v) =>
         v
           ? run("meaning", "meaning_corrected", weights.correctedMeaning, (ctx) =>
-              searchMeaning(db, v, shelf, perLane, ctx))
+              searchMeaning(db, v, scope, perLane, ctx))
           : undefined),
       run("words", "words_corrected", weights.correctedWords, (ctx) =>
-        searchWords(db, corrected, shelf, perLane, ctx)),
+        searchWords(db, corrected, scope, perLane, ctx)),
     );
   }
   if (understandingTags.length + practiceTags.length > 0) {
@@ -155,7 +156,7 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
       vector.then((v) =>
         run("topic", "tags", weights.tags, (ctx) =>
           within(
-            searchTags(db, { understanding: understandingTags, practice: practiceTags }, v, shelf, perLane, ctx),
+            searchTags(db, { understanding: understandingTags, practice: practiceTags }, v, scope, perLane, ctx),
             tagsBudgetMs,
           ))),
     );

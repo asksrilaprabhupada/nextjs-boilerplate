@@ -4,13 +4,13 @@
  * The destination of the home page's search. Opens the /api/search SSE stream
  * for the question in `q`, drives the Searching screen from real pipeline stage
  * events, then shows the Answer (cinematic redesign: dark band with "You
- * asked" and the devotee's own question, then the passages from
- * components/results/01-narrative-response). Dig Deeper opens as its own screen
- * from the answer's card (#dig-deeper, so the phone's Back returns to the
- * answer). A stream that never started earns exactly one plain-fetch retry; a
- * stream that died mid-search is terminal and says so honestly. It never falls
- * back to sample verses, and nothing here is written by a model: the old "Ask
- * next" suggestions (planner-written questions) are no longer shown.
+ * asked" and the devotee's own question, the wide tab that leads to Advanced,
+ * then the passages from components/results/01-narrative-response). Dig Deeper
+ * opens as its own screen from the answer's card (#dig-deeper, so the phone's
+ * Back returns to the answer). How the answer is asked for and what counts as a
+ * failure is app/hooks/02-use-answer-stream.ts. It never falls back to sample
+ * verses, and nothing here is written by a model: the old "Ask next"
+ * suggestions (planner-written questions) are no longer shown.
  */
 "use client";
 
@@ -20,27 +20,17 @@ import Link from "next/link";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
 import SearchLoader from "./10-search-loader";
+import BooksTab from "./18-books-tab";
 import ThemeToggle from "../layout/03-theme-toggle";
 import NarrativeResponse from "../results/01-narrative-response";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import DigDeeperPage, { type DigSource } from "../results/03-cinematic-dig-deeper";
+import SearchFailure from "../results/05-search-failure";
+import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
-import type { SearchResults, SearchStageEvent } from "@/app/lib/types/01-search";
-import {
-  advanceSearchStage,
-  parseSearchStageEvent,
-} from "@/app/lib/25-search-stage-events";
+import type { SearchResults } from "@/app/lib/types/01-search";
 
-// A search takes seconds, and the server itself gives up after 60 (maxDuration
-// in app/api/search/route.ts). Waiting much longer to say so would be unkind.
-const TIMEOUT_MS = 70_000;
-const COMPLETION_HOLD_MS = 400;
 const DIG_HASH = "#dig-deeper";
-
-type Phase = "loading" | "completing" | "ready" | "error";
-
-/** Why the error card is showing — each case earns different honest copy. */
-type FailureKind = "dropped" | "server" | "timeout";
 
 function SearchIcon({ color = "currentColor", size = 18 }: { color?: string; size?: number }) {
   return (
@@ -53,12 +43,9 @@ function SearchIcon({ color = "currentColor", size = 18 }: { color?: string; siz
 
 export default function SearchExperience({ q }: { q: string }) {
   const router = useRouter();
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [failureKind, setFailureKind] = useState<FailureKind>("timeout");
-  const [stage, setStage] = useState<SearchStageEvent | null>(null);
-  const [results, setResults] = useState<SearchResults | null>(null);
+  const { phase, failureKind, stage, answer: results, retry } =
+    useAnswerStream<SearchResults>(`q=${encodeURIComponent(q)}`);
   const [followUp, setFollowUp] = useState("");
-  const [retryNonce, setRetryNonce] = useState(0);
   const [digOpen, setDigOpen] = useState(false);
   const [digSource, setDigSource] = useState<DigSource | null>(null);
   const answerScrollRef = useRef(0);
@@ -120,119 +107,12 @@ export default function SearchExperience({ q }: { q: string }) {
     requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior }));
   }, []);
 
+  // A new search starts at the top; an answer waits for its reader there.
   useEffect(() => {
-    setPhase("loading");
-    setStage(null);
-    setResults(null);
-    window.scrollTo({ top: 0 });
-
-    let es: EventSource | null = null;
-    let settled = false;
-    let completionTimer: ReturnType<typeof setTimeout> | null = null;
-    // EventSource auto-reconnects on ANY drop, and a naive fallback turns one
-    // expensive search into two. A terminal state — result delivered, or an
-    // explicit failure frame — is final: close and stop. Only a connection that
-    // died BEFORE any stage frame arrived is worth one plain-fetch retry, and
-    // only ever one.
-    let fellBack = false;
-
-    const queryString = `q=${encodeURIComponent(q)}`;
-
-    const settle = (fn: () => void) => {
-      if (settled) return;
-      settled = true;
-      fn();
-      es?.close();
-      clearTimeout(timeout);
-    };
-    const finish = (r: SearchResults) => settle(() => {
-      setResults(r);
-      // Keep the completed loader mounted briefly so its one shared value can
-      // truthfully show 100 before the ready answer replaces it.
-      setPhase("completing");
-      completionTimer = setTimeout(() => setPhase("ready"), COMPLETION_HOLD_MS);
-    });
-    const fail = (kind: FailureKind) => settle(() => {
-      setFailureKind(kind);
-      setPhase("error");
-    });
-
-    const fallbackFetch = async () => {
-      if (fellBack) return;
-      fellBack = true;
-      try {
-        const res = await fetch(`/api/search?${queryString}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as SearchResults & { error?: string };
-        if (data.error) throw new Error(data.error);
-        finish(data);
-      } catch (err) {
-        console.error("[search] fallback fetch failed:", err);
-        fail("server");
-      }
-    };
-
-    const timeout = setTimeout(() => {
-      console.error(`[search] no answer within ${TIMEOUT_MS / 1000}s`);
-      fail("timeout");
-    }, TIMEOUT_MS);
-
-    if (typeof EventSource !== "undefined") {
-      es = new EventSource(`/api/search?${queryString}&stream=1`);
-      let sawEvent = false;
-      es.addEventListener("stage", (e) => {
-        try {
-          const incoming = parseSearchStageEvent(JSON.parse((e as MessageEvent).data));
-          if (incoming) {
-            sawEvent = true;
-            setStage((current) => advanceSearchStage(current, incoming));
-          }
-        } catch { /* malformed frame */ }
-      });
-      es.addEventListener("result", (e) => {
-        try {
-          finish(JSON.parse((e as MessageEvent).data));
-        } catch {
-          fail("server");
-        }
-        // settle() closed the stream; closing again here is a harmless no-op
-        // that makes the intent explicit — a delivered result is terminal.
-        es?.close();
-      });
-      es.addEventListener("failure", () => fail("server"));
-      es.addEventListener("done", () => es?.close());
-      es.onerror = () => {
-        if (settled) return;
-        es?.close();
-        if (sawEvent) {
-          // The stream was alive and delivering stages: the search was already
-          // running server-side. Re-running it would double the cost and hide
-          // the real error, so the drop is terminal.
-          console.error("[search] SSE dropped mid-stream — not retrying");
-          fail("dropped");
-          return;
-        }
-        // The stream never started, so nothing expensive has run yet — worth
-        // one plain fetch, which also serves the no-EventSource path below.
-        console.warn("[search] SSE unavailable — one plain-fetch fallback");
-        void fallbackFetch();
-      };
-    } else {
-      void fallbackFetch();
-    }
-
-    return () => {
-      settled = true;
-      es?.close();
-      clearTimeout(timeout);
-      if (completionTimer) clearTimeout(completionTimer);
-    };
-  }, [q, retryNonce]);
+    if (phase === "loading") window.scrollTo({ top: 0 });
+  }, [phase, q]);
 
   const showAnswer = (phase === "ready" || phase === "completing") && !!results;
-
-  const passageCount = results?.passages?.length || 0;
-  const additionalCount = results?.additionalCount ?? results?.additional?.length ?? 0;
 
   const submitFollowUp = (e: FormEvent) => {
     e.preventDefault();
@@ -281,11 +161,6 @@ export default function SearchExperience({ q }: { q: string }) {
         <SearchLoader q={q} stage={stage} done={phase === "completing"} />
       )}
 
-      {/* ═══════ ERROR — honest, never sample verses ═══════
-           Three distinct failures, three distinct truths: a lost connection
-           (retry may well succeed — the finished answer is often cached), a
-           server-side failure (an identical retry will likely fail
-           identically, and the card says so), and a timeout. */}
       {phase === "error" && (
         <>
           <section className="asp-dark" aria-label="Your question">
@@ -298,32 +173,7 @@ export default function SearchExperience({ q }: { q: string }) {
             <div aria-hidden="true" className="asp-answer-fade" />
           </section>
           <main className="asp-answer-main asp-sec">
-            <div className="asp-panel" role="alert" aria-live="assertive">
-              <p className="asp-panel-title">
-                {failureKind === "dropped" && "The connection was lost."}
-                {failureKind === "server" && "The search failed."}
-                {failureKind === "timeout" && "The library didn’t answer in time."}
-              </p>
-              <p className="asp-panel-text">
-                {failureKind === "dropped" && (
-                  <>Your question &ldquo;{q}&rdquo; was being answered when the connection dropped. The answer may already be waiting — trying again is usually quick.</>
-                )}
-                {failureKind === "server" && (
-                  <>Your question &ldquo;{q}&rdquo; reached the library, but the search failed on our side. An identical retry will most likely fail the same way — if it does, please try again in a few minutes.</>
-                )}
-                {failureKind === "timeout" && (
-                  <>Your question &ldquo;{q}&rdquo; reached the library, but no answer came back in time. Nothing is wrong with your question — please try again.</>
-                )}
-              </p>
-              <div className="asp-panel-actions">
-                <button type="button" className="asp-btn-primary" onClick={() => setRetryNonce((n) => n + 1)}>
-                  Try again
-                </button>
-                <Link href="/?entrance=0" className="asp-btn-ghost">
-                  New search
-                </Link>
-              </div>
-            </div>
+            <SearchFailure q={q} kind={failureKind} onRetry={retry} />
           </main>
           <SiteFooter />
         </>
@@ -345,24 +195,15 @@ export default function SearchExperience({ q }: { q: string }) {
               <p className="asp-eyebrow asp-rise">You asked</p>
               <h1 className="asp-answer-q asp-rise" style={{ animationDelay: "100ms" }}>{results.query || q}</h1>
 
-              {/* A partial answer must announce itself before counts or teaching text. */}
+              <BooksTab showing="prabhupada" q={results.query || q} passages={results.passages?.length} />
+
+              {/* A partial answer must announce itself before any teaching text. */}
               <div className="asp-answer-warning">
                 <IncompleteSearchWarning
                   sources={results.degradedSources ?? []}
                   degraded={results.degraded}
                   rankingUnavailable={results.rankingUnavailable ?? false}
                 />
-              </div>
-
-              {/* Honest result counts, without filtering the recorded conversation. */}
-              <div className="asp-answer-meta asp-rise" style={{ animationDelay: "220ms" }}>
-                <span className="asp-answer-chip">Śrīla Prabhupāda&apos;s books, lectures and letters</span>
-                {passageCount > 0 ? (
-                  <span className="asp-answer-count">
-                    {passageCount} {passageCount === 1 ? "passage" : "passages"} in full
-                    {additionalCount > 0 ? <> · {additionalCount.toLocaleString("en-US")} more as citations below</> : null}
-                  </span>
-                ) : null}
               </div>
             </div>
             <div aria-hidden="true" className="asp-answer-fade" />

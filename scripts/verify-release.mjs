@@ -6,7 +6,8 @@
  * Asks the running website what a visitor would ask and checks the answers:
  * the library is reachable, a named verse stands first, every passage has a
  * label and a link, no words were dropped by the verbatim check, and no part of
- * the search is missing. It prints counts and times, never a key or an address.
+ * the search is missing. Then the same for Advanced, the previous ācāryas'
+ * books: a writer on every card, and filters that hold. It prints counts and times, never a key or an address.
  *
  * The site may need a few paid calls per question, so the list is short.
  */
@@ -23,9 +24,9 @@ const check = (name, ok, detail = "") => {
 };
 const get = (path) => fetch(`${site}${path}`, { signal: AbortSignal.timeout(65_000) });
 
-async function answer(question) {
+async function answer(question, more = "") {
   const started = Date.now();
-  const response = await get(`/api/search?q=${encodeURIComponent(question)}`);
+  const response = await get(`/api/search?q=${encodeURIComponent(question)}${more}`);
   const body = await response.json();
   return { status: response.status, body, ms: Date.now() - started };
 }
@@ -57,6 +58,28 @@ for (const { q, first } of QUESTIONS) {
     passages.every((p) => !p.url || /^https:\/\/(www\.)?(vedabase\.io|prabhupadabooks\.com)\//.test(p.url)),
     `${passages.filter((p) => p.url).length} of ${passages.length} linked`);
   if (first) check(`"${q}" opens that verse first`, first.test(passages[0]?.reference ?? ""), passages[0]?.reference);
+}
+
+/** Advanced. `first`: who must lead; `only`: the one writer a filter leaves. */
+const ADVANCED = [
+  { q: "how to control the mind" },
+  { q: "BG 2.13", first: / 2\.13$/ },
+  { q: "what is pure devotion", filter: "&by=jiva-gosvami", only: "Śrīla Jīva Gosvāmī" },
+];
+
+for (const { q, first, filter = "", only } of ADVANCED) {
+  const { status, body, ms } = await answer(q, `&shelf=acharyas${filter}`);
+  const cards = body.passages ?? [];
+  const name = `Advanced "${q}"${only ? ` (${only})` : ""}`;
+  check(`${name} is answered`, status === 200 && cards.length > 0, `${cards.length} cards, ${ms} ms${body.code ? `, ${body.code}` : ""}`);
+  if (status !== 200) continue;
+  check(`${name} lost no part of the search`, !body.degraded && !body.rankingUnavailable,
+    (body.degradedSources ?? []).map((s) => `${s.source} (${s.reason})`).join(", "));
+  check(`${name} has only verified words`, body.droppedBlocks === 0, `${body.droppedBlocks} dropped`);
+  check(`${name} names a writer and a place on every card`, cards.every((c) => c.acharya && c.place?.title));
+  check(`${name} never prints Śrīla Prabhupāda's shelf`, cards.every((c) => !/Prabhupāda/.test(c.acharya)));
+  if (first) check(`${name} opens a commentary on that verse first`, first.test(cards[0]?.place.after ?? ""), `${cards[0]?.acharya}, ${cards[0]?.place.title}`);
+  if (only) check(`${name} keeps to the filter`, cards.every((c) => c.acharya === only));
 }
 
 const stream = await (await get(`/api/search?q=${encodeURIComponent("What is the soul?")}&stream=1`)).text();

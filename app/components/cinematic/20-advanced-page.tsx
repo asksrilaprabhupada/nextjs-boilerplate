@@ -1,108 +1,138 @@
 /**
- * 20-advanced-page.tsx — Advanced: the previous ācāryas' books (switched off)
+ * 20-advanced-page.tsx — Advanced: the same question in the ācāryas' own books
  *
- * Designs: docs/redesign/designs/Advanced.dc.html and PhoneAdvanced.dc.html.
- * Built now, shown only when NEXT_PUBLIC_ADVANCED_ENABLED is "true" (see
- * app/advanced/page.tsx and app/lib/28-advanced-flag.ts). The ācāryas' books
- * are NOT in the database yet, so this page never shows a passage: no sample,
- * no placeholder frame, no invented text. It offers the design's chooser
- * ("Choose the ācāryas") and says plainly that nothing can be searched yet.
- * Wiring a real search here is later work and must not touch the main search.
+ * Opened by the button "Advanced" in the wide tab of the answer. Asks
+ * /api/search?shelf=acharyas, never mixes with the main answer, and names the
+ * writer and the translator of every passage. The question and the filters stand
+ * in the address, so a reload or a shared link shows the same page; the Back
+ * button returns to Śrīla Prabhupāda's answer.
  */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
+import SearchLoader from "./10-search-loader";
+import BooksTab, { PictureCredits } from "./18-books-tab";
+import AdvancedFilterBar from "./21-advanced-filters";
+import ThemeToggle from "../layout/03-theme-toggle";
+import AcharyaCard from "../results/06-acharya-card";
+import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
+import SearchFailure from "../results/05-search-failure";
+import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
+import { advancedParams, buildAdvancedHref } from "@/app/lib/33-advanced-address";
+import { isFiltered } from "@/app/lib/34-advanced-filters";
+import type { AdvancedResults, FilterChoice } from "@/app/lib/types/02-advanced";
 
-const ACARYAS = [
-  "Śrī Caitanya Mahāprabhu",
-  "Svarūpa Dāmodara Gosvāmī",
-  "Śrīla Rūpa Gosvāmī",
-  "Śrīla Sanātana Gosvāmī",
-  "Śrīla Raghunātha dāsa Gosvāmī",
-  "Śrīla Jīva Gosvāmī",
-  "Śrīla Kṛṣṇadāsa Kavirāja Gosvāmī",
-  "Śrīla Narottama dāsa Ṭhākura",
-  "Śrīla Viśvanātha Cakravartī Ṭhākura",
-  "Śrīla Baladeva Vidyābhūṣaṇa",
-  "Śrīla Jagannātha dāsa Bābājī",
-  "Śrīla Bhaktivinoda Ṭhākura",
-  "Śrīla Gaurakiśora dāsa Bābājī",
-  "Śrīla Bhaktisiddhānta Sarasvatī Ṭhākura",
-];
+/** Cards shown at once; the rest follow on a press. */
+const CARDS_AT_ONCE = 20;
 
-export default function AdvancedPage({ q }: { q: string }) {
-  const [chosen, setChosen] = useState<string[]>([]);
-  const everyone = chosen.length === 0;
-  const answerHref = q ? buildSearchHref(q) : "/?entrance=0";
-  const backLabel = q ? "← Śrīla Prabhupāda's answer" : "← Ask Śrīla Prabhupāda";
+export default function AdvancedPage({ q, initialChoice }: { q: string; initialChoice: FilterChoice }) {
+  const [choice, setChoice] = useState(initialChoice);
+  const [cards, setCards] = useState(CARDS_AT_ONCE);
+  const { phase, failureKind, stage, answer, retry } =
+    useAnswerStream<AdvancedResults>(`${advancedParams(q, choice)}&shelf=acharyas`, true);
 
-  const toggle = (name: string) =>
-    setChosen((current) => (current.includes(name) ? current.filter((n) => n !== name) : [...current, name]));
+  useEffect(() => { window.scrollTo({ top: 0 }); }, []);
+
+  const choose = (next: FilterChoice) => {
+    setChoice(next);
+    setCards(CARDS_AT_ONCE);
+    window.history.replaceState(window.history.state, "", buildAdvancedHref(q, next));
+  };
+
+  const searching = phase === "loading";
+  const found = answer?.passages.length ?? 0;
+  const answerHref = buildSearchHref(q);
+
+  if (!answer && phase !== "error") {
+    return (
+      <div className="asp-page">
+        <SearchLoader q={q} stage={stage} done={false} />
+      </div>
+    );
+  }
 
   return (
     <div className="asp-page asp-adv-page">
-      <section className="asp-adv-top" aria-label="Your question">
+      <section className="asp-dark asp-adv-top" aria-label="Your question">
         <div aria-hidden="true" className="asp-adv-glow-a asp-drift" />
         <div aria-hidden="true" className="asp-adv-glow-b asp-drift" />
-        <div aria-hidden="true" className="asp-grain" />
+        <div aria-hidden="true" className="asp-grain asp-grain-10" />
         <SiteHeader
           right={
-            <Link className="asp-adv-back" href={answerHref} aria-label={backLabel.replace("← ", "")}>
-              <span aria-hidden="true" className="asp-not-phone">{backLabel}</span>
-              <span aria-hidden="true" className="asp-only-phone">{q ? "← Answer" : "← Ask"}</span>
-            </Link>
+            <>
+              <Link className="asp-adv-back" href={answerHref} aria-label="Śrīla Prabhupāda's answer">
+                <span aria-hidden="true">←<span className="asp-not-phone"> Śrīla Prabhupāda&apos;s answer</span></span>
+              </Link>
+              <ThemeToggle variant="scene" />
+            </>
           }
         />
-        <div className="asp-adv-head asp-sec">
-          <p className="asp-eyebrow asp-rise">{q ? "You asked · Advanced" : "Advanced"}</p>
-          {q && <h1 className="asp-adv-q asp-rise" style={{ animationDelay: "100ms" }}>{q}</h1>}
-          <p className="asp-adv-chip asp-rise" style={{ animationDelay: "200ms" }}>The previous ācāryas&apos; books · English translations</p>
+        <div className="asp-answer-head asp-sec">
+          <p className="asp-eyebrow asp-rise">You asked</p>
+          <h1 className="asp-answer-q asp-rise" style={{ animationDelay: "100ms" }}>{q}</h1>
+          <BooksTab showing="acharyas" q={q} volumes={answer?.filters.volumes} />
         </div>
+        <div aria-hidden="true" className="asp-adv-fade" />
       </section>
 
       <main className="asp-adv-main asp-sec">
         <div className="asp-adv-col">
-          <section className="asp-adv-pick" aria-labelledby="asp-pick-h">
-            <div className="asp-adv-pick-head">
-              <h2 id="asp-pick-h">Choose the ācāryas</h2>
-              <p className="asp-adv-summary" role="status">
-                {everyone ? `Showing all ${ACARYAS.length} ācāryas` : `Showing ${chosen.length} ${chosen.length === 1 ? "ācārya" : "ācāryas"}`}
-              </p>
-            </div>
-            <div className="asp-adv-chips" role="group" aria-label="Ācāryas">
-              <button type="button" className="asp-adv-chipbtn" aria-pressed={everyone} onClick={() => setChosen([])}>
-                All ācāryas
-              </button>
-              {ACARYAS.map((name) => {
-                const on = chosen.includes(name);
-                return (
-                  <button key={name} type="button" className="asp-adv-chipbtn" aria-pressed={on} onClick={() => toggle(name)}>
-                    {on ? "✓ " : ""}
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="asp-adv-hint">Pick one, several, or all. In story order, from Śrī Caitanya Mahāprabhu to Śrīla Bhaktisiddhānta Sarasvatī Ṭhākura.</p>
-          </section>
+          {answer && (
+            <AdvancedFilterBar
+              filters={answer.filters}
+              choice={choice}
+              onChoose={choose}
+              status={searching ? "Searching…" : phase === "error" ? "" : `${found} ${found === 1 ? "passage" : "passages"}`}
+            />
+          )}
 
           <aside className="asp-adv-about" aria-label="About these passages">
-            <p>These are the ācāryas&apos; own books in English translation, not Śrīla Prabhupāda&apos;s words. Every passage names its translator. Read each one in full before you rely on it.</p>
+            <p className="asp-not-phone">
+              These are the ācāryas&apos; own books in English translation, not Śrīla Prabhupāda&apos;s words. Every passage names its translator. Read each one in full before you rely on it.
+            </p>
+            <p className="asp-only-phone">
+              The ācāryas&apos; own books in translation, not Śrīla Prabhupāda&apos;s words. Every passage names its translator.
+            </p>
           </aside>
 
-          <p className="asp-adv-empty">
-            The ācāryas&apos; books are not in the library yet, so there are no passages to show here.
-          </p>
+          {phase === "error" ? (
+            <SearchFailure q={q} kind={failureKind} onRetry={retry} />
+          ) : answer && (
+            <div className="asp-adv-list" aria-busy={searching}>
+              <IncompleteSearchWarning
+                sources={answer.degradedSources}
+                degraded={answer.degraded}
+                rankingUnavailable={answer.rankingUnavailable}
+              />
+              {answer.passages.slice(0, cards).map((p, i) => (
+                <AcharyaCard key={`${answer.requestId}:${p.id}`} p={p} index={i} queryTerms={answer.queryTerms} />
+              ))}
+              {found === 0 && (
+                <p className="asp-adv-empty">
+                  {isFiltered(choice)
+                    ? "No passage fits these filters. Take one filter away."
+                    : "No passages found for that phrasing. Try other words, or a different spelling."}
+                </p>
+              )}
+              {found > cards && (
+                <button type="button" className="asp-btn-ghost asp-adv-more" onClick={() => setCards((n) => n + CARDS_AT_ONCE)}>
+                  Show {Math.min(CARDS_AT_ONCE, found - cards)} more
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="asp-adv-end">
             <p>These passages come from translations. Read each one in full in the book, and ask senior devotees when something is unclear. We cannot take responsibility for how a passage is understood.</p>
-            <Link className="asp-adv-backbtn" href={answerHref}>
-              {q ? "Back to Śrīla Prabhupāda's answer" : "Ask Śrīla Prabhupāda"}
-            </Link>
+            <div className="asp-panel-actions">
+              <Link className="asp-btn-primary" href={answerHref}>Back to Śrīla Prabhupāda&apos;s answer</Link>
+              <Link className="asp-btn-ghost" href="/?entrance=0">Ask another question</Link>
+            </div>
+            <PictureCredits all />
           </div>
         </div>
       </main>

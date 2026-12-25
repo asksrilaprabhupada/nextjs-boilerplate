@@ -17,14 +17,15 @@
  *
  * Around the passages: the short "read in full" note at the top, the Dig
  * Deeper card ("N more passages retrieved in this search", opening Dig
- * Deeper), the Advanced card only when Advanced is switched on, and the full
- * disclaimer beside the photograph of Śrīla Prabhupāda at his desk.
+ * Deeper), and the full disclaimer beside the photograph of Śrīla Prabhupāda at
+ * his desk.
  */
 "use client";
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import CitationBar from "./04-citation-bar";
+import { PictureCredits } from "../cinematic/18-books-tab";
 import { DigDeeperCard, type DigSource } from "./03-cinematic-dig-deeper";
 import {
   buildFoldPreviewHtml,
@@ -33,7 +34,6 @@ import {
   type PassageType,
 } from "@/app/lib/10-passage-fold";
 import { stripPurportBoilerplate } from "@/app/lib/09-purport-format";
-import { ADVANCED_ENABLED } from "@/app/lib/28-advanced-flag";
 import type { SearchPassage, SearchResults } from "@/app/lib/types/01-search";
 
 /** The words a card shows, as copied with its reference. */
@@ -181,28 +181,6 @@ export default function NarrativeResponse({ results, onSearch, onOpenDigDeeper }
               totalCount={results.additionalCount}
               onOpen={onOpenDigDeeper}
             />
-
-            {ADVANCED_ENABLED && (
-              <section className="asp-advcard asp-dark" aria-labelledby="asp-adv-h">
-                <div aria-hidden="true" className="asp-advcard-glow-a" />
-                <div aria-hidden="true" className="asp-advcard-glow-b" />
-                <div style={{ position: "relative" }}>
-                  <p className="asp-eyebrow" style={{ letterSpacing: "0.32em" }}>Advanced</p>
-                  <h2 id="asp-adv-h">
-                    What did the <em>previous ācāryas</em> say?
-                  </h2>
-                  <p className="asp-advcard-sub">
-                    The same question, searched in the books of the ācāryas from Śrī Caitanya Mahāprabhu to Śrīla Bhaktisiddhānta Sarasvatī Ṭhākura, in English translation. It opens on its own page.
-                  </p>
-                  <Link className="asp-advcard-link" href={`/advanced?q=${encodeURIComponent(results.query)}`}>
-                    Open Advanced
-                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12h14M13 6l6 6-6 6" />
-                    </svg>
-                  </Link>
-                </div>
-              </section>
-            )}
           </>
         )}
 
@@ -230,6 +208,7 @@ export default function NarrativeResponse({ results, onSearch, onOpenDigDeeper }
           <p className="asp-disc-tag">Nothing added. Nothing invented.</p>
           <Link className="asp-btn-ghost" href="/?entrance=0">Ask another question</Link>
         </section>
+        <PictureCredits />
       </div>
     </main>
   );

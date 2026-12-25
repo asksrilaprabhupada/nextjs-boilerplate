@@ -2,7 +2,7 @@
 
 Instructions for Claude Code
 
-### Current state — 24 December 2026
+### Current state — 25 December 2026
 
 The website reads from the library's own PostgreSQL database (Hostinger, Germany)
 through one small read-only service. Supabase is gone from the code: no client, no
@@ -40,7 +40,6 @@ GEMINI_API_KEY=<google ai studio key>      # spelling and tags
 COHERE_API_KEY=<cohere key>                # reranking (rerank-v4.0-pro)
 GEMINI_QUERY_PLANNER_MODEL=gemini-3.1-flash-lite   # optional; this is the default
 NEXT_PUBLIC_SITE_URL=<canonical origin>       # optional; set after attaching the custom domain
-NEXT_PUBLIC_ADVANCED_ENABLED=true             # optional; shows the Advanced (previous ācāryas) switch, card and /advanced page. Default off
 ```
 
 Never print a value, never prefix a key with `NEXT_PUBLIC_`, never write the
@@ -62,7 +61,7 @@ writes a word a devotee reads.
 
 Light theme first: light aurora gradients, soft lavender, whites, gentle pastels, card-based layouts with soft gradients, clean spacing, rounded corners, subtle shadows, and elegant typography. The overall feel is spiritual, warm, clean, and modern. An opt-in "Warm Evening" dark theme exists (toggle in the header's More ▾ menu); it overrides only the primitive tokens in globals.css. All ambient animation is gated behind prefers-reduced-motion.
 
-Cinematic redesign (2026-11, docs/redesign/): every screen opens on a dark scene (#16120c) with the in-flow header — gold face medallion, gold divider, "Ask / Śrīla Prabhupāda" logotype — and light paper sections below. All its styles and keyframes live in `app/redesign.css` (copied from the approved designs in `docs/redesign/designs/`). Rules: animate only transform and opacity, never a CSS filter; grain is the PNG tile `public/images/redesign/grain.png`; no `overflow:hidden` around moving text; everything stops under reduced motion; phone layout below 768 px, desktop/iPad from 768 px. There is no audio anywhere on the site. The doorway shows on arrival only, at most once a day per device (localStorage `asp-door-date`), decided before paint into `<html data-door>`; every internal link home carries `?entrance=0`. His Journey, Features and How it works are hidden: 307 to `/` in next.config.ts, out of the sitemap, files kept.
+Cinematic redesign (2026-11, docs/redesign/): every screen opens on a dark scene (#16120c) with the in-flow header — gold face medallion, gold divider, "Ask / Śrīla Prabhupāda" logotype — and light paper sections below. All its styles and keyframes live in `app/redesign.css` (copied from the approved designs in `docs/redesign/designs/`). Rules: animate only transform and opacity, never a CSS filter; grain is the PNG tile `public/images/redesign/grain.png`; no `overflow:hidden` around moving text; everything stops under reduced motion; phone layout below 768 px, desktop/iPad from 768 px. There is no audio anywhere on the site. The wide tab, the filters and the ācārya cards are styled in `app/advanced.css`, which takes every surface and text colour from shared values (`--asp-paper`, `--asp-card`, `--asp-scene…`). The doorway shows on arrival only, at most once a day per device (localStorage `asp-door-date`), decided before paint into `<html data-door>`; every internal link home carries `?entrance=0`. His Journey, Features and How it works are hidden: 307 to `/` in next.config.ts, out of the sitemap, files kept.
 
 ### Search pipeline (app/api/search/route.ts)
 
@@ -80,6 +79,8 @@ The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number i
 6. **Check** (`verify.ts`): every passage shown in full is read a second time, paragraph by paragraph, and compared word for word. A passage that differs is dropped and counted in `droppedBlocks`.
 
 **Whose words.** The default search asks for the shelf `prabhupada`: only pieces in which Śrīla Prabhupāda himself writes or speaks. Purports by his disciples (from SB 10.14 on) are not in it; a verse opened by its reference names its real writer. In talks, a paragraph spoken by someone else carries that person's name, and an uncertain speaker is called uncertain. Nothing unlabelled is ever assumed to be his. The previous ācāryas are the separate shelf `acharyas`; the two are never mixed in one search.
+
+**Advanced: the previous ācāryas' books.** `/api/search?shelf=acharyas&q=…` runs the same road on the other shelf; `by=`, `book=`, `scripture=` and `kind=` (ids, each as often as wanted) are its filters. Only the exact word `acharyas` opens it. `advanced.ts` keeps the search to a list of SOURCES (`"book id|kind of text|writer"`, the argument `only_from`), so filters work inside the search and never on its leftovers; the main search never sends `only_from`. `acharyas.ts` decides whose words a text holds, in one place: a commentary belongs to its commentator, a translated verse to the book's author, never to the translator; scripture inside a commentary's edition and introductions nobody signed are left out; "Writer not named" is said plainly; two books whose verse and commentary stand in one text (Kṛṣṇa-karṇāmṛta, Manaḥ-śikṣā) say so on every card. The sorting into kinds and scriptures is a table there, made by hand. A verse named in the question brings its commentaries first (`find_commentaries`). The parts found of one commentary make one card. The list of books (`read_shelf`, about a second) is kept for an hour.
 
 **Failure discipline.** A search that fails is never "no teachings found". If one of the searches is missing, the answer says which one in `degradedSources`, with a short code for the cause (`embedding_key_missing`, `embedding_http_401`, a database code), never a message. If none could be made, the visitor gets an honest 503 with a request id.
 
@@ -122,14 +123,17 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 15-brand.tsx           (logo: gold face medallion, divider, foil logotype)
 │   │   │   ├── 16-doorway.tsx         (doorway: landscape/portrait photo sets with film transitions, verse every 9 s, once a day)
 │   │   │   ├── 17-self-typing.tsx     (self-typing questions from public/data/self-typing-questions.json; CSS delays, 2 state changes per question)
-│   │   │   ├── 18-search-in-switch.tsx (Śrīla Prabhupāda · Advanced switch — only when NEXT_PUBLIC_ADVANCED_ENABLED)
+│   │   │   ├── 18-books-tab.tsx       (the wide tab under the question: Śrīla Prabhupāda | the previous ācāryas, button "Advanced"; picture credits)
 │   │   │   ├── 19-ask-home.tsx        (home: doorway + dark hero, search box, bubbles, sample questions, library numbers, trust cards)
-│   │   │   └── 20-advanced-page.tsx   (Advanced screen, flagged off; never shows a passage until those books exist)
+│   │   │   ├── 20-advanced-page.tsx   (Advanced: the same question in the ācāryas' books; question and filters stand in the address)
+│   │   │   └── 21-advanced-filters.tsx (Ācārya, Book, Scripture, Kind; one Filters button on the phone; one search when the panel closes)
 │   │   ├── results/
 │   │   │   ├── 01-narrative-response.tsx (the answer: prints results.passages first-to-last — lead card, label, words, citation bar; short + full disclaimer; Dig Deeper card)
 │   │   │   ├── 02-incomplete-search-warning.tsx (the line that says which part of a search was missing)
 │   │   │   ├── 03-cinematic-dig-deeper.tsx (Dig Deeper screen: 1 Source → 2 Book → 3 Chapter shelf, breadcrumb, Best match / Book order; source/book/hierarchy filters only)
-│   │   │   └── 04-citation-bar.tsx    (gold medal + number, "Read in full ↗" when there is a URL, Copy with reference)
+│   │   │   ├── 04-citation-bar.tsx    (gold medal + number, "Read in full ↗" when there is a URL, Copy with reference)
+│   │   │   ├── 05-search-failure.tsx  (a search that gave no answer, said honestly)
+│   │   │   └── 06-acharya-card.tsx    (one passage of a previous ācārya: writer, place, translator, words)
 │   │   ├── verse/
 │   │   │   └── 01-verse-view.tsx      (interactive reader: toggleable layers, swipe, cross-ref preview)
 │   │   ├── layout/03-theme-toggle.tsx (light/warm-evening toggle, used by the site header)
@@ -147,11 +151,13 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 19-seva-config.ts          (donation rows per region; an empty value renders as "Add in project")
 │   │   ├── 20-site.ts                 (canonical origin from NEXT_PUBLIC_SITE_URL)
 │   │   ├── 21-transcript-attribution.ts (who spoke, and when that is not sure)
-│   │   ├── 22-search-navigation.ts … 28-advanced-flag.ts (search links, progress labels, loader model, photo deck, Advanced flag)
+│   │   ├── 22-search-navigation.ts … 27 (search links, copied text, progress labels, loader model, photo deck)
 │   │   ├── 29-doorway-decision.ts     (show the doorway or not, before paint)
 │   │   ├── 30-verse.ts                (one verse for the verse page and preview)
 │   │   ├── 31-dig-deeper.ts           (sorting and filtering of the Dig Deeper shelf)
 │   │   ├── 32-voice-question.ts       (asking by voice: when to stop, messages; no browser, no React)
+│   │   ├── 33-advanced-address.ts     (the address of an Advanced page: question and filters, and back)
+│   │   ├── 34-advanced-filters.ts     (the rules of the four filters, used by server and page)
 │   │   ├── search-v2/                 # THE SEARCH ENGINE — the only one
 │   │   │   ├── pipeline.ts            (joins every stage)
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
@@ -163,24 +169,29 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── rerank.ts              (ONE Cohere call over the whole pool)
 │   │   │   ├── select.ts              (first 20 in full, the rest to Dig Deeper; one card per verse)
 │   │   │   ├── verify.ts              (reads every shown passage again and compares it)
+│   │   │   ├── acharyas.ts            (the ācāryas' shelf: whose words, which book, which filters)
+│   │   │   ├── advanced.ts            (the search in their books; one card for one commentary)
 │   │   │   ├── passage.ts · adapt.ts  (labels, writers, speakers; the shape the page receives)
 │   │   │   ├── snippet.ts             (sentence-safe previews — never cut mid-thought)
 │   │   │   └── rpc.ts · errors.ts · within.ts (strict database boundary, typed errors, time limits)
 │   │   ├── types/01-search.ts         (shared server↔client search contract + SSE stage events)
+│   │   ├── types/02-advanced.ts       (the same for Advanced; the two contracts share no passage type)
 │   │   └── server/01-lockscreen-images.ts (validated build-time photo discovery + normalization)
+│   ├── hooks/                         (01 asking by voice; 02 asks /api/search and follows the answer, for both searches)
 │   ├── types/01-speech.d.ts           (Web Speech API types)
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
 │   ├── search/page.tsx                (dynamic: reads ?q server-side → SearchExperience; noindex)
 │   ├── journey/page.tsx · features/page.tsx · how-it-works/page.tsx
 │   ├── fonts/                        (the three fonts, open licence; a build asks no other server)
 │   ├── globals.css                    (design tokens, light + warm-evening themes, motion-safe gating)
+│   ├── advanced.css                   (the wide tab, the filters and the ācārya cards)
 │   ├── redesign.css                   (every redesign screen's styles + keyframes; reduced-motion block at the end)
 │   ├── manifest.ts · apple-icon.png   (app icons: gold face medallion on a dark rounded square)
-│   ├── advanced/page.tsx              (404 unless NEXT_PUBLIC_ADVANCED_ENABLED is "true")
+│   ├── advanced/page.tsx              (dynamic: reads ?q and the filters; without a question it goes home; noindex)
 │   ├── layout.tsx                     (root layout + fonts + JSON-LD + modals provider)
 │   ├── page.tsx                       (home page)
 │   ├── icon.svg                       (16 px tab icon: the gold book emblem)
-│   ├── robots.ts                      (allow all; disallow /api/ + /search)
+│   ├── robots.ts                      (allow all; disallow /api/, /search and /advanced)
 │   └── sitemap.ts                     (home only while the extra pages are hidden)
 ├── docs/screenshots/                  (release verification screenshots)
 ├── public/
@@ -192,7 +203,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   ├── images/
 │   │   ├── README.md                  (how automatic photo discovery and validation work)
 │   │   ├── lockscreen/                (photos; auto-discovered by /api/lockscreen-images)
-│   │   ├── redesign/                  (the redesign's photos and logo crops, WebP, plus grain.png)
+│   │   ├── redesign/                  (the redesign's photos and logo crops, WebP, plus grain.png; acharyas/ = the four pictures of the tab, free licences, credited on the page)
 │   │   ├── journey/                   (path-addressed /journey chapter photos; exact filenames in its README)
 │   │   ├── moments/                   (path-addressed landing Moments photos: moments-01.jpg … moments-04.jpg)
 │   │   ├── ChatGPT Image Aug 10, 2026, 05_51_20 AM.png (untouched social-card source)

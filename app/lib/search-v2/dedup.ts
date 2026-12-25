@@ -74,6 +74,9 @@ export function mustNotCollapse(a: Candidate, b: Candidate): boolean {
   // survive to the top of the page, so it may neither absorb nor be absorbed.
   if (a.pinned || b.pinned) return true;
 
+  // Two ācāryas who write the same words are two witnesses, not one.
+  if (a.piece.collection === "acharyas" && a.speaker !== b.speaker) return true;
+
   const types = new Set([a.source_type, b.source_type]);
 
   // A verse and its purport are different layers, not duplicates.
