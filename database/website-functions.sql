@@ -14,6 +14,10 @@
 -- The web service answers  POST <address>/<function>  with the arguments as JSON and gives the rows back as
 -- a JSON array. `which` is always 'prabhupada' (only pieces in which
 -- Srila Prabhupada himself writes or speaks) or 'acharyas' (the books of the previous acaryas).
+--
+-- `only_from` (the last argument of the three searches) keeps a search inside chosen sources of that shelf. A source is
+-- 'book id|kind|writer', built from a row of read_shelf(); the writer is empty when the library has none.
+-- Left out or null: the whole shelf, exactly as before.
 
 do $$ begin
   if not exists (select from pg_roles where rolname = 'website_reader') then
@@ -30,7 +34,8 @@ alter role website_door set temp_file_limit = '1GB';
 create schema if not exists website;
 do $$ declare f text; begin                              -- run again: only the functions that this file makes are made new
   for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'website'
-    and p.proname in ('scope', 'search_meaning', 'search_words', 'search_tags', 'read_pieces', 'find_verse', 'read_verse', 'read_tags', 'health') loop
+    and p.proname in ('scope', 'is_small', 'read_shelf', 'search_meaning', 'search_words', 'search_tags', 'read_pieces', 'find_verse', 'find_commentaries',
+      'read_verse', 'read_tags', 'health') loop
     execute format('drop function %s', f);
   end loop;
 end $$;
@@ -41,56 +46,88 @@ do $$ begin execute format('grant connect on database %I to website_door', curre
 grant usage on schema website to website_door;
 
 -- ---- which part of the library
-create function website.scope(which text) returns text
+-- The condition as text. With only_from it also asks for one of those sources, given to the query as $9, and names the
+-- books, given as $8, because the table has an index on them.
+create function website.scope(which text, only_from text[] default null) returns text
 language plpgsql immutable set search_path = pg_catalog as $f$
+declare shelf text;
 begin
-  if which = 'prabhupada' then return 's.searched and s.collection = ''prabhupada'' and s.has_prabhupada'; end if;
-  if which = 'acharyas' then return 's.searched and s.collection = ''acharyas'''; end if;
-  raise exception 'which must be prabhupada or acharyas' using errcode = '22023';
+  if which = 'prabhupada' then shelf := 's.searched and s.collection = ''prabhupada'' and s.has_prabhupada';
+  elsif which = 'acharyas' then shelf := 's.searched and s.collection = ''acharyas''';
+  else raise exception 'which must be prabhupada or acharyas' using errcode = '22023'; end if;
+  if only_from is null then return shelf; end if;
+  if cardinality(only_from) not between 1 and 1000 then raise exception 'only_from: 1 to 1000 sources' using errcode = '22023'; end if;
+  return shelf || ' and s.book_id = any ($8) and s.book_id || ''|'' || s.kind || ''|'' || coalesce(s.writer, '''') = any ($9)';
+end $f$;
+
+-- Few pieces are compared one by one, which is exact and quick. The two search indexes know only the whole shelf: asked for a
+-- small book they would give up long before they reach it.
+create function website.is_small(which text, books text[], only_from text[], most integer) returns boolean
+language plpgsql stable security definer
+set search_path = library, public, pg_temp
+as $f$
+declare n integer;
+begin
+  if only_from is null then return false; end if;
+  execute format('select count(*) from (select from library.search s where %s limit $1) x', website.scope(which, only_from))
+    into n using most, null, null, null, null, null, null, books, only_from;
+  return n < most;
 end $f$;
 
 -- ---- 1. the search by meaning
 -- vectors: one or more question vectors, each written as '[0.1,0.2,...]' with 1024 numbers.
 -- Gives for each question (1, 2, ...) the nearest pieces; points = cosine similarity.
-create function website.search_meaning(vectors text[], which text default 'prabhupada', how_many integer default 100)
+create function website.search_meaning(vectors text[], which text default 'prabhupada', how_many integer default 100, only_from text[] default null)
 returns table (question integer, id text, points real)
 language plpgsql stable security definer
 set search_path = library, public, pg_temp
 set hnsw.ef_search = '400'
 set hnsw.iterative_scan = 'relaxed_order'
 as $f$
-declare v text; k integer := 0;
+declare v text; k integer := 0; ask text; books text[] := array(select distinct split_part(x, '|', 1) from unnest(only_from) x);
 begin
   if cardinality(vectors) > 4 then raise exception 'at most 4 vectors' using errcode = '22023'; end if;
+  ask := case when website.is_small(which, books, only_from, 20000)
+    then 'with near as materialized (select s.id, s.embedding <=> $1 as far from library.search s where %s)
+      select $3, near.id, (1 - near.far)::real from near order by near.far limit $2'
+    else 'select $3, s.id, (1 - (s.embedding <=> $1))::real from library.search s where %s order by s.embedding <=> $1 limit $2' end;
   foreach v in array vectors loop
     k := k + 1;
-    return query execute format(
-      'select $3, s.id, (1 - (s.embedding <=> $1))::real from library.search s where %s order by s.embedding <=> $1 limit $2',
-      website.scope(which)) using v::halfvec(1024), least(greatest(how_many, 1), 300), k;
+    return query execute format(ask, website.scope(which, only_from))
+      using v::halfvec(1024), least(greatest(how_many, 1), 300), k, null, null, null, null, books, only_from;
   end loop;
 end $f$;
 
 -- ---- 2. the search by words
 -- questions: the visitor's own words, and the corrected question when there is one.
 -- library.find_words turns each word into the one form that is searched (Krishna, Krsna -> krsna; bhav -> bhava).
-create function website.search_words(questions text[], which text default 'prabhupada', how_many integer default 100)
+create function website.search_words(questions text[], which text default 'prabhupada', how_many integer default 100, only_from text[] default null)
 returns table (question integer, id text, points real)
 language plpgsql stable security definer
 set search_path = library, public, pg_temp
 as $f$
 declare q text; asked text; k integer := 0; n integer := least(greatest(how_many, 1), 300); idx text := 'library.search_words_' || which;
+  ask text; books text[] := array(select distinct split_part(x, '|', 1) from unnest(only_from) x);
 begin
   if cardinality(questions) > 4 then raise exception 'at most 4 questions' using errcode = '22023'; end if;
+  if website.is_small(which, books, only_from, 5000) then
+    ask := 'with mine as materialized (select s.id, (-(s.find_text <@> to_bm25query($1, %L)))::real as points from library.search s where %s)
+      select $4, mine.id, mine.points from mine where mine.points > 0 order by mine.points desc, mine.id limit $3';
+  end if;
   foreach q in array questions loop
     k := k + 1;
     asked := library.find_words(left(q, 2000));
     continue when asked = '';
-    -- twice as many as asked for, then the filter, because the word index knows only the collection
+    if ask is not null then
+      return query execute format(ask, idx, website.scope(which, only_from)) using asked, 2 * n, n, k, null, null, null, books, only_from;
+      continue;
+    end if;
+    -- more than asked for, then the filter, because the word index knows only the collection
     return query execute format(
       'select $4, x.id, x.points from (select s.*, (-(s.find_text <@> to_bm25query($1, %L)))::real as points from library.search s
          where s.searched and s.collection = %L order by s.find_text <@> to_bm25query($1, %L) limit $2) s
          cross join lateral (select s.id, s.points) x where %s and x.points > 0 order by x.points desc limit $3',
-      idx, which, idx, website.scope(which)) using asked, 2 * n, n, k;
+      idx, which, idx, website.scope(which, only_from)) using asked, case when only_from is null then 2 * n else 20 * n end, n, k, null, null, null, books, only_from;
   end loop;
 end $f$;
 
@@ -99,11 +136,12 @@ end $f$;
 -- vector: the question again, so that among thousands of pieces with the same tag the nearest come first (may be null).
 -- points = similarity + tag_worth for each tag that fits (half as much again when it is the main tag of the piece).
 create function website.search_tags(understanding text[] default '{}', practice text[] default '{}', vector text default null,
-  which text default 'prabhupada', how_many integer default 100, tag_worth real default 0.05)
+  which text default 'prabhupada', how_many integer default 100, tag_worth real default 0.05, only_from text[] default null)
 returns table (id text, points real, tags integer)
 language plpgsql stable security definer
 set search_path = library, public, pg_temp
 as $f$
+declare books text[] := array(select distinct split_part(x, '|', 1) from unnest(only_from) x);
 begin
   if cardinality(understanding) + cardinality(practice) = 0 then return; end if;
   if cardinality(understanding) + cardinality(practice) > 20 then raise exception 'at most 20 tags' using errcode = '22023'; end if;
@@ -119,8 +157,8 @@ begin
       from hits h join asked a on a.tag = any (case a.side when 'u' then h.u else h.p end)
       group by h.id order by 2 desc, h.id limit 6000)
     select c.id, (coalesce(1 - (s.embedding <=> $3), 0) + $5 * c.worth)::real, c.tags
-    from counted c join library.search s on s.id = c.id order by 2 desc, c.id limit $4 $q$, website.scope(which))
-  using understanding, practice, vector::halfvec(1024), least(greatest(how_many, 1), 300), tag_worth;
+    from counted c join library.search s on s.id = c.id order by 2 desc, c.id limit $4 $q$, website.scope(which, only_from))
+  using understanding, practice, vector::halfvec(1024), least(greatest(how_many, 1), 300), tag_worth, null, null, books, only_from;
 end $f$;
 
 -- ---- 4. read the pieces that were found, always fresh from their source rows
@@ -174,6 +212,21 @@ as $f$
   order by v.position, s.piece limit 6
 $f$;
 
+-- The commentaries of the previous acaryas on a verse that the visitor names: BG 2.13 -> ('{bg-visvanatha/2,bg-baladeva/2,...}', '13').
+-- places: the chapter in each of their editions, or the book when it has no chapters. Gives the pieces, edition by edition.
+create function website.find_commentaries(places text[], verse text)
+returns table (id text, book_id text, verse_id text)
+language plpgsql stable security definer
+set search_path = library, public, pg_temp
+as $f$
+begin
+  if cardinality(places) > 50 then raise exception 'at most 50 places' using errcode = '22023'; end if;
+  return query select s.id, s.book_id, v.id from library.verses v
+    join library.search s on s.verse_id = v.id and s.kind in ('purport', 'commentary') and s.searched and s.collection = 'acharyas'
+    where (v.chapter_id = any (places) or v.chapter_id is null and v.book_id = any (places)) and find_commentaries.verse = any (v.numbers)
+    order by array_position(places, coalesce(v.chapter_id, v.book_id)), v.position, s.position, s.text_id, s.piece limit 60;
+end $f$;
+
 -- ---- 6. one verse with everything around it, for the page of a single verse
 create function website.read_verse(asked text)
 returns table (id text, book_id text, book_title text, collection text, cite text, label text, number text, sanskrit text, transliteration text, script text,
@@ -200,7 +253,21 @@ language sql stable security definer
 set search_path = library, public, pg_temp
 as $f$ select t.id, t.side, t.position, t.label, t.name, t.meaning, t.not_for from library.tag_list t order by t.side, t.position $f$;
 
--- ---- 8. is everything there?
+-- ---- 8. what stands on a shelf: for each book, each kind of text and each writer, how many pieces are searched.
+-- The website makes its list of acaryas and books from it, and the sources that a search is kept to (only_from).
+create function website.read_shelf(which text default 'acharyas')
+returns table (book_id text, title text, author text, translator text, kind text, writer text, pieces bigint)
+language plpgsql stable security definer
+set search_path = library, public, pg_temp
+as $f$
+begin
+  return query execute format(
+    'select b.id, b.title, b.author, b.translator, x.kind, x.writer, x.pieces
+     from (select s.book_id, s.kind, coalesce(s.writer, '''') as writer, count(*) as pieces from library.search s where %s group by 1, 2, 3) x
+     join library.books b on b.id = x.book_id order by b.id, x.kind, x.writer', website.scope(which));
+end $f$;
+
+-- ---- 9. is everything there?
 create function website.health()
 returns table (pieces_prabhupada bigint, pieces_acharyas bigint, without_vector bigint, tags bigint, words bigint)
 language sql stable security definer
@@ -220,4 +287,4 @@ do $$ declare f text; begin
     execute format('grant execute on function %s to website_door', f);
   end loop;
 end $$;
-revoke execute on function website.scope(text) from website_door;
+revoke execute on function website.scope(text, text[]), website.is_small(text, text[], text[], integer) from website_door;
