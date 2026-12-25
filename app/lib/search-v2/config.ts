@@ -36,11 +36,13 @@ export const SEARCH_CONFIG = {
   tagsPerSide: 5,
 
   /**
-   * How long the search by topic may take. Usually a quarter of a second; ten
-   * very common tags with several visitors at once can take three. It only
-   * adds, so nobody waits that long for it.
+   * The help of the language model (a corrected spelling, the search by topic)
+   * may go on until this long after the search began; then the answer is made
+   * without it. It only adds, so nobody waits longer for it. When the model
+   * itself was late, its searches still get `helpAtLeastMs`.
    */
-  tagsBudgetMs: 1_500,
+  helpUntilMs: 2_800,
+  helpAtLeastMs: 800,
 } as const;
 
 /** Names the search code in logs. */

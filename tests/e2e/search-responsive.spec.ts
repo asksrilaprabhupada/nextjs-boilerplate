@@ -33,7 +33,8 @@ async function answerWith(page: Page, body: string, until?: Promise<void>): Prom
   const asked: string[] = [];
   await page.route("**/api/search?**", async (route) => {
     const params = new URL(route.request().url()).searchParams;
-    // The quiet search for Advanced is tested in advanced.spec.ts.
+    // Waking the search up asks nothing; the passages for Advanced are tested in advanced.spec.ts.
+    if (params.has("warm")) return route.fulfill({ status: 204 });
     if (params.has("shelf")) return route.fulfill({ status: 503, json: {} });
     asked.push(params.get("q") ?? "");
     await until;
@@ -166,7 +167,7 @@ test("a partial answer says so before the first passage, a whole one does not", 
 
   await page.unrouteAll({ behavior: "wait" });
   await answerWith(page, resultEventStream(CLEAN_RESPONSIVE_SEARCH_RESULT));
-  await page.goto(`${searchPath}&whole=1`);
+  await page.goto("/search?q=another%20question");
   await expect(page.getByRole("article").first()).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "not available" })).toHaveCount(0);
 });
@@ -261,7 +262,7 @@ test("the waiting screen shows real progress, and a failed search says so", asyn
 
   await page.unrouteAll({ behavior: "wait" });
   await answerWith(page, failureEventStream);
-  await page.goto(`${searchPath}&failure=1`);
+  await page.goto("/search?q=another%20question");
   const error = page.getByRole("alert").filter({ hasText: "The search failed." });
   await expect(error).toBeVisible();
   await expect(error.getByRole("button", { name: "Try again" })).toBeVisible();

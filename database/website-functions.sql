@@ -137,29 +137,48 @@ end $f$;
 -- understanding, practice: ids from library.tag_list, the best first. A tag never hides a piece; it only brings pieces in.
 -- vector: the question again, so that among thousands of pieces with the same tag the nearest come first (may be null).
 -- points = similarity + tag_worth for each tag that fits (half as much again when it is the main tag of the piece).
+--
+-- Two ways to the same list, because broad tags stand on tens of thousands of pieces. Reading all of those took up to three
+-- seconds. So: many pieces with these tags -> the search index gives the nearest ones that carry a tag, and only they are
+-- weighed; few -> every one of them is weighed, which is exact and quick.
 create function website.search_tags(understanding text[] default '{}', practice text[] default '{}', vector text default null,
   which text default 'prabhupada', how_many integer default 100, tag_worth real default 0.05, only_from text[] default null)
 returns table (id text, points real, tags integer)
 language plpgsql stable security definer
 set search_path = library, public, pg_temp
+set hnsw.ef_search = '400'
+set hnsw.iterative_scan = 'relaxed_order'
+set hnsw.max_scan_tuples = '20000'
+set enable_sort = on  -- switched off below for one of the two ways; named here, so that it is put back at the end
+set jit = off
 as $f$
 declare books text[] := array(select distinct split_part(x, '|', 1) from unnest(only_from) x);
+  few constant integer := 2000; nearest constant integer := 800; n integer; carries text; hits text;
 begin
   if cardinality(understanding) + cardinality(practice) = 0 then return; end if;
   if cardinality(understanding) + cardinality(practice) > 20 then raise exception 'at most 20 tags' using errcode = '22023'; end if;
+  carries := website.scope(which, only_from) || ' and (s.understanding_tags && $1 or s.practice_tags && $2)';
+  if vector is not null then
+    execute format('select count(*) from (select from library.search s where %s limit $3) x', carries)
+      into n using understanding, practice, few, null, null, null, null, books, only_from;
+  end if;
+  if n = few then
+    perform set_config('enable_sort', 'off', true);  -- take the index (as in search_meaning)
+    hits := format('select s.id, s.understanding_tags as u, s.practice_tags as p, 1 - (s.embedding <=> $3) as near from library.search s
+      where %s order by s.embedding <=> $3 limit %s', carries, nearest);
+  else
+    hits := format('select s.id, s.understanding_tags as u, s.practice_tags as p, coalesce(1 - (s.embedding <=> $3), 0) as near from library.search s
+      where %s', carries);
+  end if;
   return query execute format($q$
     with asked as materialized (
       select 'u' as side, t.tag, 1 - 0.1 * (t.n - 1) as worth from unnest($1) with ordinality t(tag, n)
       union all select 'p', t.tag, 1 - 0.1 * (t.n - 1) from unnest($2) with ordinality t(tag, n)),
-    hits as materialized (
-      select s.id, s.understanding_tags as u, s.practice_tags as p from library.search s
-      where %s and (s.understanding_tags && $1 or s.practice_tags && $2)),
-    counted as materialized (
-      select h.id, sum(a.worth * case when a.tag = case a.side when 'u' then h.u[1] else h.p[1] end then 1.5 else 1 end) as worth, count(*)::integer as tags
-      from hits h join asked a on a.tag = any (case a.side when 'u' then h.u else h.p end)
-      group by h.id order by 2 desc, h.id limit 6000)
-    select c.id, (coalesce(1 - (s.embedding <=> $3), 0) + $5 * c.worth)::real, c.tags
-    from counted c join library.search s on s.id = c.id order by 2 desc, c.id limit $4 $q$, website.scope(which, only_from))
+    hits as materialized (%s)
+    select h.id, (h.near + $5 * sum(a.worth * case when a.tag = case a.side when 'u' then h.u[1] else h.p[1] end then 1.5 else 1 end))::real as points,
+      count(*)::integer
+    from hits h join asked a on a.tag = any (case a.side when 'u' then h.u else h.p end)
+    group by h.id, h.near order by points desc, h.id limit $4 $q$, hits)
   using understanding, practice, vector::halfvec(1024), least(greatest(how_many, 1), 300), tag_worth, null, null, books, only_from;
 end $f$;
 

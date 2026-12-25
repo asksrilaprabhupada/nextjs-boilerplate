@@ -83,6 +83,18 @@ describe("the step", () => {
     expect(bad.prompts).toHaveLength(2);
   });
 
+  it("asks once more beside a late answer, and takes the first that comes", async () => {
+    let asked = 0;
+    const client: GenAiLike = { models: { generateContent: () =>
+      (asked += 1) === 1 ? new Promise(() => undefined) : Promise.resolve({ text: answer("what is the soul", ["soul"]) }) } };
+    const out = await understandQuestion({
+      db: door({ read_tags: TAGS }), question: "what is the soul", requestId: "r1", client, budgetMs: 2000, againAfterMs: 20,
+    });
+    expect(out).toMatchObject({ understandingTags: ["soul"], failure: null });
+    expect(out.usage.attempts).toBe(2);
+    expect(out.usage.durationMs).toBeLessThan(1000);
+  });
+
   it("does not ask again when the key was refused", async () => {
     const client = model(Object.assign(new Error("denied"), { status: 403 }), answer("x"));
     expect((await run("what is the soul", client)).failure).toBe("provider_error");

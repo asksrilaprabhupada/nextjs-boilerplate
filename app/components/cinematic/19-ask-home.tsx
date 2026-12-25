@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
 import { VOICE_MESSAGES } from "@/app/lib/32-voice-question";
+import { askQuestion, warmUp } from "@/app/lib/38-answer-store";
 import { useVoiceQuestion } from "@/app/hooks/01-use-voice-question";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
@@ -145,6 +146,9 @@ export default function AskHome() {
   const onDoorOpen = useCallback(() => setDoorOpen(true), []);
   const onDoorShow = useCallback(() => setDoorShowing(true), []);
 
+  // The search wakes up while the visitor is still thinking.
+  useEffect(warmUp, []);
+
   /** Back to the question box, with the cursor behind the last word. */
   const toTheBox = useCallback(() => {
     requestAnimationFrame(() => {
@@ -157,7 +161,9 @@ export default function AskHome() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (query.trim()) router.push(buildSearchHref(query));
+    if (!query.trim()) return;
+    askQuestion(query); // At once: the search does not wait for the next page.
+    router.push(buildSearchHref(query));
   };
 
   const pickExample = (question: string) => {
@@ -241,6 +247,7 @@ export default function AskHome() {
                           setQuery(event.target.value);
                           voice.settle();
                         }}
+                        onFocus={warmUp}
                         autoComplete="off"
                         enterKeyHint="search"
                         maxLength={500}

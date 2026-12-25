@@ -98,6 +98,8 @@ export interface SearchResults {
    * real and complete; only their order is the searches' own.
    */
   rankingUnavailable?: boolean;
+  /** How each step of this search went, for the line under the answer. */
+  report?: SearchReport;
 }
 
 export type FriendlySearchLane =
@@ -113,6 +115,42 @@ export type FriendlySearchLane =
 export interface DegradedSource {
   source: FriendlySearchLane;
   reason: string;
+}
+
+/**
+ * The steps of a search, in the order they are told to a visitor. "verse" and
+ * "spelling" are there only when a verse was named or a spelling corrected.
+ */
+export type SearchStepKey =
+  | "understanding"
+  | "verse"
+  | "meaning"
+  | "words"
+  | "spelling"
+  | "topic"
+  | "ranking"
+  | "checking";
+
+export interface SearchStep {
+  step: SearchStepKey;
+  /** "not_needed": the step had nothing to do, and nothing went wrong. */
+  state: "done" | "missing" | "not_needed";
+  /** How long it took; null when it never began. */
+  ms: number | null;
+  /** Topics picked, passages found, passages judged, or passages shown. */
+  count: number | null;
+  /** Why it is missing: a short fixed code, never a message. */
+  reason?: string;
+}
+
+/**
+ * What happened in one search. It holds times, numbers and short codes: no
+ * question, no value, no address. The page puts it into plain words
+ * (app/lib/39-search-report.ts), so a missing step can be explained at once.
+ */
+export interface SearchReport {
+  totalMs: number;
+  steps: SearchStep[];
 }
 
 /* ── SSE stage events (?stream=1) ── */

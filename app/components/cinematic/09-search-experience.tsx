@@ -7,8 +7,9 @@
  * asked" and the devotee's own question, the wide tab that leads to Advanced,
  * then the passages from components/results/01-narrative-response). Dig Deeper
  * opens as its own screen from the answer's card (#dig-deeper, so the phone's
- * Back returns to the answer). How the answer is asked for and what counts as a
- * failure is app/hooks/02-use-answer-stream.ts. It never falls back to sample
+ * Back returns to the answer). How a question is asked once, for this page and
+ * for Advanced, and how the answer is kept is app/lib/38-answer-store.ts. It
+ * never falls back to sample
  * verses, and nothing here is written by a model: the old "Ask next"
  * suggestions (planner-written questions) are no longer shown.
  */
@@ -25,19 +26,18 @@ import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-na
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import DigDeeperPage, { type DigSource } from "../results/03-cinematic-dig-deeper";
 import SearchFailure from "../results/05-search-failure";
-import { prepareAnswer, useAnswerStream } from "@/app/hooks/02-use-answer-stream";
+import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
 import { answerSearchParams, buildSearchHref } from "@/app/lib/22-search-navigation";
-import { advancedSearchParams } from "@/app/lib/33-advanced-address";
+import { askQuestion } from "@/app/lib/38-answer-store";
 import type { SearchResults } from "@/app/lib/types/01-search";
 
 const DIG_HASH = "#dig-deeper";
 
 export default function SearchExperience({ q }: { q: string }) {
   const router = useRouter();
-  const { phase, failureKind, stage, answer: results, retry } =
+  // One request brings his answer and the ācāryas' passages, so Advanced opens at once.
+  const { phase, failureKind, stage, answer: results, searchingAgain, again } =
     useAnswerStream<SearchResults>(answerSearchParams(q));
-  // The ācāryas' passages are searched beside his, so that Advanced opens at once.
-  useEffect(() => { prepareAnswer(advancedSearchParams(q)); }, [q]);
   const [digOpen, setDigOpen] = useState(false);
   const [digSource, setDigSource] = useState<DigSource | null>(null);
   const [view, setView] = useState<AnswerView>(FIRST_VIEW);
@@ -48,6 +48,7 @@ export default function SearchExperience({ q }: { q: string }) {
     (next: string) => {
       const trimmed = next.trim();
       if (!trimmed) return;
+      askQuestion(trimmed);
       router.push(buildSearchHref(trimmed));
     },
     [router],
@@ -139,7 +140,7 @@ export default function SearchExperience({ q }: { q: string }) {
             <div aria-hidden="true" className="asp-answer-fade" />
           </section>
           <main className="asp-answer-main asp-sec">
-            <SearchFailure q={q} kind={failureKind} onRetry={retry} />
+            <SearchFailure q={q} kind={failureKind} onRetry={again} />
           </main>
           <SiteFooter />
         </>
@@ -167,8 +168,10 @@ export default function SearchExperience({ q }: { q: string }) {
               <div className="asp-answer-warning">
                 <IncompleteSearchWarning
                   sources={results.degradedSources ?? []}
-                  degraded={results.degraded}
+                  degraded={results.degraded && results.passages.length === 0}
                   rankingUnavailable={results.rankingUnavailable ?? false}
+                  onAgain={again}
+                  searching={searchingAgain}
                 />
               </div>
             </div>

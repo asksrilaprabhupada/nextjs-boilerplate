@@ -7,11 +7,14 @@
  * one-piece document).
  */
 
+import { askTwice, TooSlowError } from "@/app/lib/search-v2/within";
+
 const VOYAGE_URL = "https://api.voyageai.com/v1/contextualizedembeddings";
 export const VOYAGE_CONTEXT_MODEL = "voyage-context-4";
 const EXPECTED_DIMS = 1024;
-/** A question is embedded in well under a second. Past this, go on without. */
-const TIMEOUT_MS = 6_000;
+/** A question is embedded in well under a second. Past the first limit ask once more, past the second go on without. */
+const AGAIN_AFTER_MS = 1_200;
+const TIMEOUT_MS = 4_000;
 
 /** Why there is no vector: a short code for the log and the answer, never a message. */
 export class EmbeddingError extends Error {
@@ -20,6 +23,10 @@ export class EmbeddingError extends Error {
     this.name = "EmbeddingError";
   }
 }
+
+/** A broken connection, "too many requests" or a fault on their side may go better a second time. */
+const worthAgain = (err: unknown): boolean =>
+  err instanceof EmbeddingError && /^embedding_(unreachable|http_429|http_5\d\d)$/.test(err.code);
 
 /**
  * Embeds many queries in a single Voyage call: one vector per input, in input
@@ -33,6 +40,18 @@ export async function embedQueries(texts: string[]): Promise<number[][]> {
   const key = (process.env.VOYAGE_API_KEY || "").trim();
   if (!key) throw new EmbeddingError("embedding_key_missing");
 
+  try {
+    return await askTwice((signal) => request(texts, key, signal), {
+      againAfterMs: AGAIN_AFTER_MS,
+      budgetMs: TIMEOUT_MS,
+      worthAgain,
+    });
+  } catch (err) {
+    throw err instanceof TooSlowError ? new EmbeddingError("embedding_too_slow") : err;
+  }
+}
+
+async function request(texts: string[], key: string, signal: AbortSignal): Promise<number[][]> {
   let res: Response;
   try {
     res = await fetch(VOYAGE_URL, {
@@ -48,11 +67,11 @@ export async function embedQueries(texts: string[]): Promise<number[][]> {
         output_dimension: EXPECTED_DIMS,
         output_dtype: "float",
       }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal,
     });
   } catch (err) {
     const name = err instanceof Error ? err.name : "unknown";
-    console.error(`Voyage embed request failed: ${name}`);
+    if (!signal.aborted) console.error(`Voyage embed request failed: ${name}`);
     throw new EmbeddingError(name === "TimeoutError" ? "embedding_too_slow" : "embedding_unreachable");
   }
 

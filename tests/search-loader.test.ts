@@ -100,8 +100,8 @@ describe("truthful loader progress", () => {
     expect(loaderSource).toContain("const visiblePercent = done ? 100 : progressPercent");
     expect(streamSource).toContain('type Phase = "loading" | "completing" | "ready" | "error"');
     expect(experienceSource).toContain('done={phase === "completing"}');
-    expect(streamSource).toContain('setPhase("completing")');
-    expect(streamSource).toContain('setTimeout(() => setPhase("ready"), COMPLETION_HOLD_MS)');
+    // An answer "lands" for a moment and then stands (tests/answer-store.test.ts holds the clock).
+    expect(streamSource).toContain('landed: "completing"');
   });
 
   it("has no fabricated timer of any kind", () => {

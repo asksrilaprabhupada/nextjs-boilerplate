@@ -6,6 +6,11 @@
  * GET /api/search?q=…&shelf=acharyas   the same question in the previous ācāryas'
  *                                      books (Advanced). Its filters are ids, each
  *                                      as often as wanted: by=, book=, scripture=, kind=
+ * GET /api/search?q=…&stream=1&both=1  both shelves in one go: his answer comes as
+ *                                      `result`, theirs as `acharyas`, each when it
+ *                                      is ready. The question is read only once.
+ * GET /api/search?warm=1               nothing is searched; the lists every search
+ *                                      needs are read, so the next one starts at once
  *
  * The request boundary and nothing else: check the question, call the pipeline
  * (app/lib/search-v2/pipeline.ts), answer. There is one search; a `mode=` in an
@@ -15,9 +20,9 @@
  * request id, never "no passages found". A search that lost one of its parts
  * says so in `degraded` and `degradedSources`.
  *
- * Nothing about a visitor is stored: no question, no answer. The only thing kept
- * is the list of the ācāryas' books, for an hour. The server log holds one line
- * of numbers per search, without the question.
+ * Nothing about a visitor is stored: no question, no answer. The only things kept
+ * are the library's own lists, for an hour: the ācāryas' books and the tags. The
+ * server log holds one line of numbers per search, without the question.
  */
 import { unstable_cache } from "next/cache";
 import { NextRequest } from "next/server";
@@ -26,19 +31,23 @@ import {
   InvalidSearchInputError,
   isSearchError,
   newRequestId,
+  SearchInfrastructureError,
 } from "@/app/lib/search-v2/errors";
+import { readTags } from "@/app/lib/search-v2/library";
 import {
   runSearchV2,
   type PipelineStage,
   type PipelineStageInfo,
 } from "@/app/lib/search-v2/pipeline";
 import { adaptToSearchResults } from "@/app/lib/search-v2/adapt";
-import { readAcharyaShelf, runAdvancedSearch } from "@/app/lib/search-v2/advanced";
+import { loadShelf, readAcharyaShelf, runAdvancedSearch } from "@/app/lib/search-v2/advanced";
+import { sharedWork } from "@/app/lib/search-v2/together";
+import { loadTags } from "@/app/lib/search-v2/understand";
 import { SEARCH_PROGRESS_LABELS } from "@/app/lib/24-search-progress";
 import { SEARCH_STAGE_PERCENT } from "@/app/lib/25-search-stage-events";
 import { readFilterChoice } from "@/app/lib/33-advanced-address";
 import type { SearchResults, SearchStageKey } from "@/app/lib/types/01-search";
-import type { FilterChoice } from "@/app/lib/types/02-advanced";
+import { NO_CHOICE, type FilterChoice } from "@/app/lib/types/02-advanced";
 
 /** A search takes seconds; this leaves room for a slow provider's own limits. */
 export const maxDuration = 60;
@@ -145,18 +154,33 @@ const keptAcharyaShelf = unstable_cache(
   { revalidate: 3600 },
 );
 
+/** The fixed list of tags, kept in the same way. An empty list is never kept. */
+const keptTagList = unstable_cache(
+  async () => {
+    const tags = await readTags(getLibraryDoor(), { stage: "understanding:tags", requestId: "tag-list" });
+    if (tags.length === 0) throw new SearchInfrastructureError("read_tags gave no tags", { source: "read_tags" });
+    return tags;
+  },
+  ["tag-list"],
+  { revalidate: 3600 },
+);
+
+type Shared = ReturnType<typeof sharedWork>;
+
 /** `filters` is null for the main search, a choice (often empty) for Advanced. */
 async function search(
   query: string,
   filters: FilterChoice | null,
   requestId: string,
   onStage?: OnStage,
+  shared: Shared = sharedWork({ tagRows: keptTagList }),
 ): Promise<string> {
   const input = {
     db: getLibraryDoor(),
     query,
     requestId,
     onStage: onStage ? toWireStage(onStage) : undefined,
+    ...shared,
   };
   if (filters) {
     const advanced = { ...input, choice: filters, shelfRows: keptAcharyaShelf };
@@ -170,13 +194,18 @@ async function search(
 export function parseSearchRequestUrl(requestUrl: string): {
   rawQuery: string | null;
   wantStream: boolean;
+  /** Both shelves in one go; only with a stream, which can send two answers. */
+  both: boolean;
   filters: FilterChoice | null;
 } {
   const searchParams = new URL(requestUrl).searchParams;
+  const wantStream = searchParams.get("stream") === "1";
+  const filters = searchParams.get("shelf") === "acharyas" ? readFilterChoice(searchParams) : null;
   return {
     rawQuery: searchParams.get("q"),
-    wantStream: searchParams.get("stream") === "1",
-    filters: searchParams.get("shelf") === "acharyas" ? readFilterChoice(searchParams) : null,
+    wantStream,
+    both: wantStream && !filters && searchParams.get("both") === "1",
+    filters,
   };
 }
 
@@ -232,9 +261,28 @@ export function failureResponseBody(err: unknown, requestId: string): {
   };
 }
 
+/**
+ * Wakes the search up while a visitor is still typing: a sleeping server, the
+ * way to the library and its two lists. No question, no paid provider. It may
+ * fail in silence, because every search reads what it needs by itself.
+ */
+async function warmUp(requestId: string): Promise<Response> {
+  try {
+    const db = getLibraryDoor();
+    await Promise.all([
+      loadTags(db, requestId, keptTagList),
+      loadShelf({ db, requestId, shelfRows: keptAcharyaShelf }),
+    ]);
+  } catch {
+    // The next search will say what is wrong.
+  }
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
 export async function GET(request: NextRequest) {
-  const { rawQuery, wantStream, filters } = parseSearchRequestUrl(request.url);
+  const { rawQuery, wantStream, both, filters } = parseSearchRequestUrl(request.url);
   const requestId = newRequestId();
+  if (rawQuery === null && new URL(request.url).searchParams.get("warm") === "1") return warmUp(requestId);
 
   if (!wantStream) {
     const headers = {
@@ -276,17 +324,36 @@ export async function GET(request: NextRequest) {
         send("stage", { stage, pct: meta.pct, label, ...(found !== undefined ? { found } : {}) });
       };
 
+      // The status code is spent once streaming began, so a failure travels as
+      // its own event — never as a made-up empty `result`.
+      const answer = async (work: Promise<string>, event: string, failure: string): Promise<boolean> => {
+        try {
+          sendSerialized(event, await work);
+          return true;
+        } catch (err) {
+          send(failure, failureResponseBody(err, requestId).body);
+          return false;
+        }
+      };
+
       try {
-        const json = await search(checkedQuery(rawQuery, requestId), filters, requestId, onStage);
-        sendSerialized("result", json);
+        let query: string;
+        try {
+          query = checkedQuery(rawQuery, requestId);
+        } catch (err) {
+          send("failure", failureResponseBody(err, requestId).body);
+          return;
+        }
+        const shared = sharedWork({ tagRows: keptTagList });
+        const [main] = await Promise.all([
+          answer(search(query, filters, requestId, onStage, shared), "result", "failure"),
+          both
+            ? answer(search(query, NO_CHOICE, requestId, undefined, shared), "acharyas", "acharyas_failure")
+            : null,
+        ]);
         // The explicit end: the client closes on it, so the browser never
         // reconnects on its own and runs the whole search again.
-        send("done", {});
-      } catch (err) {
-        // The status code is spent once streaming began, so the failure travels
-        // as its own event — never as a made-up empty `result`.
-        const { body } = failureResponseBody(err, requestId);
-        send("failure", body);
+        if (main || both) send("done", {});
       } finally {
         clearInterval(heartbeat);
         closed = true;

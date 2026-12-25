@@ -67,11 +67,13 @@ Cinematic redesign (2026-11, docs/redesign/): every screen opens on a scene with
 
 **ONE ENGINE, ONE ROAD.** No flag, environment variable, `mode=` parameter or question classifier selects another one. A `mode=` in an old link is ignored.
 
-GET `/api/search?q=…` (JSON) or `?stream=1` (SSE: `stage` events understood → searching → reranking → verifying → weaving, then `result`, then `done`). `route.ts` is the request boundary only. Nothing is stored: no question, no answer, no cache; the server log holds one line of numbers per search, without the question.
+GET `/api/search?q=…` (JSON) or `?stream=1` (SSE: `stage` events understood → searching → reranking → verifying → weaving, then `result`, then `done`). `route.ts` is the request boundary only. The server stores nothing: no question, no answer, no cache; its log holds one line of numbers per search, without the question. The last eight answers stay in the visitor's own browser tab (sessionStorage) and go when the tab closes.
+
+**ONE QUESTION, ONE SEARCH** (the owner, 25 December 2026: "It should happen in one shot"). The page asks `?both=1&stream=1` once and gets both answers through one stream: `result` (Śrīla Prabhupāda's words) and `acharyas` (the previous ācāryas'; `acharyas_failure` if only that search failed). `app/lib/38-answer-store.ts` keeps them for the tab, a degraded answer too, so going to Advanced and back, or a phone that loads the page anew, never searches again. **The Searching screen shows for a new question only, never on Advanced.** The search starts when the question is sent, before the next page is there; `?warm=1` (204, asks no paid service) wakes the server up when somebody is about to ask.
 
 The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number is in `config.ts`.
 
-1. **Search, all at once** (`retrieval.ts`). The visitor's own words start immediately: by meaning (the question's vector) and by words (the library knows ~174,000 spellings, so Krishna, Krsna and Kṛṣṇa are one word). Beside them the language model (`understand.ts`, 3.5 s at most) corrects the spelling and picks up to 5 Understanding and 5 Practice tags, only from the library's list of 791, each checked against that list in code. What it returns adds a second reading of the question and a search by topic (`search_tags`, 1.5 s at most). Tags only add passages; they never hide one. Without the model the search goes on.
+1. **Search, all at once** (`retrieval.ts`). The visitor's own words start immediately: by meaning (the question's vector) and by words (the library knows ~174,000 spellings, so Krishna, Krsna and Kṛṣṇa are one word). Beside them the language model (`understand.ts`, 2.5 s at most, asked a second time after 1 s of silence) corrects the spelling and picks up to 5 Understanding and 5 Practice tags, only from the library's list of 791, each checked against that list in code. What it returns adds a second reading of the question and a search by topic (`search_tags`). This help has until 2.8 s after the start (`helpUntilMs`), and always 0.8 s of its own; what is later is left out and named. Tags only add passages; they never hide one. Without the model the search goes on. For the second shelf the understanding and the question's vectors are used again (`together.ts`).
 2. **A written reference** ("BG 2.13", "Cc. Madhya 8.128", `reference.ts`) is looked up beside the searches and stands first whatever the ranking says. An input that is nothing but a reference skips the language model.
 3. **Join** (`fusion.ts`): one weighted reciprocal-rank pass, K = 60. The visitor's own words weigh most; what several searches find rises.
 4. **Read and judge**: the best 150 are read in full, fragments under 60 characters and real duplicates are dropped (`dedup.ts`), and ONE Cohere call orders the whole pool against the visitor's own question (`rerank.ts`).
@@ -80,9 +82,11 @@ The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number i
 
 **Whose words.** The default search asks for the shelf `prabhupada`: only pieces in which Śrīla Prabhupāda himself writes or speaks. Purports by his disciples (from SB 10.14 on) are not in it; a verse opened by its reference names its real writer. In talks, a paragraph spoken by someone else carries that person's name, and an uncertain speaker is called uncertain. Nothing unlabelled is ever assumed to be his. The previous ācāryas are the separate shelf `acharyas`; the two are never mixed in one search.
 
-**Advanced: the previous ācāryas' books.** `/api/search?shelf=acharyas&q=…` runs the same road on the other shelf; `by=`, `book=`, `scripture=` and `kind=` (ids, each as often as wanted) are its filters. Only the exact word `acharyas` opens it. `advanced.ts` keeps the search to a list of SOURCES (`"book id|kind of text|writer"`, the argument `only_from`), so filters work inside the search and never on its leftovers; the main search never sends `only_from`. `acharyas.ts` decides whose words a text holds, in one place: a commentary belongs to its commentator, a translated verse to the book's author, never to the translator; scripture inside a commentary's edition and introductions nobody signed are left out; "Writer not named" is said plainly; two books whose verse and commentary stand in one text (Kṛṣṇa-karṇāmṛta, Manaḥ-śikṣā) say so on every card. The sorting into kinds and scriptures is a table there, made by hand. A verse named in the question brings its commentaries first (`find_commentaries`). The parts found of one commentary make one card. The list of books (`read_shelf`, about a second) is kept for an hour. The two pages prepare each other: the answer page asks for the ācāryas' passages at the same moment as for its own (`prepareAnswer` in `app/hooks/02-use-answer-stream.ts`), so pressing Advanced shows them at once. Every question therefore costs two searches, two Cohere calls among them.
+**Advanced: the previous ācāryas' books.** `/api/search?shelf=acharyas&q=…` runs the same road on the other shelf; `by=`, `book=`, `scripture=` and `kind=` (ids, each as often as wanted) are its filters. Only the exact word `acharyas` opens it. `advanced.ts` keeps the search to a list of SOURCES (`"book id|kind of text|writer"`, the argument `only_from`), so filters work inside the search and never on its leftovers; the main search never sends `only_from`. `acharyas.ts` decides whose words a text holds, in one place: a commentary belongs to its commentator, a translated verse to the book's author, never to the translator; scripture inside a commentary's edition and introductions nobody signed are left out; "Writer not named" is said plainly; two books whose verse and commentary stand in one text (Kṛṣṇa-karṇāmṛta, Manaḥ-śikṣā) say so on every card. The sorting into kinds and scriptures is a table there, made by hand. A verse named in the question brings its commentaries first (`find_commentaries`). The parts found of one commentary make one card. The list of books (`read_shelf`, about a second) is kept for an hour. Without a filter it is not asked by itself: its passages come with the answer (`both=1`, above), so pressing Advanced shows them at once. Every question therefore costs two Cohere calls, but one language-model call and one set of vectors.
 
 **Failure discipline.** A search that fails is never "no teachings found". If one of the searches is missing, the answer says which one in `degradedSources`, with a short code for the cause (`embedding_key_missing`, `embedding_http_401`, a database code), never a message. If none could be made, the visitor gets an honest 503 with a request id.
+
+**How this search went.** Every answer carries `report` (`search-v2/report.ts`): each step, its time, how much it found, and the short code when it is missing. The page says it in plain words in one closed line under the answer (`39-search-report.ts`, `results/07-search-report.tsx`), with a button that copies it. When only the help is missing (topics, corrected spelling), the visitor's own words were searched in full, so no yellow box appears; that line tells it.
 
 ### The library (database)
 
@@ -115,7 +119,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 04-use-cinematic-reveal.ts (scroll reveals + 1.5s failsafe; journey rail fill)
 │   │   │   ├── 05-journey-page.tsx · 06-features-page.tsx · 07-how-it-works-page.tsx (RETAINED; their routes redirect home for now)
 │   │   │   ├── 09-search-experience.tsx (SSE orchestrator: Searching → Answer → Dig Deeper at #dig-deeper)
-│   │   │   ├── 10-search-loader.tsx   (Searching screen: the question, a sunrise that rises with the real SSE stages, one word, Cancel)
+│   │   │   ├── 10-search-loader.tsx   (Searching screen, for a new question only: the question, a sunrise that rises with the real SSE stages, one word, Cancel)
 │   │   │   ├── 11-site-header.tsx     (in-flow header: logo left, a screen-specific control right; no nav)
 │   │   │   ├── 12-site-footer.tsx     (three links: Support the seva · Send feedback · GitHub)
 │   │   │   ├── 13-site-modals.tsx     (provider: seva modal with India/International toggle + one Bug/Idea/General feedback form, mailto submit)
@@ -125,7 +129,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 17-self-typing.tsx     (self-typing questions from public/data/self-typing-questions.json; CSS delays, 2 state changes per question)
 │   │   │   ├── 18-books-tab.tsx       (the wide tab under the question: Śrīla Prabhupāda | the previous ācāryas, button "Advanced"; picture credits)
 │   │   │   ├── 19-ask-home.tsx        (home: doorway, his photograph in an arch, question box with Enter/Ask/microphone, then 24, 25 and the trust cards)
-│   │   │   ├── 20-advanced-page.tsx   (Advanced: the same question in the ācāryas' books; question and filters stand in the address)
+│   │   │   ├── 20-advanced-page.tsx   (Advanced: the same question in the ācāryas' books; question and filters stand in the address; never shows the Searching screen)
 │   │   │   ├── 21-advanced-filters.tsx (Ācārya, Book, Scripture, Kind; one Filters button on the phone; one search when the panel closes)
 │   │   │   ├── 22-pop-up.tsx          (the shared window, the browser's own <dialog>; the ten example questions, which only fill the box)
 │   │   │   ├── 23-voice-window.tsx    (the microphone window over 01-use-voice-question)
@@ -139,7 +143,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 03-cinematic-dig-deeper.tsx (Dig Deeper screen: 1 Source → 2 Book → 3 Chapter shelf, breadcrumb, Best match / Book order; source/book/hierarchy filters only)
 │   │   │   ├── 04-citation-bar.tsx    (gold medal + number, "Read in full ↗" when there is a URL, Copy with reference)
 │   │   │   ├── 05-search-failure.tsx  (a search that gave no answer, said honestly)
-│   │   │   └── 06-acharya-card.tsx    (one passage of a previous ācārya: writer, place, translator, words)
+│   │   │   ├── 06-acharya-card.tsx    (one passage of a previous ācārya: writer, place, translator, words)
+│   │   │   └── 07-search-report.tsx   ("How this search went": one line under the answer, opened by whoever wants to know)
 │   │   ├── verse/
 │   │   │   ├── 01-verse-view.tsx      (one verse: script, translation, word meanings, purport; swipe; a window for each reference)
 │   │   │   └── 02-verse-acharyas.tsx  (server, streamed after the verse: the previous ācāryas on this verse)
@@ -149,6 +154,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   ├── lib/
 │   │   ├── 01-library-door.ts         (the only client of the library service)
 │   │   ├── 03-embed.ts                (Voyage embeddings of the question)
+│   │   ├── 04-gemini.ts               (one plain request to Google Gemini; no package)
 │   │   ├── 06-lockscreen-data.ts      (shared lock-screen types + dormant legacy data)
 │   │   ├── 08-cohere-rerank.ts        (Cohere Rerank v4.0 Pro)
 │   │   ├── 09-purport-format.ts       (shared purport paragraph/footer helpers)
@@ -168,12 +174,15 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 35-ask-page.ts             (what the Ask page says: example questions, the ācāryas' books as counted in the library)
 │   │   ├── 36-verse-commentaries.ts   (the ācāryas' commentaries on one verse, joined in reading order)
 │   │   ├── 37-doorway-photos.ts       (the doorway's two photo sets, their soft forms, and how long each stands)
+│   │   ├── 38-answer-store.ts         (asks once for both answers and keeps them for the tab)
+│   │   ├── 39-search-report.ts        ("How this search went" in plain words)
 │   │   ├── search-v2/                 # THE SEARCH ENGINE — the only one
 │   │   │   ├── pipeline.ts            (joins every stage)
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
 │   │   │   ├── library.ts             (the library's functions, typed)
 │   │   │   ├── reference.ts           (reads a written scripture reference)
 │   │   │   ├── understand.ts          (spelling and tags: the one language-model step)
+│   │   │   ├── together.ts            (what both shelves share: one understanding, one set of vectors)
 │   │   │   ├── retrieval.ts           (the searches, all at once)
 │   │   │   ├── fusion.ts · dedup.ts   (joins the lists; real duplicates only)
 │   │   │   ├── rerank.ts              (ONE Cohere call over the whole pool)
@@ -183,11 +192,12 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── advanced.ts            (the search in their books; one card for one commentary)
 │   │   │   ├── passage.ts · adapt.ts  (labels, writers, speakers; the shape the page receives)
 │   │   │   ├── snippet.ts             (sentence-safe previews — never cut mid-thought)
-│   │   │   └── rpc.ts · errors.ts · within.ts (strict database boundary, typed errors, time limits)
+│   │   │   ├── report.ts              (the steps of one search with their times, for the page)
+│   │   │   └── rpc.ts · errors.ts · within.ts (strict database boundary, typed errors, time limits and the second request)
 │   │   ├── types/01-search.ts         (shared server↔client search contract + SSE stage events)
 │   │   ├── types/02-advanced.ts       (the same for Advanced; the two contracts share no passage type)
 │   │   └── server/01-lockscreen-images.ts (validated build-time photo discovery + normalization)
-│   ├── hooks/                         (01 asking by voice; 02 asks /api/search and follows the answer, for both searches; prepares the other page's answer ahead; 03 says when a part of the page is seen)
+│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen)
 │   ├── types/01-speech.d.ts           (Web Speech API types)
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
 │   ├── search/page.tsx                (dynamic: reads ?q server-side → SearchExperience; noindex)

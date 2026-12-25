@@ -13,16 +13,20 @@
  * says so; it never waits longer than the budget below.
  */
 import { z } from "zod";
+import { geminiClient } from "@/app/lib/04-gemini";
 import { SEARCH_CONFIG, geminiQueryPlannerModel } from "@/app/lib/search-v2/config";
 import { isBareReference } from "@/app/lib/search-v2/reference";
 import { readTags, type Tag } from "@/app/lib/search-v2/library";
 import type { RpcCapableClient } from "@/app/lib/search-v2/rpc";
-import { within } from "@/app/lib/search-v2/within";
+import { askTwice, TooSlowError, within } from "@/app/lib/search-v2/within";
 
 /** Everything this step may cost, first attempt and second together. */
-export const UNDERSTAND_BUDGET_MS = 3_500;
-/** A second attempt is made only when at least this much of the budget is left. */
-const SECOND_ATTEMPT_NEEDS_MS = 1_500;
+export const UNDERSTAND_BUDGET_MS = 2_500;
+/**
+ * The model usually answers in about a second, now and then in three or four.
+ * Past this, the same question is asked once more and the first answer is taken.
+ */
+export const UNDERSTAND_AGAIN_AFTER_MS = 1_000;
 const MAX_OUTPUT_TOKENS = 700;
 
 export type UnderstandFailure =
@@ -45,10 +49,14 @@ export interface Understanding {
   usage: { attempts: number; promptTokens: number; outputTokens: number; durationMs: number };
 }
 
-/** The part of the @google/genai client this step uses. Structural, for tests. */
+/** The client this step asks (app/lib/04-gemini.ts), and what a test puts in its place. */
 export interface GenAiLike {
   models: {
-    generateContent(request: Record<string, unknown>): Promise<{
+    generateContent(request: {
+      model: string;
+      contents: string;
+      config: { abortSignal: AbortSignal } & Record<string, unknown>;
+    }): Promise<{
       text?: string;
       usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
     }>;
@@ -61,9 +69,13 @@ const TAG_LIST_KEPT_MS = 60 * 60 * 1000;
 let keptTags: { tags: Tag[]; until: number } | null = null;
 
 /** The list changes rarely, so one copy is kept in memory for an hour. */
-export async function loadTags(db: RpcCapableClient, requestId: string): Promise<Tag[]> {
+export async function loadTags(
+  db: RpcCapableClient,
+  requestId: string,
+  tagRows: () => Promise<Tag[]> = () => readTags(db, { stage: "understanding:tags", requestId }),
+): Promise<Tag[]> {
   if (keptTags && keptTags.until > Date.now()) return keptTags.tags;
-  const tags = await readTags(db, { stage: "understanding:tags", requestId });
+  const tags = await tagRows();
   if (tags.length > 0) keptTags = { tags, until: Date.now() + TAG_LIST_KEPT_MS };
   return tags;
 }
@@ -133,48 +145,35 @@ function statusOf(err: unknown): number | null {
 async function ask(
   client: GenAiLike,
   prompt: string,
-  budgetMs: number,
+  abortSignal: AbortSignal,
   usage: Understanding["usage"],
 ): Promise<z.infer<typeof ANSWER>> {
   usage.attempts += 1;
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let text: string;
   try {
-    const response = await Promise.race([
-      client.models.generateContent({
-        model: geminiQueryPlannerModel(),
-        contents: prompt,
-        config: {
-          abortSignal: controller.signal,
-          responseMimeType: "application/json",
-          responseJsonSchema: RESPONSE_SCHEMA,
-          temperature: 0,
-          // Gemini 3 has thinking levels; an older model gets no thinking budget.
-          thinkingConfig: geminiQueryPlannerModel().startsWith("gemini-2")
-            ? { thinkingBudget: 0 }
-            : { thinkingLevel: "MINIMAL" },
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
-        },
-      }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          reject(new UnderstandError("timeout"));
-          controller.abort();
-        }, budgetMs);
-      }),
-    ]);
+    const response = await client.models.generateContent({
+      model: geminiQueryPlannerModel(),
+      contents: prompt,
+      config: {
+        abortSignal,
+        responseMimeType: "application/json",
+        responseJsonSchema: RESPONSE_SCHEMA,
+        temperature: 0,
+        // Gemini 3 has thinking levels; an older model gets no thinking budget.
+        thinkingConfig: geminiQueryPlannerModel().startsWith("gemini-2")
+          ? { thinkingBudget: 0 }
+          : { thinkingLevel: "MINIMAL" },
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+      },
+    });
     usage.promptTokens += response?.usageMetadata?.promptTokenCount ?? 0;
     usage.outputTokens += response?.usageMetadata?.candidatesTokenCount ?? 0;
     text = response?.text ?? "";
   } catch (err) {
-    if (err instanceof UnderstandError) throw err;
     const status = statusOf(err);
     // Worth a second try: a broken connection, "too many requests", or a fault
     // on their side. A refused key or a bad request would only fail again.
     throw new UnderstandError("provider_error", status === null || status === 429 || status >= 500);
-  } finally {
-    clearTimeout(timer);
   }
 
   if (!text.trim()) throw new UnderstandError("empty_body", true);
@@ -220,14 +219,17 @@ export interface UnderstandInput {
   db: RpcCapableClient;
   question: string;
   requestId: string;
+  /** The list of tags from somewhere nearer than the library (a cache). */
+  tagRows?: () => Promise<Tag[]>;
   client?: GenAiLike;
   budgetMs?: number;
+  againAfterMs?: number;
 }
 
-async function makeClient(): Promise<GenAiLike | null> {
-  if (!process.env.GEMINI_API_KEY) return null;
-  const { GoogleGenAI } = await import("@google/genai");
-  return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) as unknown as GenAiLike;
+function makeClient(): GenAiLike | null {
+  // Pasted keys often carry a stray space or line end, which a header refuses.
+  const key = (process.env.GEMINI_API_KEY ?? "").trim();
+  return key ? geminiClient(key) : null;
 }
 
 /** Never throws. A failure is named in the result, and the search goes on. */
@@ -255,32 +257,30 @@ export async function understandQuestion(input: UnderstandInput): Promise<Unders
   if (isBareReference(question)) return result(null);
 
   try {
-    const client = input.client ?? (await makeClient());
+    const client = input.client ?? makeClient();
     if (!client) return result("no_api_key");
 
     let tags: Tag[] = [];
     try {
-      tags = await within(loadTags(db, requestId), budgetMs / 2);
+      tags = await within(loadTags(db, requestId, input.tagRows), budgetMs / 2);
     } catch {
       // Named below as `tagListMissing`. The correction works without the list.
     }
     tagListMissing = tags.length === 0;
 
     const prompt = buildPrompt(question, tags);
-    let answer: z.infer<typeof ANSWER>;
-    try {
-      answer = await ask(client, prompt, Math.max(1, budgetMs - spent()), usage);
-    } catch (err) {
-      const left = budgetMs - spent();
-      if (!(err instanceof UnderstandError) || !err.retryable || left < SECOND_ATTEMPT_NEEDS_MS) throw err;
-      answer = await ask(client, prompt, left, usage);
-    }
+    const answer = await askTwice((signal) => ask(client, prompt, signal, usage), {
+      againAfterMs: input.againAfterMs ?? UNDERSTAND_AGAIN_AFTER_MS,
+      budgetMs: Math.max(1, budgetMs - spent()),
+      worthAgain: (err) => err instanceof UnderstandError && err.retryable,
+    });
     return result(null, {
       corrected: acceptCorrection(question, answer.corrected_question),
       understandingTags: acceptTags(answer.understanding, tags, "understanding"),
       practiceTags: acceptTags(answer.practice, tags, "practice"),
     });
   } catch (err) {
+    if (err instanceof TooSlowError) return result("timeout");
     return result(err instanceof UnderstandError ? err.kind : "provider_error");
   }
 }

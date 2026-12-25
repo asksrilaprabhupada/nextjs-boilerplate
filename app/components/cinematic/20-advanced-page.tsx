@@ -3,9 +3,10 @@
  *
  * Opened by the button "Advanced" in the wide tab of the answer. Asks
  * /api/search?shelf=acharyas, never mixes with the main answer, and names the
- * writer and the translator of every passage. The answer page has already asked
- * for them (prepareAnswer), so they stand here at once; only a link opened from
- * outside shows the Searching screen. The question and the filters stand
+ * writer and the translator of every passage. One request brought them together
+ * with Śrīla Prabhupāda's answer, so they stand here at once. The Searching
+ * screen never shows here (the owner, 25 December 2026): whoever is quicker than
+ * the search sees this page and one quiet line. The question and the filters stand
  * in the address, so a reload or a shared link shows the same page; the Back
  * button returns to Śrīla Prabhupāda's answer.
  */
@@ -15,17 +16,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
-import SearchLoader from "./10-search-loader";
 import BooksTab, { PictureCredits } from "./18-books-tab";
 import AdvancedFilterBar from "./21-advanced-filters";
 import ThemeToggle from "../layout/03-theme-toggle";
 import AcharyaCard from "../results/06-acharya-card";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import SearchFailure from "../results/05-search-failure";
-import { prepareAnswer, useAnswerStream } from "@/app/hooks/02-use-answer-stream";
+import SearchReportLine from "../results/07-search-report";
+import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
 import { answerSearchParams, buildSearchHref } from "@/app/lib/22-search-navigation";
 import { advancedSearchParams, buildAdvancedHref } from "@/app/lib/33-advanced-address";
 import { isFiltered } from "@/app/lib/34-advanced-filters";
+import { ask } from "@/app/lib/38-answer-store";
 import type { AdvancedResults, FilterChoice } from "@/app/lib/types/02-advanced";
 
 /** Cards shown at once; the rest follow on a press. */
@@ -34,12 +36,12 @@ const CARDS_AT_ONCE = 20;
 export default function AdvancedPage({ q, initialChoice }: { q: string; initialChoice: FilterChoice }) {
   const [choice, setChoice] = useState(initialChoice);
   const [cards, setCards] = useState(CARDS_AT_ONCE);
-  const { phase, failureKind, stage, answer, coming, retry } =
+  const { phase, failureKind, answer, searchingAgain, again } =
     useAnswerStream<AdvancedResults>(advancedSearchParams(q, choice), true);
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, []);
-  // Whoever starts here finds Śrīla Prabhupāda's answer ready too.
-  useEffect(() => { prepareAnswer(answerSearchParams(q)); }, [q]);
+  // Whoever starts here, on a link with filters, finds Śrīla Prabhupāda's answer ready too.
+  useEffect(() => { ask(answerSearchParams(q), { alone: true }); }, [q]);
 
   const choose = (next: FilterChoice) => {
     setChoice(next);
@@ -47,17 +49,9 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
     window.history.replaceState(window.history.state, "", buildAdvancedHref(q, next));
   };
 
-  const searching = phase === "loading";
+  const searching = phase === "loading" || searchingAgain;
   const found = answer?.passages.length ?? 0;
   const answerHref = buildSearchHref(q);
-
-  if (!answer && !coming && phase !== "error") {
-    return (
-      <div className="asp-page">
-        <SearchLoader q={q} stage={stage} done={false} />
-      </div>
-    );
-  }
 
   return (
     <div className="asp-page asp-adv-page">
@@ -94,25 +88,18 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
             />
           )}
 
-          {!answer && coming && <p className="asp-adv-coming" role="status">The passages are coming…</p>}
-
-          <aside className="asp-adv-about" aria-label="About these passages">
-            <p className="asp-not-phone">
-              These are the ācāryas&apos; own books in English translation, not Śrīla Prabhupāda&apos;s words. Every passage names its translator. Read each one in full before you rely on it.
-            </p>
-            <p className="asp-only-phone">
-              The ācāryas&apos; own books in translation, not Śrīla Prabhupāda&apos;s words. Every passage names its translator.
-            </p>
-          </aside>
+          {!answer && phase !== "error" && <p className="asp-adv-coming" role="status">The passages are coming…</p>}
 
           {phase === "error" ? (
-            <SearchFailure q={q} kind={failureKind} onRetry={retry} />
+            <SearchFailure q={q} kind={failureKind} onRetry={again} />
           ) : answer && (
             <div className="asp-adv-list" aria-busy={searching}>
               <IncompleteSearchWarning
                 sources={answer.degradedSources}
-                degraded={answer.degraded}
+                degraded={answer.degraded && found === 0}
                 rankingUnavailable={answer.rankingUnavailable}
+                onAgain={again}
+                searching={searchingAgain}
               />
               {answer.passages.slice(0, cards).map((p, i) => (
                 <AcharyaCard key={`${answer.requestId}:${p.id}`} p={p} index={i} queryTerms={answer.queryTerms} />
@@ -139,6 +126,7 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
               <Link className="asp-btn-ghost" href="/?entrance=0">Ask another question</Link>
             </div>
             <PictureCredits all />
+            <SearchReportLine report={answer?.report} question={q} requestId={answer?.requestId} />
           </div>
         </div>
       </main>

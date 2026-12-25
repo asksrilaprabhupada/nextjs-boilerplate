@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "../layout/03-theme-toggle";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
+import { askQuestion, warmUp } from "@/app/lib/38-answer-store";
 
 function SearchIcon() {
   return (
@@ -28,7 +29,9 @@ export default function HeaderSearch({ id }: { id: string }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (question.trim()) router.push(buildSearchHref(question));
+    if (!question.trim()) return;
+    askQuestion(question); // At once: the search does not wait for the next page.
+    router.push(buildSearchHref(question));
   };
 
   return (
@@ -41,6 +44,7 @@ export default function HeaderSearch({ id }: { id: string }) {
           type="search"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
+          onFocus={warmUp}
           placeholder="Ask another question"
           autoComplete="off"
           enterKeyHint="search"
