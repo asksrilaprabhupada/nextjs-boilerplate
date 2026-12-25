@@ -11,6 +11,7 @@ library's server, and the text comes back. Nothing is kept: no recording, no tex
 | `make_names.py` | makes `names.txt` from the library's own text |
 | `listen.service` | keeps it running, after the database and within firm limits |
 | `model.sha256` | check sums of the speech program |
+| `check.py`, `check/` | ten recorded questions: is it well, and how fast? |
 
 The speech program is Cohere Transcribe (March 2026, 2 billion numbers, int8),
 Apache 2.0, run by sherpa-onnx on the processor. No graphics card is needed.
@@ -45,13 +46,16 @@ Newer and not tested: Cohere Transcribe 2.0 Nano (7 December 2026, 450 million
 numbers, Apache 2.0). It should be about four times lighter; try it when
 sherpa-onnx offers it.
 
-## Setting it up (only after a yes from the owner)
+## Setting it up
+
+The owner said yes on 25 December 2026. Python 3.12, 3.13 and 3.14 all have the
+packages ready made.
 
 First look: `free -m` must show at least 6 GB available, and `df -h` 8 GB free.
 If not, stop.
 
 ```bash
-apt install -y ffmpeg python3-venv
+apt install -y ffmpeg python3-venv bzip2
 useradd --system --home /opt/listen --shell /usr/sbin/nologin listen
 mkdir -p /opt/listen && cd /opt/listen          # copy the files of this folder here
 python3 -m venv venv && venv/bin/pip install -r requirements.txt
@@ -61,15 +65,20 @@ mv sherpa-onnx-cohere-transcribe-* model && (cd model && sha256sum -c ../model.s
 # /etc/listen.env, readable by root only. The key is the library door's own key.
 #   LISTEN_KEY=...      LISTEN_MODEL=/opt/listen/model      LISTEN_THREADS=2
 cp listen.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now listen
+# It is ready when this answers; loading takes up to two minutes the first time.
+curl -s http://127.0.0.1:8099/listen/health
 ```
 
 In nginx, inside the library door's `server` block, before its own `location`
 (`<door>` is the path of LIBRARY_API_URL):
 
 ```nginx
+# The key is passed on: the listener checks it itself.
 location = /<door>/listen {
     client_max_body_size 2m;
+    client_body_buffer_size 2m;     # the recording never touches the disk here
     proxy_read_timeout 30s;
+    proxy_set_header Authorization $http_authorization;
     proxy_pass http://127.0.0.1:8099/listen;
 }
 location = /<door>/listen/health {
@@ -80,8 +89,18 @@ location = /<door>/listen/health {
 The website needs no new setting. It asks `/listen/health` and changes over to
 this listener by itself; until then the browser's own listener does the work.
 
-Then measure: ten recordings one after another (wanted: under 2.5 s each), and
-the library's searches while three recordings are being written down.
+Then check it, first on the server itself, then through the door:
+
+```bash
+LISTEN_KEY=... python3 check.py                                # wanted: ALL WELL
+LISTEN_KEY=... python3 check.py https://<address>/<door>/listen
+```
+
+`ALL WELL` means: ten of ten questions heard rightly, each in under 2.5 seconds,
+three at once all answered, and a wrong key refused. Last, the library itself:
+time its searches at rest, then again while `check.py --keep 60` keeps the
+listener busy. If a search that took less than a second now takes more than
+two, set `LISTEN_THREADS=1` and measure again.
 
 To remove it: `systemctl disable --now listen`, take out the two `location`
 blocks, delete `/opt/listen`. The website goes back to the browser's listener.
