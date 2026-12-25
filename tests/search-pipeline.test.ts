@@ -1,5 +1,6 @@
 /** The whole search, from question to answer, over a made-up library. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EmbeddingError } from "@/app/lib/03-embed";
 import { adaptToSearchResults } from "@/app/lib/search-v2/adapt";
 import { SearchInfrastructureError } from "@/app/lib/search-v2/errors";
 import type { Piece } from "@/app/lib/search-v2/library";
@@ -120,11 +121,11 @@ describe("when something is missing", () => {
   });
 
   it("goes on without the search by meaning, and names it", async () => {
-    const { db, out } = search("what is the soul", ANSWERS, { embed: async () => [[]] });
+    const { db, out } = search("what is the soul", ANSWERS, { embed: async () => { throw new EmbeddingError("embedding_http_401"); } });
     const wire = adaptToSearchResults("q", await out);
     expect(db.calls.some((c) => c.fn === "search_meaning")).toBe(false);
     expect(wire.retrievalStatus).toBe("degraded");
-    expect(wire.degradedSources.map((s) => s.source)).toEqual(["Search by meaning"]);
+    expect(wire.degradedSources).toEqual([{ source: "Search by meaning", reason: "embedding_http_401" }]);
     expect(wire.passages.length).toBeGreaterThan(0);
   });
 
@@ -139,7 +140,7 @@ describe("when something is missing", () => {
       understand: async () => UNDERSTOOD, embed: async () => [[0.1]], rerank: reversing,
     });
     expect(passages.length).toBeGreaterThan(0);
-    expect(telemetry.failedLanes).toEqual(["Search by topic"]);
+    expect(telemetry.failedLanes).toEqual([{ source: "Search by topic", reason: "too_slow" }]);
   });
 
   it("is an error, never an empty answer, when no search could be made", async () => {

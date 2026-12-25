@@ -90,10 +90,7 @@ export function adaptToSearchResults(query: string, out: PipelineOutput): Search
     requestId: telemetry.requestId,
     degraded: telemetry.degradedStages.length > 0,
     retrievalStatus: telemetry.failedLanes.length > 0 ? "degraded" : "complete",
-    degradedSources: telemetry.failedLanes.map((source) => ({
-      source,
-      reason: "temporarily unavailable",
-    })),
+    degradedSources: telemetry.failedLanes,
     rankingUnavailable: telemetry.degradedStages.some((stage) => stage.stage === "reranking"),
   };
 }

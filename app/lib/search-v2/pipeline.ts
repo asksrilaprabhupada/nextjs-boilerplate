@@ -34,7 +34,7 @@ import { selectPassages } from "@/app/lib/search-v2/select";
 import { makeSnippet } from "@/app/lib/search-v2/snippet";
 import { understandQuestion, type UnderstandInput, type Understanding } from "@/app/lib/search-v2/understand";
 import { readAndVerify, type VerifiedPassage } from "@/app/lib/search-v2/verify";
-import type { FriendlySearchLane } from "@/app/lib/types/01-search";
+import type { DegradedSource } from "@/app/lib/types/01-search";
 
 export type PipelineStage =
   | "planning"
@@ -87,7 +87,7 @@ export interface SearchTelemetry {
   namedVerses: number;
   notVerbatim: number;
   degradedStages: DegradedStage[];
-  failedLanes: FriendlySearchLane[];
+  failedLanes: DegradedSource[];
   models: { understand: string; embeddings: string; reranker: string };
   stageDurationsMs: Record<string, number>;
   totalDurationMs: number;

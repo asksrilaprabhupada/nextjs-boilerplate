@@ -81,7 +81,7 @@ The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number i
 
 **Whose words.** The default search asks for the shelf `prabhupada`: only pieces in which Śrīla Prabhupāda himself writes or speaks. Purports by his disciples (from SB 10.14 on) are not in it; a verse opened by its reference names its real writer. In talks, a paragraph spoken by someone else carries that person's name, and an uncertain speaker is called uncertain. Nothing unlabelled is ever assumed to be his. The previous ācāryas are the separate shelf `acharyas`; the two are never mixed in one search.
 
-**Failure discipline.** A search that fails is never "no teachings found". If one of the searches is missing, the answer says which one in `degradedSources`. If none could be made, the visitor gets an honest 503 with a request id.
+**Failure discipline.** A search that fails is never "no teachings found". If one of the searches is missing, the answer says which one in `degradedSources`, with a short code for the cause (`embedding_key_missing`, `embedding_http_401`, a database code), never a message. If none could be made, the visitor gets an honest 503 with a request id.
 
 ### The library (database)
 

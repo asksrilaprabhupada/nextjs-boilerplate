@@ -13,7 +13,7 @@
  * the page says so. If not one search could be made, this throws and the visitor
  * sees an honest error, never "no passages found".
  */
-import { embedQueries, VOYAGE_CONTEXT_MODEL } from "@/app/lib/03-embed";
+import { EmbeddingError, embedQueries, VOYAGE_CONTEXT_MODEL } from "@/app/lib/03-embed";
 import { SEARCH_CONFIG } from "@/app/lib/search-v2/config";
 import {
   isSearchError,
@@ -30,7 +30,7 @@ import {
 import type { DegradationLog, RpcCapableClient, RpcContext } from "@/app/lib/search-v2/rpc";
 import type { Understanding } from "@/app/lib/search-v2/understand";
 import { TooSlowError, within } from "@/app/lib/search-v2/within";
-import type { FriendlySearchLane } from "@/app/lib/types/01-search";
+import type { DegradedSource, FriendlySearchLane } from "@/app/lib/types/01-search";
 
 type Lane = "meaning" | "words" | "topic";
 
@@ -55,8 +55,8 @@ export interface RetrievalInput {
 export interface RetrievalResult {
   lists: RankedList[];
   understanding: Understanding;
-  /** Searches that could not be made, in words a visitor understands. */
-  failedLanes: FriendlySearchLane[];
+  /** Searches that could not be made: a name a visitor understands, and a short code. */
+  failedLanes: DegradedSource[];
   /** Milliseconds each search took, by name. */
   laneDurationsMs: Record<string, number>;
   embeddingModel: string;
@@ -69,15 +69,15 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
 
   const lists: RankedList[] = [];
   const laneDurationsMs: Record<string, number> = {};
-  const failed = new Set<Lane>();
+  const failed = new Map<Lane, string>();
   const failures: SearchSourceFailureSummary[] = [];
 
   /**
    * A visitor is told that a KIND of search was missing only when it failed for
    * their own words. A lost second reading is recorded, but it is no such gap.
    */
-  const markFailed = (lane: Lane, name: string): void => {
-    if (!name.endsWith("_corrected")) failed.add(lane);
+  const markFailed = (lane: Lane, name: string, code: string): void => {
+    if (!name.endsWith("_corrected")) failed.set(lane, code);
   };
 
   /** Runs one search. A failure is recorded and leaves the others alone. */
@@ -93,10 +93,10 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
       const ids = await search({ stage, requestId });
       lists.push({ name, weight, ids });
     } catch (err) {
-      markFailed(lane, name);
       const known = isSearchError(err) ? err : null;
       const tooSlow = err instanceof TooSlowError;
       const code = known?.databaseCode ?? known?.transportCode ?? (tooSlow ? "too_slow" : "unknown");
+      markFailed(lane, name, code);
       degraded.record(stage, name, { code });
       failures.push({
         source: name,
@@ -115,11 +115,17 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
   /** One question's vector, or null when the embedding service is not there. */
   const vectorFor = async (text: string, name: string): Promise<number[] | null> => {
     const started = performance.now();
-    const [vector] = await embed([text]).catch(() => [[] as number[]]);
-    laneDurationsMs[name] = Math.round(performance.now() - started);
-    if (vector?.length) return vector;
-    markFailed("meaning", name);
-    degraded.record(`retrieval:${name}`, "voyage", { code: "embeddings_unavailable" });
+    let code = "embedding_empty";
+    try {
+      const [vector] = await embed([text]);
+      if (vector?.length) return vector;
+    } catch (err) {
+      code = err instanceof EmbeddingError ? err.code : "embedding_unknown";
+    } finally {
+      laneDurationsMs[name] = Math.round(performance.now() - started);
+    }
+    markFailed("meaning", name, code);
+    degraded.record(`retrieval:${name}`, "voyage", { code });
     return null;
   };
 
@@ -171,7 +177,10 @@ export async function retrieve(input: RetrievalInput): Promise<RetrievalResult> 
   return {
     lists,
     understanding,
-    failedLanes: (["meaning", "words", "topic"] as const).filter((l) => failed.has(l)).map((l) => FRIENDLY[l]),
+    failedLanes: (["meaning", "words", "topic"] as const).flatMap((lane) => {
+      const reason = failed.get(lane);
+      return reason ? [{ source: FRIENDLY[lane], reason }] : [];
+    }),
     laneDurationsMs,
     embeddingModel: VOYAGE_CONTEXT_MODEL,
   };

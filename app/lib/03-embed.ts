@@ -13,20 +13,25 @@ const EXPECTED_DIMS = 1024;
 /** A question is embedded in well under a second. Past this, go on without. */
 const TIMEOUT_MS = 6_000;
 
+/** Why there is no vector: a short code for the log and the answer, never a message. */
+export class EmbeddingError extends Error {
+  constructor(readonly code: string) {
+    super(`No embedding: ${code}`);
+    this.name = "EmbeddingError";
+  }
+}
+
 /**
- * Embeds many queries in a single Voyage call. Returns one vector per input,
- * in input order; a failed call (or a dim mismatch on an entry) yields [] for
- * the affected entries, so callers can go on without the search by meaning.
+ * Embeds many queries in a single Voyage call: one vector per input, in input
+ * order. Throws an EmbeddingError when even one is missing, so a caller goes on
+ * without the search by meaning and can say why.
  */
 export async function embedQueries(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return [];
-  const empty = texts.map(() => [] as number[]);
 
-  const key = process.env.VOYAGE_API_KEY;
-  if (!key) {
-    console.error("VOYAGE_API_KEY is not set");
-    return empty;
-  }
+  // Pasted keys often carry a stray space or line end, which a header refuses.
+  const key = (process.env.VOYAGE_API_KEY || "").trim();
+  if (!key) throw new EmbeddingError("embedding_key_missing");
 
   let res: Response;
   try {
@@ -46,13 +51,14 @@ export async function embedQueries(texts: string[]): Promise<number[][]> {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (err) {
-    console.error("Voyage embed request failed:", err);
-    return empty;
+    const name = err instanceof Error ? err.name : "unknown";
+    console.error(`Voyage embed request failed: ${name}`);
+    throw new EmbeddingError(name === "TimeoutError" ? "embedding_too_slow" : "embedding_unreachable");
   }
 
   if (!res.ok) {
-    console.error(`Voyage embed error ${res.status}: ${await res.text()}`);
-    return empty;
+    console.error(`Voyage embed error ${res.status}: ${(await res.text().catch(() => "")).slice(0, 500)}`);
+    throw new EmbeddingError(`embedding_http_${res.status}`);
   }
 
   const data = await res.json().catch(() => null);
@@ -69,10 +75,8 @@ export async function embedQueries(texts: string[]): Promise<number[][]> {
   return texts.map((_, i) => {
     const values = byIndex.get(i) ?? [];
     if (values.length !== EXPECTED_DIMS) {
-      if (values.length > 0) {
-        console.error(`Voyage dim mismatch at input ${i}: expected ${EXPECTED_DIMS}, got ${values.length}.`);
-      }
-      return [];
+      console.error(`Voyage gave ${values.length} numbers for input ${i}, not ${EXPECTED_DIMS}.`);
+      throw new EmbeddingError("embedding_wrong_shape");
     }
     return values;
   });

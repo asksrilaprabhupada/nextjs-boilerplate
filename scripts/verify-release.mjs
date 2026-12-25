@@ -50,7 +50,7 @@ for (const { q, first } of QUESTIONS) {
     `${passages.length} in full, ${body.additionalCount ?? 0} more, ${ms} ms${body.code ? `, ${body.code}` : ""}`);
   if (status !== 200) continue;
   check(`"${q}" lost no part of the search`, !body.degraded && !body.rankingUnavailable,
-    (body.degradedSources ?? []).map((s) => s.source).join(", "));
+    (body.degradedSources ?? []).map((s) => `${s.source} (${s.reason})`).join(", "));
   check(`"${q}" has only verified words`, body.droppedBlocks === 0, `${body.droppedBlocks} dropped`);
   check(`"${q}" says where each passage is from`, passages.every((p) => p.label && p.reference));
   check(`"${q}" links to Vedabase or prabhupadabooks.com`,
