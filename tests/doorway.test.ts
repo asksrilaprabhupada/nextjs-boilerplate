@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
+import { DOORWAY_ARRIVAL_SCRIPT } from "@/app/lib/29-doorway-decision";
 import { LANDSCAPE, LONG_VERSE, PHOTO_MS, PORTRAIT, SMALL_SCREEN, photosPerVerse } from "@/app/lib/37-doorway-photos";
 
 const ROOT = join(__dirname, "..");
@@ -38,6 +39,37 @@ describe("nothing moves in the doorway", () => {
   it("gives the component no movement of its own", () => {
     const door = readFileSync(join(ROOT, "app/components/cinematic/16-doorway.tsx"), "utf8");
     expect(door).not.toMatch(/translate|scale\(|transform:/);
+  });
+});
+
+describe("it is there at once", () => {
+  /** What a visitor waits for, in seconds: every delay and every fade of the arrival. */
+  const seconds = (rule: RegExp) => {
+    const value = DOOR.match(rule)?.[1] ?? "";
+    return [...value.matchAll(/(\d*\.?\d+)s\b/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+  };
+
+  it("lets the photograph and the words come in well under a second", () => {
+    for (const rule of [
+      /\.asp-ph-first \{ animation-duration: ([^;]+);/,
+      /html\[data-door-photo\] \.asp-ph-first \.asp-ph-sharp \{ opacity: 1; animation: ([^;]+);/,
+      /html\[data-door-words\] \.asp-door-copy > \* \{ opacity: 1; animation: ([^;]+);/,
+      /\.asp-door-verses\[data-first\] \.asp-v\[data-on\] \{ transition: ([^;]+);/,
+    ]) {
+      expect(seconds(rule), String(rule)).toBeGreaterThan(0);
+      expect(seconds(rule), String(rule)).toBeLessThanOrEqual(0.8);
+    }
+  });
+
+  it("asks for the photograph and the letters before the page's own scripts run", () => {
+    const asked = DOORWAY_ARRIVAL_SCRIPT;
+    expect(asked).toContain(LANDSCAPE[0].src);
+    expect(asked).toContain(PORTRAIT[0].src);
+    expect(asked).toContain("min-width:768px");
+    const layout = readFileSync(join(ROOT, "app/layout.tsx"), "utf8");
+    expect(layout.indexOf("__html: DOORWAY_ARRIVAL_SCRIPT")).toBeGreaterThan(layout.indexOf("__html: DOORWAY_DECISION_SCRIPT"));
+    // Sanskrit letters stand on the page of a verse only; nobody else waits for them.
+    expect(layout).not.toContain("noto-serif-devanagari");
   });
 });
 

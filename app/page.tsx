@@ -2,7 +2,7 @@
  * page.tsx — Home Page
  *
  * The cinematic redesign's home: the doorway (one full-screen photograph that
- * changes every 7 seconds, "Ask / Śrīla Prabhupāda", one rotating verse; tap
+ * changes every five seconds, "Ask / Śrīla Prabhupāda", one rotating verse; tap
  * anywhere to continue), then Ask — the light hero with the search box and ten
  * example questions, the library and its numbers, the previous ācāryas by the
  * river, and the three trust cards.

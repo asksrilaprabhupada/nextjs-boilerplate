@@ -51,6 +51,27 @@ test("his whole head stands above the words, in every photograph on every screen
   }
 });
 
+test("the photograph and the name do not wait for the page's own scripts", async ({ page }) => {
+  // As on a slow phone, only for ever: none of the page's scripts arrives.
+  await page.route("**/_next/static/chunks/*.js", (route) => route.abort());
+  for (const [width, src] of [[412, PORTRAIT[0].src], [1536, LANDSCAPE[0].src]] as const) {
+    const asked: string[] = [];
+    const listen = (request: { url(): string }) => asked.push(new URL(request.url()).pathname);
+    page.on("request", listen);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator(".asp-ph-sharp:visible")).toHaveCSS("opacity", "1");
+    await expect(page.locator(".asp-door-copy > div", { has: page.locator(".asp-door-title") })).toHaveCSS("opacity", "1");
+    // Only the photograph this screen shows, not the other set's.
+    expect(asked).toContain(src);
+    expect(asked).not.toContain(width < 768 ? LANDSCAPE[0].src : PORTRAIT[0].src);
+    page.off("request", listen);
+  }
+  // Whoever comes from inside the website meets no doorway, and loads none of it.
+  await page.goto("/?entrance=0");
+  expect(await page.evaluate(() => document.documentElement.dataset.doorPhoto)).toBeUndefined();
+});
+
 const SCREENS = [
   { name: "phone", size: { width: 412, height: 839 } },
   { name: "laptop", size: { width: 1536, height: 730 } },

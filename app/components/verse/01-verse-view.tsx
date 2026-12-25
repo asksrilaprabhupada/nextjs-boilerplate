@@ -17,6 +17,7 @@
 import { useRef, useState, type ReactNode, type TouchEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import localFont from "next/font/local";
 import SiteHeader from "../cinematic/11-site-header";
 import SiteFooter from "../cinematic/12-site-footer";
 import { CloseButton, PopUp } from "../cinematic/22-pop-up";
@@ -24,6 +25,15 @@ import HeaderSearch from "../cinematic/29-header-search";
 import CitationBar, { citeFor, type CitablePassage } from "../results/04-citation-bar";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
 import { verseNumberOf, type VerseData } from "@/app/lib/30-verse";
+
+/** The Sanskrit script. Only this page shows it, so only this page fetches it. */
+const fontDeva = localFont({
+  src: "../../fonts/noto-serif-devanagari.woff2",
+  weight: "400 600",
+  variable: "--font-deva",
+  display: "swap",
+  adjustFontFallback: "Times New Roman",
+});
 
 const REF_RE = /\[?\b(BG|Bg|SB|CC|Cc|NOI|ISO|BS|Bs)\.?\s+((?:Ādi|Adi|Madhya|Antya|\d+)[.\s])?(\d+)[.\s](\d+(?:[–-]\d+)?)\]?/g;
 
@@ -123,7 +133,7 @@ export default function VerseView({ verse, acharyas }: { verse: VerseData; achar
   };
 
   return (
-    <div className="asp-page" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div className={`asp-page ${fontDeva.variable}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <section className="asp-dark" aria-label="The verse">
         <div aria-hidden="true" className="asp-layer asp-answer-hero-base" />
         <div aria-hidden="true" className="asp-answer-glow-gold asp-drift" />

@@ -580,7 +580,9 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   container-type: size;
   animation: asp-melt 1.6s cubic-bezier(0.4, 0, 0.3, 1) both;
 }
-.asp-ph-first { animation-duration: 2.6s; }
+/* Whoever arrives does not wait: the first one is there almost at once, out of
+   focus, and becomes sharp as soon as its file is here (app/lib/29-doorway-decision.ts). */
+.asp-ph-first { animation-duration: 0.5s; }
 .asp-ph-back,
 .asp-ph-img,
 .asp-ph-grade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
@@ -618,9 +620,8 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   .asp-ph-fit { top: 0; left: 0; width: 100%; height: 100%; -webkit-mask-image: none; mask-image: none; }
   .asp-ph-img { background-size: cover; background-position: 50% 25%; }
 }
-.asp-ph-sharp { opacity: 0; }
-.asp-ph[data-sharp] .asp-ph-sharp { opacity: 1; }
-.asp-ph-first[data-sharp] .asp-ph-sharp { animation: asp-melt 2.2s cubic-bezier(0.4, 0, 0.3, 1) 0.3s both; }
+.asp-ph-first .asp-ph-sharp { opacity: 0; }
+html[data-door-photo] .asp-ph-first .asp-ph-sharp { opacity: 1; animation: asp-melt 0.7s ease-out both; }
 .asp-ph-grade { mix-blend-mode: soft-light; }
 /* The first photo loads at once — but only the one this screen width shows. */
 @media (min-width: 768px) {
@@ -659,8 +660,8 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 }
 /* The words come when their fonts are here, so they never shift on the screen. */
 .asp-door-copy > * { opacity: 0; }
-.asp-door-copy[data-ready] > * { opacity: 1; transition: opacity 1.8s ease 0.2s; }
-.asp-door-copy[data-ready] > .asp-door-verses { transition-delay: 0.9s; }
+html[data-door-words] .asp-door-copy > * { opacity: 1; animation: asp-melt 0.7s ease-out both; }
+html[data-door-words] .asp-door-copy > .asp-door-verses { animation-delay: 0.25s; }
 /* A soft light of the ground behind the name, where it still meets the photograph. */
 .asp-door-light { position: relative; width: 0; height: 0; }
 .asp-door-light span {
@@ -733,6 +734,8 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 /* A verse goes first, then the next one comes, in the same place. */
 .asp-v { grid-area: 1 / 1; align-self: end; opacity: 0; transition: opacity 1s ease; }
 .asp-v[data-on] { opacity: 1; transition: opacity 1.6s ease 1.1s; }
+/* The first one has none before it to wait for. */
+.asp-door-verses[data-first] .asp-v[data-on] { transition: opacity 0.6s ease-out; }
 /* The longest verses would push the name up over his face here (LONG_VERSE and
    SMALL_SCREEN in app/lib/37-doorway-photos.ts). */
 @media (max-width: 767px), (max-height: 700px) {
@@ -1646,8 +1649,6 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
   .asp-medal-glint,
   .asp-scrollcue-line { display: none !important; }
   /* The doorway rests on its first photograph. */
-  .asp-ph,
-  .asp-ph[data-sharp] .asp-ph-sharp { opacity: 1 !important; }
   .asp-door-title::after { display: none; }
   .asp-rise { opacity: 1 !important; transform: none !important; }
   .asp-ch { opacity: 1 !important; transform: none !important; }
