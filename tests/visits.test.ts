@@ -62,14 +62,19 @@ afterEach(() => {
 });
 
 describe("whether anything may be kept", () => {
-  it("of an ordinary visitor: yes", () => {
-    expect(mayKeep(browser())).toBe(true);
+  it.each([
+    ["an ordinary visitor", {}],
+    ["a browser that says do not track, because nobody is followed here", { dnt: "1" }],
+    ["a browser with global privacy control", { "sec-gpc": "1" }],
+    ["the owner, signed in to /review", { cookie: "asp-review=token" }],
+    ["an old browser that does not say where it asks from", { "sec-fetch-site": "" }],
+  ])("keeps: %s", (_who, headers) => {
+    expect(mayKeep(browser(headers))).toBe(true);
   });
 
   it.each([
     ["switched off on /privacy", { cookie: "x=1; asp-private=1" }],
-    ["do not track", { dnt: "1" }],
-    ["global privacy control", { "sec-gpc": "1" }],
+    ["switched off by the owner too", { cookie: "asp-review=token; asp-private=1" }],
     ["another website", { "sec-fetch-site": "cross-site" }],
     ["a robot", { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)" }],
     ["a script", { "user-agent": "node" }],
@@ -78,10 +83,6 @@ describe("whether anything may be kept", () => {
     expect(mayKeep(browser(headers))).toBe(false);
   });
 
-  it("keeps the owner's own questions even when the browser says do not track, but not after switching it off", () => {
-    expect(mayKeep(browser({ dnt: "1", cookie: "asp-review=token" }))).toBe(true);
-    expect(mayKeep(browser({ cookie: "asp-review=token; asp-private=1" }))).toBe(false);
-  });
 });
 
 describe("the question and its exact answers", () => {
@@ -140,7 +141,7 @@ describe("the question and its exact answers", () => {
     const kept = server(LIBRARY);
     await search(`?q=${"a".repeat(2001)}`);
     await search("?warm=1");
-    await (await search("?q=soul&stream=1", browser({ dnt: "1" }))).text();
+    await (await search("?q=soul&stream=1", browser({ cookie: "asp-private=1" }))).text();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(kept).toEqual([]);
   });

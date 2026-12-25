@@ -62,8 +62,9 @@ export default function Privacy() {
         </p>
 
         <h2>Your choice</h2>
-        <p>If your browser says “do not track”, nothing is saved. You can also switch it off here:</p>
+        <p>If you do not want your questions to be saved, press this button. Your visits are not counted then either.</p>
         <PrivacyChoice />
+        <p>The “do not track” setting of a browser does not do this by itself, because nothing here follows you.</p>
         <p>
           You may ask us what is saved, and ask us to delete it. As we do not know who asked a question, please tell us the question and the day.
         </p>

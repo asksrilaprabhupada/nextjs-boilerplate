@@ -14,12 +14,13 @@
  * no address, no country, no device and no mark of a visitor, and nothing ties
  * two questions together. A visit is one more in the number of the day.
  *
- * Not kept at all: whoever switched it off on /privacy, whoever's browser says
- * "do not track me", and robots.
+ * Not kept at all: whoever switched it off on /privacy, robots and scripts. The
+ * owner wants every other question kept, so "do not track" and "global privacy
+ * control" change nothing: nobody is followed here, and /privacy says so.
  */
 import { after } from "next/server";
 import { librarySettings } from "@/app/lib/01-library-door";
-import { PRIVATE_COOKIE, REVIEW_COOKIE } from "@/app/lib/41-tell";
+import { PRIVATE_COOKIE } from "@/app/lib/41-tell";
 
 export interface KeptTopic {
   name: string;
@@ -55,9 +56,7 @@ export function mayKeep(headers: Headers): boolean {
   const site = headers.get("sec-fetch-site");
   if (!browser || ROBOTS.test(browser) || (site && site !== "same-origin")) return false;
   const cookies = (headers.get("cookie") ?? "").split(/;\s*/).map((pair) => pair.split("=")[0]);
-  if (cookies.includes(PRIVATE_COOKIE)) return false;
-  // The owner's own questions are kept in any case: signing in to /review asks for it.
-  return cookies.includes(REVIEW_COOKIE) || (headers.get("sec-gpc") !== "1" && headers.get("dnt") !== "1");
+  return !cookies.includes(PRIVATE_COOKIE);
 }
 
 const SAVE_TIMEOUT_MS = 6_000;
