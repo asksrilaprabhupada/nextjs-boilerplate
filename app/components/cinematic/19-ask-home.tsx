@@ -290,7 +290,7 @@ export default function AskHome() {
                 </svg>
                 Example questions
               </button>
-              <p className="asp-keeps">Questions and answers are saved without your name. <Link href="/privacy" prefetch={false}>Privacy</Link></p>
+              <p className="asp-keeps">We save questions and answers, never who asked, to develop this website further. <Link href="/privacy" prefetch={false}>Read more</Link></p>
             </div>
           </div>
 

@@ -7,7 +7,7 @@
  */
 import { expect, test } from "@playwright/test";
 import { LANDSCAPE, PORTRAIT } from "../../app/lib/37-doorway-photos";
-import { SCREENS as DEVICES } from "./fixtures/screens";
+import { resize, SCREENS as DEVICES } from "./fixtures/screens";
 
 test("his whole head stands above the words, in every photograph on every screen", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -15,7 +15,7 @@ test("his whole head stands above the words, in every photograph on every screen
   await expect(page.getByRole("dialog", { name: "Ask Śrīla Prabhupāda" })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   for (const { name, width, height } of DEVICES) {
-    await page.setViewportSize({ width, height });
+    await resize(page, width, height);
     const photos = (width >= 768 ? LANDSCAPE : PORTRAIT).map(({ src, shape, head }) => ({ src, shape, head }));
     const places = await page.evaluate((list) => {
       const frame = [...document.querySelectorAll<HTMLElement>(".asp-ph")].find((e) => e.offsetWidth > 0)!;
