@@ -36,6 +36,9 @@ const forFinding = (text: string): string => {
 };
 const isLetter = (sign: string | undefined): boolean => !!sign && /[\p{L}\p{M}\p{N}]/u.test(sign);
 
+/** "And why do we ring the bell?" joins two questions; in a list the question begins after it. */
+const JOINING_WORDS = /^(?:(?:and|also|und)[\s,]+)+(?=\S)/iu;
+
 /** The completed question, unless it became another text. */
 function acceptCompleted(words: string, completed: string): string {
   const text = plain(completed);
@@ -63,7 +66,7 @@ export function acceptParts(message: string, picked: readonly MessagePart[]): Me
     const end = at + words.length + (/^\s?[?!]+/.exec(text.slice(at + words.length))?.[0].length ?? 0);
     left += `${text.slice(from, at)} `;
     from = end;
-    const own = text.slice(at, end);
+    const own = text.slice(at, end).replace(JOINING_WORDS, "");
     parts.push({ words: own, question: acceptCompleted(own, part.question) });
   }
   left += text.slice(from);

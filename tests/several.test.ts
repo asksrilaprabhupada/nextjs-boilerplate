@@ -37,6 +37,13 @@ describe("where the questions stand", () => {
     expect(acceptParts(MESSAGE, picked)).toEqual([]);
   });
 
+  it("begins a question after the word that joined it to the one before", () => {
+    const parts = acceptParts("Why is Krishna blue and why the bell? Also, and which books? Android phones?", [
+      pick("Why is Krishna blue"), pick("and why the bell?"), pick("Also, and which books?"), pick("Android phones?"),
+    ]);
+    expect(parts.map((part) => part.words)).toEqual(["Why is Krishna blue", "why the bell?", "which books?", "Android phones?"]);
+  });
+
   it("does not mind other quotation marks, and searches the words when the completed question became another text", () => {
     const parts = acceptParts("What’s maya? Who is Rādhārāṇī?", [
       pick("What's maya?", "x".repeat(400)), pick("Who is Rādhārāṇī?", "Rā"),

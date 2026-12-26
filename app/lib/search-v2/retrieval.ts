@@ -2,7 +2,7 @@
  * retrieval.ts — The searches, all at once.
  *
  *   by meaning   the question's vector against every piece's vector
- *   by words     the question as typed; the library knows ~174,000 spellings
+ *   by words     the question as typed; the library knows ~169,000 spellings
  *   by topic     the tags the language model picked from the library's list
  *
  * The visitor's own words start immediately. The language model's reading of the

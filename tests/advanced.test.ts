@@ -123,6 +123,10 @@ describe("the address of an Advanced page", () => {
     expect(sameChoice(readFilterChoice(params), choice)).toBe(true);
     expect(isFiltered(choice)).toBe(true);
     expect(`${advancedParams("mind")}`).toBe("q=mind");
+
+    const second = new URL(buildAdvancedHref("mind? soul?", choice, { part: 2 }), "https://site.example").searchParams;
+    expect(second.get("part")).toBe("2");
+    expect(sameChoice(readFilterChoice(second), choice)).toBe(true);
   });
 
   it("reads only ids, each once, and never an endless list", () => {

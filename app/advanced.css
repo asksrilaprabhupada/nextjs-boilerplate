@@ -6,6 +6,7 @@
    3  the four filters and their drop-down panel
    4  the ācārya cards
    5  the answer page: All, Books, Talks, Letters, and the way to Advanced
+   6  a message with several questions: the list, and the one that is open
 
    Colours: the page below the band uses the site's own values (--asp-paper,
    --asp-card, --asp-ink …), light by day and dark in Warm Evening; Advanced has
@@ -515,3 +516,117 @@ html[data-still] .asp-answer-head .asp-rise { animation: none; }
   .asp-advcard-link { margin-top: 18px; display: flex; }
 }
 
+/* ═════════════════════════ 6 · SEVERAL QUESTIONS IN ONE MESSAGE ═════════════════════════ */
+
+/* The message is only repeated above its list, so it stays small and the list
+   stands on the first screen. */
+.asp-answer-head .asp-answer-q.asp-qs-message { max-width: 44ch; font-size: 34px; line-height: 1.24; letter-spacing: -0.01em; }
+
+.asp-qs {
+  padding: 34px 40px 18px;
+  border-radius: 24px;
+  border: 1px solid transparent;
+  background: linear-gradient(var(--asp-card), var(--asp-card)) padding-box,
+    linear-gradient(135deg, rgba(201, 162, 75, 0.75), var(--asp-line) 45%, rgba(107, 87, 201, 0.55)) border-box;
+  box-shadow: 0 20px 60px rgba(43, 37, 25, 0.12);
+}
+.asp-qs h2 { margin: 0; font-family: var(--asp-serif); font-weight: 600; font-size: 28px; line-height: 1.25; letter-spacing: -0.01em; color: var(--asp-ink-strong); }
+.asp-qs h2 span { font-weight: 500; font-style: italic; color: var(--asp-muted); }
+.asp-qs ol,
+.asp-qs ul { margin: 18px 0 0; padding: 0; list-style: none; }
+.asp-qs li { margin: 0; border-top: 1px solid var(--asp-line); }
+.asp-qs li button,
+.asp-qs li a {
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 12px 14px 4px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-family: var(--asp-sans);
+  text-align: left;
+  text-decoration: none;
+  color: var(--asp-ink-strong);
+  cursor: pointer;
+  transition: background 160ms;
+}
+.asp-qs li button:hover,
+.asp-qs li a:hover { background: color-mix(in srgb, var(--asp-violet-tint) 60%, var(--asp-card)); }
+.asp-qs li svg { flex: none; color: var(--asp-violet-strong); }
+.asp-qs-n {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f7e7b8, #d9b76a 55%, #b0883a);
+  box-shadow: inset 0 0 0 1px rgba(138, 90, 11, 0.35);
+  font-family: var(--asp-serif);
+  font-weight: 600;
+  font-size: 18px;
+  color: #4d3505;
+}
+.asp-qs-words { flex: 1 1 auto; min-width: 0; font-family: var(--asp-serif); font-size: 24px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.asp-qs-words small { display: block; margin-top: 3px; font-family: var(--asp-sans); font-size: 13.5px; font-weight: 400; color: var(--asp-muted); }
+.asp-qs-later { margin: 18px 0 0; padding-top: 18px; border-top: 1px solid var(--asp-line); font-size: 14.5px; color: var(--asp-muted); }
+.asp-qs ul { margin-top: 10px; }
+.asp-qs ul a { min-height: 56px; padding-left: 4px; }
+.asp-qs ul .asp-qs-words { font-size: 20px; }
+.asp-qs-one { margin: 0; border-top: 1px solid var(--asp-line); font-size: 14px; }
+.asp-qs-one a { display: inline-flex; align-items: center; min-height: 52px; color: var(--asp-muted); text-decoration-color: var(--asp-line-firm); text-underline-offset: 4px; }
+.asp-qs-one a:hover { color: var(--asp-violet-strong); }
+.asp-page:has(.asp-qs) .asp-credits { margin-top: 40px; }
+
+/* The open question is its own button: a press closes it again. */
+.asp-qs-open {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  overflow-wrap: inherit;
+  cursor: pointer;
+}
+.asp-qs-back {
+  min-height: 46px;
+  padding: 0 22px 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 9999px;
+  border: 1px solid var(--asp-scene-line);
+  background: var(--asp-scene-fill);
+  font-family: var(--asp-sans);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--asp-scene-lilac);
+  cursor: pointer;
+}
+.asp-answer-head .asp-qs-back { margin-top: 24px; }
+.asp-answer-head .asp-qs-back.asp-rise { animation-delay: 160ms; }
+.asp-qs-back:hover { border-color: currentColor; }
+.asp-qs-after { padding-top: 40px; text-align: center; }
+
+@media (max-width: 767px) {
+  .asp-answer-head .asp-answer-q.asp-qs-message { font-size: 23px; line-height: 1.25; }
+  .asp-qs { padding: 22px 16px 8px; border-radius: 20px; }
+  .asp-qs h2 { padding: 0 4px; font-size: 23px; }
+  .asp-qs ol { margin-top: 12px; }
+  .asp-qs li button,
+  .asp-qs li a { min-height: 62px; padding: 11px 2px 11px 4px; gap: 13px; }
+  .asp-qs-n { width: 30px; height: 30px; font-size: 16px; }
+  .asp-qs-words { font-size: 20px; }
+  .asp-qs-words small { font-size: 13px; }
+  .asp-qs-later { padding: 14px 4px 0; }
+  .asp-qs-one a { padding: 0 4px; }
+  .asp-answer-head .asp-qs-back { margin-top: 14px; }
+  .asp-qs-after { padding-top: 24px; }
+  .asp-qs-after .asp-qs-back { width: 100%; justify-content: center; min-height: 50px; }
+}

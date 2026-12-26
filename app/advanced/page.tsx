@@ -30,6 +30,7 @@ export default async function Advanced({
   const params = new URLSearchParams(
     FILTER_GROUPS.flatMap((group) => [given[group] ?? []].flat().map((id): [string, string] => [group, id])),
   );
+  const one = given.one === "1";
   // A new question is a new page; a changed filter is not.
-  return <AdvancedPage key={q} q={q} initialChoice={readFilterChoice(params)} />;
+  return <AdvancedPage key={`${q} ${one}`} q={q} one={one} initialChoice={readFilterChoice(params)} />;
 }

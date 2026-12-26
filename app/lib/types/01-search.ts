@@ -131,6 +131,9 @@ export interface SeveralAnswers<T> {
   later: string[];
 }
 
+/** Whether a message was answered question by question. */
+export const holdsSeveral = <T extends object>(answer: T | SeveralAnswers<T>): answer is SeveralAnswers<T> => "several" in answer;
+
 export type FriendlySearchLane =
   | "Search by meaning"
   | "Search by words"
