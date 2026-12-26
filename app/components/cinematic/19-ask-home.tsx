@@ -328,9 +328,8 @@ export default function AskHome() {
       {examples && <ExampleQuestions onPick={pickExample} onClose={() => setExamples(false)} />}
       {speaking && (
         <VoiceWindow
-          state={voice.state}
+          voice={voice}
           words={heard}
-          recorded={voice.recorded}
           onFinish={voice.press}
           onAgain={speak}
           onClose={closeVoice}

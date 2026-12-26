@@ -563,12 +563,13 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-@keyframes asp-bar { 0%, 100% { transform: scale(1, 0.22); } 50% { transform: none; } }
+/* --voice (0 to 1) is written by app/hooks/01-use-voice-question.ts: flat bars mean that no sound comes in. */
 .asp-bars { height: 60px; display: flex; align-items: center; justify-content: center; gap: 5px; transition: opacity 300ms; }
 .asp-bars[data-on="false"] { opacity: 0; }
-.asp-bars > span { width: 3px; border-radius: 3px; background: #a58cf0; animation: asp-bar 1.3s ease-in-out infinite; }
+.asp-bars > span { width: 3px; border-radius: 3px; background: #a58cf0; transform: scale(1, calc(0.1 + 0.9 * var(--voice, 0) * var(--follows, 1))); transition: transform 110ms linear; }
 .asp-bars > span[data-gold] { background: #d9b76a; }
-.asp-mw-do { margin-top: 26px; min-height: 54px; }
+.asp-mw-do { margin-top: 26px; min-height: 54px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.asp-mw-play { min-height: 54px; padding: 0 30px; border: 1.5px solid var(--ask-frame); border-radius: 9999px; background: transparent; color: var(--asp-scene-ink); font-family: var(--asp-sans); font-size: 17px; font-weight: 500; cursor: pointer; }
 .asp-gold-btn {
   display: inline-flex;
   align-items: center;
@@ -934,7 +935,7 @@
   .asp-mw { padding: 22px 20px max(28px, env(safe-area-inset-bottom)); }
   .asp-mw .asp-pop-close { right: 14px; top: 14px; }
   .asp-mw-words { font-size: 34px; }
-  .asp-mw-do .asp-gold-btn { width: 100%; }
+  .asp-mw-do > button { width: 100%; }
 
   .asp-lib { padding-top: 52px; padding-bottom: 44px; }
   .asp-kicker { letter-spacing: 0.24em; }
@@ -1010,6 +1011,23 @@
   .asp-under { flex-direction: row; justify-content: center; flex-wrap: wrap; margin-top: 8px; gap: 4px 18px; }
 }
 
+/* Low screens: "I have finished" is the button everything waits for, so it is
+   seen without scrolling, on a phone held sideways too. */
+@media (max-height: 660px) {
+  .asp-mw { padding-top: 20px; padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .asp-mw-mic { width: 84px; height: 84px; margin-top: 16px; }
+  .asp-mw-say { margin-top: 26px; }
+  .asp-mw-words { margin-top: 6px; min-height: 60px; font-size: 32px; }
+  .asp-bars { height: 44px; }
+  .asp-mw-do { margin-top: 14px; }
+  .asp-mw-note { margin-top: 10px; }
+}
+@media (max-height: 460px) {
+  .asp-mw-mic { display: none; }
+  .asp-mw-say { margin-top: 6px; padding: 0 44px; }
+  .asp-mw-words { min-height: 40px; }
+}
+
 /* ───────────────────────── nothing moves under reduced motion ─────────────────────────
    redesign.css stills everything inside .asp-page; these are the pieces that
    would otherwise rest in the wrong place. */
@@ -1017,7 +1035,6 @@
 @media (prefers-reduced-motion: reduce) {
   .asp-pop::backdrop { animation: none !important; }
   .asp-ring { opacity: 0.4; }
-  .asp-bars > span { transform: scale(1, 0.6); }
   .asp-up,
   .asp-say,
   .asp-ac > svg { opacity: 1 !important; transform: none !important; }
