@@ -1,48 +1,40 @@
 /**
- * 05-use-dig-deeper.ts — Dig Deeper as a screen of its own, over an answer
+ * 05-use-dig-deeper.ts — Dig Deeper as a window over an answer
  *
- * It stands at #dig-deeper of the same page, so the phone's Back (or a swipe)
- * returns to the answer, to the very place where the reader was. Used by Śrīla
- * Prabhupāda's answer and by the ācāryas' page.
+ * The page below stays where it is, so closing the window leaves the reader at
+ * the very place where they were. It stands at #dig-deeper of the same page: the
+ * phone's Back (or a swipe) closes it and does not leave the answer, and a reload
+ * shows it again. Used by Śrīla Prabhupāda's answer and by the ācāryas' page.
  */
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { NO_SHELF_CHOICE, type ShelfChoice } from "@/app/lib/48-shelf-filters";
+import type { ShelfChoice } from "@/app/lib/48-shelf-filters";
+import type { DigSide, DigStart } from "@/app/lib/50-one-shelf";
 
 const DIG_HASH = "#dig-deeper";
 const here = () => `${window.location.pathname}${window.location.search}`;
 
-export interface DigDeeperScreen {
-  open: boolean;
+export interface DigDeeperWindow {
+  /** Whose passages it shows; null while it is closed. */
+  side: DigSide | null;
   /** What is ticked when it opens. */
-  choice: ShelfChoice;
-  show: (choice?: ShelfChoice) => void;
+  choice?: ShelfChoice;
+  show: (start: DigStart) => void;
+  turn: (side: DigSide) => void;
   close: () => void;
 }
 
-export function useDigDeeper(): DigDeeperScreen {
-  const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<ShelfChoice>(NO_SHELF_CHOICE);
-  const place = useRef(0);
+/** @param own the side of this page: a reload opens the window there */
+export function useDigDeeper(own: DigSide): DigDeeperWindow {
+  const [start, setStart] = useState<DigStart | null>(null);
   const pushed = useRef(false);
-  const wasOpen = useRef(true);
-
-  const goBackToPlace = () => {
-    const y = place.current;
-    requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }));
-  };
 
   useEffect(() => {
     const sync = () => {
-      const isOpen = window.location.hash === DIG_HASH;
-      setOpen(isOpen);
-      // Any other step back on this page is not ours (06-use-open-question).
-      if (!isOpen && wasOpen.current) {
-        pushed.current = false;
-        goBackToPlace();
-      }
-      wasOpen.current = isOpen;
+      const open = window.location.hash === DIG_HASH;
+      if (!open) pushed.current = false;
+      setStart((now) => (open ? now ?? { side: own } : null));
     };
     sync();
     window.addEventListener("popstate", sync);
@@ -51,33 +43,27 @@ export function useDigDeeper(): DigDeeperScreen {
       window.removeEventListener("popstate", sync);
       window.removeEventListener("hashchange", sync);
     };
-  }, []);
+  }, [own]);
 
-  const show = useCallback((ticked: ShelfChoice = NO_SHELF_CHOICE) => {
-    place.current = window.scrollY;
-    setChoice(ticked);
+  const show = useCallback((next: DigStart) => {
     if (window.location.hash !== DIG_HASH) {
       window.history.pushState(window.history.state, "", `${here()}${DIG_HASH}`);
       pushed.current = true;
     }
-    wasOpen.current = true;
-    setOpen(true);
-    window.scrollTo({ top: 0, behavior: "instant" });
+    setStart(next);
   }, []);
+
+  const turn = useCallback((side: DigSide) => setStart((now) => now && { ...now, side }), []);
 
   const close = useCallback(() => {
-    if (window.location.hash === DIG_HASH && pushed.current) {
-      // We added this step to the history, so one step back is the answer.
-      pushed.current = false;
-      window.history.back();
-      return;
-    }
-    // Arrived straight on #dig-deeper (a reload): take it out of the address in place.
-    if (window.location.hash === DIG_HASH) window.history.replaceState(window.history.state, "", here());
-    wasOpen.current = false;
-    setOpen(false);
-    goBackToPlace();
+    setStart(null);
+    if (window.location.hash !== DIG_HASH) return;
+    // We added this step to the history, so one step back is the answer. Arrived
+    // straight here (a reload): take it out of the address in place.
+    if (pushed.current) window.history.back();
+    else window.history.replaceState(window.history.state, "", here());
+    pushed.current = false;
   }, []);
 
-  return { open, choice, show, close };
+  return { side: start?.side ?? null, choice: start?.choice, show, turn, close };
 }

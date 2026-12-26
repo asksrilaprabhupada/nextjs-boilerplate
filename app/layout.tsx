@@ -15,6 +15,7 @@ import "./globals.css";
 import "./redesign.css";
 import "./ask-home.css";
 import "./advanced.css";
+import "./dig-deeper.css";
 import "./reading.css";
 import "./verse.css";
 

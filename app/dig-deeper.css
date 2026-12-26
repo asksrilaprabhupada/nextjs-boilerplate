@@ -1,0 +1,335 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   dig-deeper.css — The one large window with every passage of a search
+   (components/results/03-dig-deeper.tsx and 09-shelf-filters.tsx)
+
+   1  the window, its title and its bar: whose words, and the filters
+   2  the panel of one filter
+   3  the passages: the same cards as on the page, headed by who speaks
+
+   It looks the same over both pages, so it brings its own light: his gold on the
+   left, the ācāryas' lavender on the right. Only transform and opacity move, and
+   under reduced motion nothing does (redesign.css). Phone below 768 px.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.asp-pop.asp-dw {
+  --dw-ground: #fcfaf5;
+  --dw-gold: rgba(250, 222, 150, 0.62);
+  --dw-lilac: rgba(214, 203, 252, 0.72);
+  --dw-line: rgba(160, 118, 31, 0.35);
+  --dw-switch: rgba(120, 96, 50, 0.09);
+  width: calc(100% - 80px);
+  max-width: 1160px;
+  height: calc(100% - 72px);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--dw-line);
+  border-radius: 30px;
+  background:
+    radial-gradient(ellipse 620px 260px at 20% 0, var(--dw-gold), transparent 72%),
+    radial-gradient(ellipse 620px 280px at 82% 0, var(--dw-lilac), transparent 72%),
+    var(--dw-ground);
+  box-shadow: 0 40px 120px rgba(58, 46, 24, 0.42);
+  color: var(--asp-ink-strong);
+}
+.asp-dw[open] { display: flex; flex-direction: column; }
+.asp-dw::backdrop { background: rgba(58, 46, 62, 0.36); }
+/* By day over the ācāryas' lilac page too: the site's own paper. */
+:root:not(.dark) .asp-pop.asp-dw {
+  --asp-paper: #fcfaf5;
+  --asp-card: var(--surface-raised);
+  --asp-well: var(--surface-sunken);
+  --asp-line: var(--border-hair);
+  --asp-line-firm: var(--border-firm);
+  --adv-lit: #ece8f9;
+  --adv-lit-edge: #8f7be0;
+  --adv-lit-ink: #51409a;
+  --adv-tick: #6b57c9;
+  --adv-tick-ink: #ffffff;
+  --adv-show: #51409a;
+  --adv-show-ink: #ffffff;
+}
+.dark .asp-pop.asp-dw {
+  --dw-ground: #1a1510;
+  --dw-gold: rgba(217, 183, 106, 0.2);
+  --dw-lilac: rgba(139, 110, 224, 0.24);
+  --dw-line: rgba(217, 183, 106, 0.34);
+  --dw-switch: rgba(255, 248, 232, 0.08);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7);
+}
+.dark .asp-dw::backdrop { background: rgba(8, 6, 4, 0.66); }
+
+/* ───────────────────────── 1 · title and bar ───────────────────────── */
+
+.asp-dw-top { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 18px 22px 0 34px; }
+.asp-dw-title { min-width: 0; padding-top: 4px; display: flex; align-items: baseline; gap: 22px; }
+.asp-dw-kicker { flex: none; margin: 0; font-size: 12.5px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: var(--asp-scene-gold); }
+.asp-dw h2 {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--asp-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 1.14;
+  color: var(--asp-ink-strong);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.asp-dw .asp-dw-top .asp-pop-close { background: var(--asp-card); border-color: var(--asp-line-firm); color: var(--asp-ink-strong); }
+.asp-dw .asp-dw-top .asp-pop-close:hover { border-color: var(--asp-gold); }
+
+.asp-dw-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 30px 14px 32px;
+  border-bottom: 1px solid var(--dw-line);
+}
+.asp-dw-sides { display: flex; padding: 3px; border-radius: 9999px; background: var(--dw-switch); }
+.asp-dw-sides button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 17px 0 9px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  font-family: var(--asp-serif);
+  font-weight: 600;
+  font-size: 19px;
+  color: var(--asp-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.asp-dw-sides button:hover { color: var(--asp-ink-strong); }
+.asp-dw-sides button[aria-pressed="true"] { background: var(--asp-card); color: var(--asp-ink-strong); box-shadow: 0 2px 8px rgba(43, 37, 25, 0.13); }
+.dark .asp-dw-sides button[aria-pressed="true"] { background: rgba(255, 248, 232, 0.14); }
+.asp-dw-sidefaces { display: flex; }
+.asp-dw-sidefaces .asp-dw-face { width: 32px; height: 32px; padding: 2px; }
+.asp-dw-sidefaces .asp-dw-face + .asp-dw-face { margin-left: -11px; }
+.asp-dw-sides button:not([aria-pressed="true"]) .asp-dw-sidefaces { opacity: 0.78; }
+
+.asp-dw-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.asp-dw-filters .asp-fb { padding: 0 15px; }
+/* The other filters stay within reach while the panel of one is open. */
+.asp-dw-filters .asp-fb[aria-expanded="true"],
+.asp-dw-away ~ .asp-dw-filters .asp-fb { position: relative; z-index: 3; }
+.asp-dw-ticked {
+  min-width: 21px;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  background: var(--adv-tick);
+  color: var(--adv-tick-ink);
+  font-size: 12.5px;
+  line-height: 17px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────────────────────── 2 · the panel of one filter ───────────────────────── */
+
+.asp-dw-away { position: absolute; z-index: 2; inset: 0; }
+.asp-dw-panel {
+  --wide: 380px;
+  position: absolute;
+  z-index: 4;
+  top: var(--at-top, 0);
+  /* Under its button, but never out of the window. */
+  left: clamp(14px, var(--at-left, 0px), calc(100% - var(--wide) - 26px));
+  width: var(--wide);
+  max-height: min(520px, calc(100% - var(--at-top, 0px) - 18px));
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  border: 1px solid var(--asp-line-firm);
+  border-radius: 20px;
+  background: var(--asp-card);
+  box-shadow: 0 30px 80px rgba(20, 16, 10, 0.28);
+  animation: asp-drop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.asp-dw-panel .asp-find { flex: none; }
+.asp-dw-options { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.asp-dw-panel button:focus-visible { outline-offset: -3px; }
+.asp-dw-panel .asp-drop-foot { flex: none; }
+.asp-dw-panel .asp-drop-clear:disabled { opacity: 0.42; cursor: default; }
+.asp-opts { margin: 0; padding: 0; list-style: none; }
+.asp-opts .asp-opts { margin-left: 21px; padding-left: 4px; border-left: 1px solid var(--asp-line); }
+.asp-opt { display: flex; align-items: stretch; }
+.asp-opt .asp-fr { flex: 1 1 auto; min-width: 0; }
+.asp-fr[aria-checked="mixed"] .asp-fr-box { border-color: var(--adv-tick); color: var(--asp-ink-strong); }
+.asp-opt-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.asp-opt-count { font-size: 13px; color: var(--asp-muted); font-variant-numeric: tabular-nums; }
+.asp-opt-in { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+/* One without an inside keeps its number in line with the others. */
+.asp-opts[data-inside] > li > .asp-opt > .asp-fr:only-child { padding-right: 56px; }
+.asp-opt-in:hover { background: color-mix(in srgb, var(--asp-violet) 10%, transparent); }
+.asp-opt-in svg { color: var(--asp-muted); transition: transform 200ms; }
+.asp-opt-in[aria-expanded="true"] svg { transform: rotate(180deg); }
+.asp-pills { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; padding: 2px; }
+.asp-pills button {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--asp-line-firm);
+  border-radius: 12px;
+  background: transparent;
+  font-family: var(--asp-sans);
+  font-size: 15px;
+  color: var(--asp-ink);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.asp-pills button span { margin-left: 3px; font-size: 12.5px; color: var(--asp-muted); }
+.asp-pills button[aria-checked="true"] { border-color: var(--adv-lit-edge); background: var(--adv-lit); color: var(--adv-lit-ink); font-weight: 600; }
+.asp-pills button:disabled { opacity: 0.42; cursor: default; }
+
+/* ───────────────────────── 3 · the passages ───────────────────────── */
+
+.asp-dw-list { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(160, 118, 31, 0.45) transparent; }
+.asp-dw-list:focus { outline: none; }
+.asp-dw-list:focus-visible { outline: 2px solid var(--asp-scene-focus); outline-offset: -3px; }
+.asp-dw-col { max-width: 880px; margin: 0 auto; padding: 16px 24px 44px; }
+.asp-dw-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.asp-dw-count { margin: 0; font-family: var(--asp-serif); font-weight: 600; font-size: 25px; line-height: 1.15; font-variant-numeric: lining-nums; color: var(--asp-ink-strong); }
+.asp-order { flex: none; display: inline-flex; padding: 3px; border-radius: 9999px; background: var(--dw-switch); }
+.asp-order button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  font-family: var(--asp-sans);
+  font-size: 13.5px;
+  color: var(--asp-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.asp-order button[aria-pressed="true"] { background: var(--asp-card); box-shadow: 0 2px 8px rgba(43, 37, 25, 0.1); font-weight: 600; color: var(--asp-ink-strong); }
+.dark .asp-order button[aria-pressed="true"] { background: rgba(255, 248, 232, 0.14); }
+.asp-chosen { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.asp-chosen li { max-width: 100%; }
+.asp-chosen button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px solid var(--adv-lit-edge);
+  border-radius: 22px;
+  background: var(--adv-lit);
+  font-family: var(--asp-sans);
+  font-size: 14.5px;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--adv-lit-ink);
+  cursor: pointer;
+}
+.asp-chosen button span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.asp-chosen button.asp-chosen-clear { padding: 0 8px; border-color: transparent; background: transparent; color: var(--asp-violet-strong); text-decoration: underline; text-underline-offset: 4px; }
+.asp-dw-note { margin: 14px 0 0; padding: 12px 18px; border: 1px solid var(--asp-line); border-radius: 14px; background: var(--asp-card); font-size: 15px; line-height: 1.5; color: var(--asp-ink); }
+.asp-dw-note button { min-height: 44px; margin: -11px 0; padding: 0 6px; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--asp-violet-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.asp-dw-none { margin: 48px 0; text-align: center; font-family: var(--asp-serif); font-size: 23px; color: var(--asp-muted); }
+.asp-dw-group { margin: 34px 0 0; font-family: var(--asp-serif); font-style: italic; font-weight: 500; font-size: 29px; line-height: 1.2; color: var(--asp-ink-strong); }
+.asp-dw-group span { margin-left: 8px; font-family: var(--asp-sans); font-style: normal; font-size: 14px; color: var(--asp-muted); }
+
+/* One look for both sides. A card that is out of sight costs the browser nothing. */
+.asp-dw-cards { margin: 0; padding: 0; list-style: none; }
+.asp-dw-cards > li { margin-top: 16px; content-visibility: auto; contain-intrinsic-size: auto 420px; }
+.asp-dw .asp-passage,
+.asp-dw .asp-acard { margin: 0; padding: 28px 34px 26px; border: 1px solid var(--asp-line); border-radius: 22px; background: var(--asp-card); }
+.asp-dw .asp-acard-head { align-items: center; gap: 15px; }
+.asp-dw .asp-acard-head > div { min-width: 0; }
+.asp-dw .asp-acard-head h3 { margin: 0; font-family: var(--asp-serif); font-weight: 600; font-size: 25px; line-height: 1.15; color: var(--asp-ink-strong); }
+.asp-dw .asp-acard-place { margin-top: 3px; }
+.asp-dw .asp-body,
+.asp-dw .asp-acard-words { font-size: 22px; font-weight: 500; line-height: 1.48; }
+.asp-dw-face {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  padding: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #fbeec6 0%, #d9b76a 38%, #8a6a2a 68%, #e8cf8f 100%);
+  font-family: var(--asp-serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 25px;
+  line-height: 1;
+  color: #4d3505;
+}
+.asp-dw-face[data-theirs] { background: linear-gradient(140deg, #efeafd 0%, #b9a8f0 40%, #6b57c9 74%, #d9cffb 100%); color: #51409a; }
+.asp-dw-face img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #f6ead0; }
+/* Without a picture: the first letter on a light ground inside the same ring. */
+.asp-dw-face[data-letter] { background: radial-gradient(circle, #fffaf0 0 62%, transparent 64%), linear-gradient(140deg, #fbeec6 0%, #d9b76a 38%, #8a6a2a 68%, #e8cf8f 100%); }
+.asp-dw-face[data-theirs][data-letter] { background: radial-gradient(circle, #f6f2ff 0 62%, transparent 64%), linear-gradient(140deg, #efeafd 0%, #b9a8f0 40%, #6b57c9 74%, #d9cffb 100%); }
+.asp-dw-foot { margin: 30px 4px 0; font-size: 14.5px; line-height: 1.6; color: var(--asp-muted); }
+.asp-dw-foot + .asp-dw-foot { margin-top: 12px; }
+
+/* Whose words, and the filters below them. */
+@media (max-width: 1060px) {
+  .asp-pop.asp-dw { width: calc(100% - 40px); height: calc(100% - 48px); }
+}
+/* A low screen keeps its height for the passages. */
+@media (min-width: 768px) and (max-height: 680px) {
+  .asp-pop.asp-dw { height: calc(100% - 36px); }
+  .asp-dw-top { padding-top: 12px; }
+  .asp-dw h2 { font-size: 27px; -webkit-line-clamp: 1; }
+  .asp-dw-bar { padding-top: 6px; padding-bottom: 10px; }
+}
+
+@media (max-width: 767px) {
+  .asp-pop.asp-dw {
+    width: 100%;
+    height: calc(100% - 22px);
+    border-radius: 26px 26px 0 0;
+    border-bottom: 0;
+  }
+  .asp-dw-top { gap: 12px; padding: 13px 13px 0 19px; }
+  .asp-dw-title { display: block; padding-top: 0; }
+  .asp-dw-kicker { font-size: 11px; letter-spacing: 0.24em; }
+  .asp-dw h2 { margin-top: 2px; font-size: 23px; line-height: 1.16; }
+  .asp-dw-bar { gap: 8px; padding: 10px 13px 11px; }
+  .asp-dw-sides { width: 100%; }
+  .asp-dw-sides button { flex: 1 1 auto; justify-content: center; padding: 0 6px; font-size: 16px; }
+  .asp-dw-sidefaces { display: none; }
+  .asp-dw-filters { width: 100%; flex-wrap: nowrap; gap: 6px; }
+  .asp-dw-filters .asp-fb { flex: 1 1 auto; gap: 5px; padding: 0 8px; font-size: 14.5px; }
+  .asp-dw-filters .asp-fb svg { width: 12px; height: 12px; }
+  .asp-dw-ticked { min-width: 18px; padding: 1px 5px; }
+  .asp-dw-panel { left: 13px; right: 13px; width: auto; max-height: calc(100% - var(--at-top, 0px) - max(14px, env(safe-area-inset-bottom))); }
+
+  .asp-dw-col { padding: 11px 13px max(30px, env(safe-area-inset-bottom)); }
+  .asp-dw-count { font-size: 21px; }
+  .asp-order button { padding: 0 12px; }
+  .asp-chosen { margin-top: 10px; }
+  .asp-dw-cards > li { margin-top: 12px; }
+  .asp-dw .asp-passage,
+  .asp-dw .asp-acard { padding: 19px 17px 17px; border-radius: 18px; }
+  .asp-dw .asp-acard-head { gap: 12px; }
+  .asp-dw .asp-acard-head h3 { font-size: 21px; }
+  .asp-dw .asp-body,
+  .asp-dw .asp-acard-words { margin-top: 14px; font-size: 20px; }
+  .asp-dw-face { width: 44px; height: 44px; font-size: 21px; }
+  .asp-dw-group { margin-top: 26px; font-size: 25px; }
+}
+@media (max-width: 379px) {
+  .asp-dw-filters .asp-fb svg { display: none; }
+  .asp-dw-sides button { font-size: 15px; }
+  .asp-order button { padding: 0 9px; }
+}
+@media (max-width: 349px) {
+  .asp-dw-sides button { padding: 0 3px; font-size: 14.5px; }
+  .asp-dw-filters { gap: 5px; }
+  .asp-dw-filters .asp-fb { padding: 0 6px; font-size: 13.5px; }
+}

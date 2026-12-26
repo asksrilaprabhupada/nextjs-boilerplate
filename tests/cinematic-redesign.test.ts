@@ -19,7 +19,7 @@ import { DOORWAY_DECISION_SCRIPT } from "@/app/lib/29-doorway-decision";
 
 const ROOT = process.cwd();
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
-const CSS = ["redesign", "ask-home", "advanced", "verse"].map((name) => read(`app/${name}.css`)).join("\n");
+const CSS = ["redesign", "ask-home", "advanced", "dig-deeper", "verse"].map((name) => read(`app/${name}.css`)).join("\n");
 
 /** Every live source file of the redesign (the retained earlier generation excluded). */
 const LIVE_FILES = [
@@ -45,12 +45,12 @@ const LIVE_FILES = [
   "app/components/cinematic/28-count-up.tsx",
   "app/components/cinematic/29-header-search.tsx",
   "app/components/results/01-narrative-response.tsx",
-  "app/components/results/03-cinematic-dig-deeper.tsx",
+  "app/components/results/03-dig-deeper.tsx",
   "app/components/results/04-citation-bar.tsx",
   "app/components/results/05-search-failure.tsx",
   "app/components/results/06-acharya-card.tsx",
   "app/components/results/09-shelf-filters.tsx",
-  "app/components/results/10-acharya-dig-deeper.tsx",
+  "app/components/results/13-passage-card.tsx",
   "app/components/verse/01-verse-view.tsx",
   "app/components/verse/02-verse-acharyas.tsx",
   "app/components/visits/02-privacy-choice.tsx",

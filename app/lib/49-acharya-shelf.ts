@@ -14,7 +14,7 @@ const numbersOf = (p: AdvancedPassage): number[] =>
   (p.number ?? "").split(".").map((part) => parseInt(part, 10)).filter(Number.isFinite);
 
 /** The scripture a passage belongs to, and where in it. */
-function placeIn(p: AdvancedPassage, scripture: string, name: string): Path {
+export function placeIn(p: AdvancedPassage, scripture: string, name: string): Path {
   const parts = numbersOf(p);
   if (scripture === "sb" && parts.length === 3) return [name, `Canto ${parts[0]}`, `Chapter ${parts[1]}`];
   if (scripture === "bg" && parts.length === 2) return [name, `Chapter ${parts[0]}`];
@@ -71,7 +71,6 @@ export function acharyaSide(filters: AdvancedFilters): AcharyaShelfSide {
         id: "kind", name: "Kind", order: (a, b) => kinds.at(a.fit?.kind) - kinds.at(b.fit?.kind),
         of: (p) => (p.fit ? [[kinds.name(p.fit.kind)]] : []),
       },
-      { id: "translator", name: "Translator", of: (p) => (p.translator ? [[p.translator]] : []) },
     ],
   };
 }

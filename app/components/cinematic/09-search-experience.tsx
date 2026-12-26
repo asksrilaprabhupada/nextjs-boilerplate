@@ -6,7 +6,8 @@
  * events, then shows the Answer (cinematic redesign: dark band with "You
  * asked" and the devotee's own question, the two faces that lead to the ācāryas,
  * then the passages from components/results/01-narrative-response). Dig Deeper
- * opens as its own screen from the answer's card (05-use-dig-deeper). A message
+ * opens as a window over the answer (05-use-dig-deeper), with the ācāryas'
+ * passages too, which the same search brought (07-use-other-side). A message
  * with several questions shows their list first, and one answer at a time
  * (11-question-list, 06-use-open-question). How a
  * question is asked once, for this page and for Advanced, and how the answer is
@@ -25,16 +26,18 @@ import BooksTab, { PictureCredits } from "./18-books-tab";
 import HeaderSearch from "./29-header-search";
 import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-narrative-response";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
-import HisDigDeeper from "../results/03-cinematic-dig-deeper";
+import DigDeeper from "../results/03-dig-deeper";
 import SearchFailure from "../results/05-search-failure";
 import { BackToQuestions, OpenQuestionHead, QuestionList } from "../results/11-question-list";
 import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
 import { useDigDeeper } from "@/app/hooks/05-use-dig-deeper";
 import { useOpenQuestion } from "@/app/hooks/06-use-open-question";
+import { shelfState, useOtherSide } from "@/app/hooks/07-use-other-side";
 import { answerSearchParams, buildSearchHref, type QuestionPlace } from "@/app/lib/22-search-navigation";
-import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
+import { advancedSearchParams, buildAdvancedHref } from "@/app/lib/33-advanced-address";
 import { askQuestion, partParams } from "@/app/lib/38-answer-store";
 import { holdsSeveral, type SearchResults, type SeveralAnswers } from "@/app/lib/types/01-search";
+import type { AdvancedResults } from "@/app/lib/types/02-advanced";
 
 type Answer = SearchResults | SeveralAnswers<SearchResults>;
 
@@ -48,12 +51,15 @@ export default function SearchExperience({ q, one }: { q: string; one: boolean }
   const question = useOpenQuestion();
   const open = list?.several[question.part - 1];
   // The answer of the open question came with the whole message and is known under its own name.
-  const { phase, failureKind, stage, answer, searchingAgain, again } =
-    useAnswerStream<Answer>(open ? partParams(params, open.question) : params);
+  const own = useAnswerStream<Answer>(open ? partParams(params, open.question) : params);
+  const { phase, failureKind, stage, answer, searchingAgain, again } = own;
   const results = answer && !holdsSeveral(answer) ? answer : null;
   const asked = open?.words ?? q;
   const place: QuestionPlace = open ? { part: question.part } : { one };
-  const dig = useDigDeeper();
+  const dig = useDigDeeper("prabhupada");
+  const theirs = useOtherSide<AdvancedResults>(
+    advancedSearchParams(q, undefined, { one }), open?.question, dig.side === "all" || dig.side === "acharyas",
+  );
   const [views, setViews] = useState<Record<string, AnswerView>>({});
 
   const onSearch = useCallback(
@@ -81,10 +87,6 @@ export default function SearchExperience({ q, one }: { q: string; one: boolean }
       <h1 className={`asp-answer-q asp-rise${list ? " asp-qs-message" : ""}`} style={{ animationDelay: "100ms" }}>{q}</h1>
     </>
   );
-
-  if (showAnswer && results && dig.open) {
-    return <HisDigDeeper key={results.query} q={asked} results={results} initialChoice={dig.choice} onBack={dig.close} />;
-  }
 
   return (
     <div className="asp-page search-experience">
@@ -152,6 +154,7 @@ export default function SearchExperience({ q, one }: { q: string; one: boolean }
               view={views[asked] ?? FIRST_VIEW}
               onView={(view) => setViews((all) => ({ ...all, [asked]: view }))}
               onSearch={onSearch}
+              theirs={theirs.answer?.passages.length}
               onOpenDigDeeper={dig.show}
             />
           ) : list && (
@@ -171,6 +174,10 @@ export default function SearchExperience({ q, one }: { q: string; one: boolean }
 
           <SiteFooter />
         </>
+      )}
+
+      {showAnswer && results && dig.side && (
+        <DigDeeper q={asked} side={dig.side} onSide={dig.turn} choice={dig.choice} his={shelfState(own, results)} theirs={theirs} onClose={dig.close} />
       )}
     </div>
   );

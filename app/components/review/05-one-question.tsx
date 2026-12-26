@@ -4,16 +4,18 @@
  * The answer is printed from the stored data by the same components that showed
  * it to the visitor, passage by passage in the same order. Below each passage one
  * press says "does not fit"; the bar at the bottom holds Good, Partly, Wrong and a
- * note, and leads to the next question. Everything is stored at once.
+ * note, and leads to the next question. Everything is stored at once. Dig Deeper
+ * shows the stored passages of both sides, as the visitor could see them.
  */
 "use client";
 
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-narrative-response";
-import HisDigDeeper from "../results/03-cinematic-dig-deeper";
+import DigDeeper from "../results/03-dig-deeper";
 import AcharyaCard from "../results/06-acharya-card";
 import { useReview } from "@/app/hooks/04-use-review";
-import type { ShelfChoice } from "@/app/lib/48-shelf-filters";
+import type { ShelfState } from "@/app/hooks/07-use-other-side";
+import type { DigStart } from "@/app/lib/50-one-shelf";
 import {
   askReview, MARKS, ReviewError, seconds, TROUBLE_WORDS, when,
   type Judged, type OneQuestion, type ReviewShelf, type ReviewTrouble,
@@ -46,7 +48,7 @@ class StoredAnswer extends Component<{ passages: object[]; children: ReactNode }
 const storedJudgement = (kept: Judged | undefined): Judged =>
   ({ mark: kept?.mark ?? null, note: kept?.note ?? null, unfit: kept?.unfit ?? null });
 
-/** Stores the judgement of one answer. What is shown (`judged`) stands above, so it outlives a look at Dig Deeper. */
+/** Stores the judgement of one answer. What is shown (`judged`) stands above, so it outlives a look at the other shelf. */
 function useJudgement(id: string, shelf: ReviewShelf, judged: Judged, onJudged: (next: Judged) => void, onKept: () => void) {
   const [state, setState] = useState<"" | "saving" | "saved" | ReviewTrouble>("");
   const timer = useRef<number | undefined>(undefined);
@@ -85,12 +87,15 @@ function useJudgement(id: string, shelf: ReviewShelf, judged: Judged, onJudged: 
   };
 }
 
+/** One side for Dig Deeper. A side that was not kept says that it is missing. */
+const stored = <T,>(answer: T | undefined): ShelfState<T> => ({ answer: answer ?? null, state: answer ? "there" : "failed" });
+
 function Answer({ one, shelf, judged, onJudged, onDig, view, onView, onKept, onNext }: {
   one: OneQuestion;
   shelf: ReviewShelf;
   judged: Judged;
   onJudged: (next: Judged) => void;
-  onDig: (choice?: ShelfChoice) => void;
+  onDig: (start: DigStart) => void;
   view: AnswerView;
   onView: (view: AnswerView) => void;
   onKept: () => void;
@@ -122,7 +127,7 @@ function Answer({ one, shelf, judged, onJudged, onDig, view, onView, onKept, onN
         )}
         {shelf === "prabhupada" && his && (
           <StoredAnswer passages={his.passages}>
-            <NarrativeResponse results={his} view={view} onView={onView} onSearch={() => undefined} onOpenDigDeeper={onDig} under={under} />
+            <NarrativeResponse results={his} view={view} onView={onView} onSearch={() => undefined} theirs={theirs?.passages.length} onOpenDigDeeper={onDig} under={under} />
           </StoredAnswer>
         )}
         {shelf === "acharyas" && theirs && (
@@ -174,10 +179,9 @@ export default function OneQuestionView({ id, onBack, onKept, onNext, onTrouble 
   const [picked, setPicked] = useState<ReviewShelf | null>(null);
   /** What was judged since the question was opened. */
   const [judgements, setJudgements] = useState<Partial<Record<ReviewShelf, Judged>>>({});
-  const [dig, setDig] = useState<{ choice?: ShelfChoice } | null>(null);
+  const [dig, setDig] = useState<DigStart | null>(null);
   const [view, setView] = useState<AnswerView>(FIRST_VIEW);
   const heading = useRef<HTMLHeadingElement>(null);
-  const place = useRef(0);
 
   useEffect(() => { if (trouble) onTrouble(trouble); }, [trouble, onTrouble]);
   useEffect(() => { if (one) heading.current?.focus({ preventScroll: true }); }, [one]);
@@ -188,17 +192,6 @@ export default function OneQuestionView({ id, onBack, onKept, onNext, onTrouble 
         <button type="button" className="rv-back" onClick={onBack}>← All questions</button>
         <p className="rv-empty" role="status">{trouble ? "" : "Opening…"}</p>
       </div>
-    );
-  }
-
-  const his = one.exact.prabhupada;
-  if (dig && his) {
-    return (
-      <HisDigDeeper q={one.words} results={his} initialChoice={dig.choice}
-        onBack={() => {
-          setDig(null);
-          requestAnimationFrame(() => window.scrollTo({ top: place.current, behavior: "instant" }));
-        }} />
     );
   }
 
@@ -236,14 +229,14 @@ export default function OneQuestionView({ id, onBack, onKept, onNext, onTrouble 
         onJudged={(next) => setJudgements((all) => ({ ...all, [shelf]: next }))}
         view={view}
         onView={setView}
-        onDig={(choice) => {
-          place.current = window.scrollY;
-          setDig({ choice });
-          window.scrollTo({ top: 0, behavior: "instant" });
-        }}
+        onDig={setDig}
         onKept={onKept}
         onNext={onNext}
       />
+      {dig && (
+        <DigDeeper q={one.words} side={dig.side} onSide={(side) => setDig({ ...dig, side })} choice={dig.choice}
+          his={stored(one.exact.prabhupada)} theirs={stored(one.exact.acharyas)} onClose={() => setDig(null)} />
+      )}
     </>
   );
 }

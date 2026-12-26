@@ -12,6 +12,11 @@ const NO_SHELF: Pick<PassageIdentity, "bookId" | "book" | "division" | "chapter"
 const shelf = (bookId: string, book: string, division: string | null, chapter: string | null) =>
   ({ bookId, book, division, chapter });
 
+/** Words alone: no verse, no purport, no word about their setting. */
+const PLAIN = {
+  sanskrit: null, transliteration: null, synonyms: null, purport: null, purportLabel: null, contextNotice: null, alsoAppearsIn: 0,
+} as const;
+
 export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
   query: RESPONSIVE_TEST_QUERY,
   passages: [
@@ -88,7 +93,8 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
       url: null,
       label: `Morning Walk · Śrīla Prabhupāda · ${LONG_TOKEN}`,
       provenanceNote: "",
-      snippet: `[Morning-walk responsive fixture containing ${LONG_TOKEN}.]`,
+      ...PLAIN,
+      text: `[Morning-walk responsive fixture containing ${LONG_TOKEN}.]`,
       talk: "Morning walk",
       speaker: "Śrīla Prabhupāda",
       speakerUnidentified: false,
@@ -104,7 +110,8 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
       url: null,
       label: "Room Conversation · Mixed speakers",
       provenanceNote: "Speaker not identified — part of a recorded conversation",
-      snippet: "[Room-conversation responsive fixture.]",
+      ...PLAIN,
+      text: "[Room-conversation responsive fixture.]",
       talk: "Conversation",
       speaker: "Śrīla Prabhupāda · Guest",
       speakerUnidentified: true,
@@ -120,7 +127,8 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
       url: "https://vedabase.io/en/library/sb/7/8/9/",
       label: "Śrīmad-Bhāgavatam 7.8.9 · Translation",
       provenanceNote: "",
-      snippet: "[Skandha and chapter responsive fixture.]",
+      ...PLAIN,
+      text: "[Skandha and chapter responsive fixture.]",
       speaker: null,
       recipient: null,
       date: null,
@@ -134,7 +142,8 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
       url: "https://vedabase.io/en/library/cc/madhya/9/265/",
       label: "Śrī Caitanya-caritāmṛta Madhya 9.265 · Purport",
       provenanceNote: "",
-      snippet: "[Division and chapter responsive fixture.]",
+      ...PLAIN,
+      text: "[Division and chapter responsive fixture.]",
       speaker: null,
       recipient: null,
       date: null,
@@ -148,7 +157,8 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
       url: "https://vedabase.io/en/library/nod/",
       label: "Nectar of Devotion · Additional fixture",
       provenanceNote: "",
-      snippet: "[Second additional responsive fixture.]",
+      ...PLAIN,
+      text: "[Second additional responsive fixture.]",
       speaker: null,
       recipient: null,
       date: null,
@@ -162,7 +172,8 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
       url: null,
       label: "Letter · Rūpānuga · 1972",
       provenanceNote: "",
-      snippet: "[Dated letter responsive fixture.]",
+      ...PLAIN,
+      text: "[Dated letter responsive fixture.]",
       speaker: null,
       recipient: "Rūpānuga",
       date: "1972-03-15",

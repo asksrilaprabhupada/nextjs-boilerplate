@@ -108,6 +108,8 @@ export function toCards(passages: VerifiedPassage[]): AdvancedPassage[] {
       url,
       opens: url ? (url === piece.book_link ? "book" : "words") : null,
       fit: fitOf(piece),
+      score: candidate.rerankScore,
+      ...(found.some((p) => p.candidate.pinned) ? { named: true } : {}),
     };
   });
 }

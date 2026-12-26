@@ -3,8 +3,9 @@
  *
  * Works on what the server sent with each passage: its kind, its book, canto or
  * līlā and chapter as the library itself holds them, its date, place and receiver.
- * Only "Lectures on" reads something: the title of a lecture, which begins with
- * the book it explains. How filters work together is in 48-shelf-filters.ts.
+ * Only the subject of a lecture is read: its title begins with the book it
+ * explains. How filters work together is in 48-shelf-filters.ts, and both sides in
+ * one list in 50-one-shelf.ts.
  *
  * There is no filter for the speaker and none for a topic, as the owner decided.
  */
@@ -84,7 +85,7 @@ const KINDS = [
   "Lectures", "Conversations", "Morning walks", "Interviews", "Press conferences",
 ];
 
-function kindOf(p: PassageIdentity): Path {
+export function kindOf(p: PassageIdentity): Path {
   const source = SOURCE_NAME[sourceOf(p.type)];
   switch (p.type) {
     case "verse": return [source, KINDS[0]];
@@ -109,27 +110,40 @@ const LECTURED_ON: readonly (readonly [begins: RegExp, book: string])[] = [
 ];
 const OTHER_SUBJECTS = "Other subjects";
 
-function lectureOn(p: PassageIdentity): Path[] {
-  if (p.type !== "lecture" || p.talk !== "Lecture") return [];
+/** The book a lecture explains; null for every other talk and passage. */
+export function lectureOn(p: PassageIdentity): string | null {
+  if (p.type !== "lecture" || p.talk !== "Lecture") return null;
   const title = (p.reference ?? "").trim();
-  return [[LECTURED_ON.find(([begins]) => begins.test(title))?.[1] ?? OTHER_SUBJECTS]];
+  return LECTURED_ON.find(([begins]) => begins.test(title))?.[1] ?? null;
 }
 const lectureRank = (p: PassageIdentity): number => {
-  const at = LECTURED_ON.findIndex(([, book]) => book === lectureOn(p)[0]?.[0]);
+  const at = LECTURED_ON.findIndex(([, book]) => book === lectureOn(p));
   return at === -1 ? LECTURED_ON.length : at;
+};
+
+/** The kind, and inside it what a lecture is on, or to whom a letter was written. */
+function sortOf(p: PassageIdentity): Path {
+  const kind = kindOf(p);
+  if (p.type === "lecture" && p.talk === "Lecture") return [...kind, lectureOn(p) ?? OTHER_SUBJECTS];
+  return p.type === "letter" && p.recipient?.trim() ? [...kind, p.recipient.trim()] : kind;
+}
+const sortName = (path: Path): string => {
+  if (path.length === 3) return `Lectures on: ${path[2]}`;
+  return path[0] === SOURCE_NAME.letter && path[1] ? `Letters to ${path[1]}` : path[path.length - 1];
 };
 
 const yearOf = (p: PassageIdentity): string | null => p.date?.match(/^\d{4}/)?.[0] ?? null;
 const only = (name: string | null | undefined): Path[] => (name?.trim() ? [[name.trim()]] : []);
 
 export const HIS_FACETS: readonly Facet<PassageIdentity>[] = [
-  { id: "kind", name: "Kind", of: (p) => [kindOf(p)], order: (a, b) => kindRank(a) - kindRank(b), chip: (path) => path[path.length - 1] },
+  {
+    id: "kind", name: "Kind", of: (p) => [sortOf(p)], chip: sortName,
+    order: (a, b) => kindRank(a) - kindRank(b) || lectureRank(a) - lectureRank(b) || (a.recipient ?? "").localeCompare(b.recipient ?? "", "en"),
+  },
   {
     id: "book", name: "Book", find: "Find a book", order: inBookOrder,
     of: (p) => (p.book ? [[p.book, p.division, p.chapter].filter((x): x is string => Boolean(x))] : []),
   },
-  { id: "about", name: "Lectures on", of: lectureOn, order: (a, b) => lectureRank(a) - lectureRank(b), chip: ([book]) => `Lectures on: ${book}` },
   { id: "year", name: "Year", look: "pills", of: (p) => only(yearOf(p)), order: (a, b) => dateRank(a.date) - dateRank(b.date) },
   { id: "place", name: "Place", find: "Find a place", of: (p) => only(p.location) },
-  { id: "to", name: "Letters to", find: "Find a name", of: (p) => only(p.recipient), chip: ([name]) => `Letters to ${name}` },
 ];

@@ -48,7 +48,7 @@ export interface PassageIdentity {
   location: string | null;
 }
 
-/** One passage shown in full. */
+/** One passage, with all of its words. */
 export interface SearchPassage extends PassageIdentity {
   /** The stored words, checked against their source. */
   text: string;
@@ -65,21 +65,16 @@ export interface SearchPassage extends PassageIdentity {
   rerankScore: number | null;
   /** How many other places carry this same text. */
   alsoAppearsIn: number;
-}
-
-/** One line of Dig Deeper: found by this search, shown as a citation. */
-export interface AdditionalSearchPassage extends PassageIdentity {
-  /** One line, never cut mid-sentence (see search-v2/snippet.ts). */
-  snippet: string;
-  rerankScore: number | null;
+  /** The visitor named this verse, so it stands first whatever its score. */
+  named?: true;
 }
 
 export interface SearchResults {
   query: string;
-  /** Shown in full, in the reranker's order. The page never re-sorts it. */
+  /** The best ones, in the reranker's order. The answer page never re-sorts them. */
   passages: SearchPassage[];
-  /** Every other passage this search found, as citations with snippets. */
-  additional: AdditionalSearchPassage[];
+  /** Every other passage this search found, as whole as the first ones, in the same order. They wait in Dig Deeper. */
+  additional: SearchPassage[];
   additionalCount: number;
   /** Set only when the list had to be shortened to fit the response limit. */
   additionalTruncated?: boolean;

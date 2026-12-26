@@ -15,7 +15,6 @@
  * and picks tags from a fixed list; the reranker orders passages. The words come
  * from the library, read twice and compared (verify.ts).
  */
-import { extractQueryTerms } from "@/app/lib/10-passage-fold";
 import { commentaryPlaces, sourceKey } from "@/app/lib/search-v2/acharyas";
 import { geminiQueryPlannerModel, SEARCH_CONFIG, searchPipelineVersion } from "@/app/lib/search-v2/config";
 import { dedupeCandidates } from "@/app/lib/search-v2/dedup";
@@ -25,14 +24,12 @@ import { candidateFrom, type Candidate } from "@/app/lib/search-v2/passage";
 import { verseAddressesIn, type VerseAddress } from "@/app/lib/search-v2/reference";
 import {
   rerankUnified,
-  type RankedCandidate,
   type RerankInput,
   type RerankOutcome,
 } from "@/app/lib/search-v2/rerank";
 import { retrieve } from "@/app/lib/search-v2/retrieval";
 import { DegradationLog, type DegradedStage, type RpcCapableClient, type RpcContext } from "@/app/lib/search-v2/rpc";
 import { selectEverything, selectPassages } from "@/app/lib/search-v2/select";
-import { makeSnippet } from "@/app/lib/search-v2/snippet";
 import { understandQuestion, type UnderstandInput, type Understanding } from "@/app/lib/search-v2/understand";
 import { readAndVerify, type VerifiedPassage } from "@/app/lib/search-v2/verify";
 import { reportOf } from "@/app/lib/search-v2/report";
@@ -101,17 +98,11 @@ export interface SearchTelemetry {
   totalDurationMs: number;
 }
 
-export interface AdditionalPassage {
-  candidate: RankedCandidate;
-  /** Never cut mid-sentence — see snippet.ts. */
-  snippet: string;
-}
-
 export interface PipelineOutput {
   /** Shown in full, in the reranker's order. */
   passages: VerifiedPassage[];
   /** Everything else that was found, in the same order. */
-  additional: AdditionalPassage[];
+  additional: VerifiedPassage[];
   telemetry: SearchTelemetry;
   report: SearchReport;
 }
@@ -230,22 +221,21 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
     degraded.record("reranking", "cohere", { code: rerank.degradedReason });
   }
 
-  // ── choose, then read once more and compare ──
+  // ── choose, then read once more and compare: what waits in Dig Deeper is shown in full too ──
   onStage?.("selecting", { found: deduped.candidates.length });
   const selection = (shelf === "prabhupada" ? selectPassages : selectEverything)(rerank.ranked);
-  onStage?.("verifying", { kept: selection.main.length });
-  const checked = await timed("verifying", () => readAndVerify(db, selection.main, requestId));
+  const chosen = [...selection.main, ...selection.additional];
+  onStage?.("verifying", { kept: chosen.length });
+  const checked = await timed("verifying", () => readAndVerify(db, chosen, requestId));
   // One passage fewer is the check doing its work, not a part of the search that failed: it is counted
   // (droppedBlocks), and searching again would not bring it back. No passage left at all is a failure.
   if (checked.dropped.length > 0 && checked.verified.length === 0) {
     degraded.record("verifying", "library", { code: `dropped_${checked.dropped.length}` });
   }
 
-  const terms = extractQueryTerms(query);
-  const additional = selection.additional.map((candidate) => ({
-    candidate,
-    snippet: makeSnippet(candidate.piece.body, 220, terms),
-  }));
+  const first = new Set(selection.main);
+  const passages = checked.verified.filter((p) => first.has(p.candidate));
+  const additional = checked.verified.filter((p) => !first.has(p.candidate));
 
   onStage?.("organizing", { kept: checked.verified.length });
   const degradedStages = degraded.list();
@@ -269,7 +259,7 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
     junkDropped: candidates.length - readable.length,
     duplicatesCollapsed: deduped.stats.exactCollapsed + deduped.stats.containedCollapsed,
     reranked: rerank.reranked,
-    main: checked.verified.length,
+    main: passages.length,
     additional: additional.length,
     shownInside: selection.shownInside,
     unlabellable: selection.unlabellable,
@@ -289,5 +279,5 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
   };
   console.info(JSON.stringify({ level: "info", event: "search.complete", ...telemetry }));
 
-  return { passages: checked.verified, additional, telemetry, report: reportOf(telemetry) };
+  return { passages, additional, telemetry, report: reportOf(telemetry) };
 }
