@@ -322,6 +322,44 @@ test("a press on the faces changes the light, and nothing in the head moves", as
   expect(await page.evaluate(() => [...(window as unknown as { places: Set<string> }).places])).toHaveLength(1);
 });
 
+for (const [device, size] of [["phone", PHONE], ["computer", COMPUTER]] as const) {
+  test(`${device}: once the faces are scrolled away, a bubble leads to the other side and back`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const asked = await answerBoth(page, { theirs: LONG_ADVANCED_RESULT });
+    await page.goto(`/search?${QUESTION}`);
+    const bubble = page.locator(".asp-bubble");
+    const faces = page.getByRole("navigation", { name: "Whose words are shown" });
+    for (const [other, address] of [["Previous ācāryas", /\/advanced\?q=/], ["Śrīla Prabhupāda", /\/search\?q=/]] as const) {
+      await expect(page.getByRole("article").first()).toBeVisible();
+      // While the faces are there, nothing is there twice.
+      await expect(faces).toBeInViewport();
+      await expect(bubble).toBeHidden();
+
+      // At the very end it lies on none of the last links.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(bubble).toBeInViewport({ ratio: 1 });
+      await expect(bubble).toHaveText(other);
+      expect(await page.locator(".asp-foot-link").evaluateAll((links) => links.every((link) => {
+        const { left, top, width, height } = link.getBoundingClientRect();
+        return link.contains(document.elementFromPoint(left + width - 2, top + height / 2));
+      }))).toBe(true);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+
+      await page.evaluate(() => window.scrollTo(0, 700));
+      await expect(bubble).toBeVisible();
+      // The head far above is no part of the fade, or it would flash up over the words.
+      expect(await page.locator(".asp-dark").first().evaluate((head) => getComputedStyle(head).viewTransitionName)).toBe("none");
+      await bubble.click();
+      await expect(page).toHaveURL(address);
+      await expect(faces.locator("[aria-current=page]")).toHaveText(other);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await page.waitForFunction(() => document.getAnimations()
+        .every((a) => !(a.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition")));
+    }
+    expect(searches(asked)).toEqual(["both"]);
+  });
+}
+
 for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [844, 390], [1024, 768], [1440, 900]]) {
   test(`${width} px: the faces and the Advanced page fit the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height });

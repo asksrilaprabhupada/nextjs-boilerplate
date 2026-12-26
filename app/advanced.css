@@ -147,6 +147,48 @@ a.asp-who-side .asp-who-name::after { display: none; }
   .asp-who-side[aria-current]::before { top: 33px; width: 300px; height: 220px; margin: -110px 0 0 -150px; }
 }
 
+/* The bubble: the way to the other side while the faces are scrolled away. */
+.asp-bubble {
+  position: fixed;
+  z-index: 7;
+  right: calc(28px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 22px 8px 8px;
+  border: 1px solid var(--asp-line-firm);
+  border-radius: 9999px;
+  background: var(--asp-card);
+  box-shadow: 0 10px 30px var(--asp-scene-shadow);
+  color: var(--asp-ink);
+  text-decoration: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 300ms ease, visibility 0s linear 300ms;
+}
+.asp-bubble[data-shown] { opacity: 1; visibility: visible; transition: opacity 300ms ease; }
+.asp-bubble-faces { display: flex; }
+.asp-bubble .asp-face { width: 56px; height: 56px; padding: 2px; box-shadow: none; }
+.asp-bubble .asp-face + .asp-face { margin-left: -20px; }
+.asp-bubble-name { font-family: var(--asp-serif); font-weight: 600; font-size: 21px; line-height: 1.15; white-space: nowrap; }
+/* At the end of the page it stands below the last links, not on them. */
+.asp-page:has(> .asp-bubble) .asp-foot { padding-bottom: 116px; }
+@media (max-width: 767px) {
+  .asp-bubble {
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 11px 7px;
+    border-radius: 24px;
+  }
+  .asp-bubble .asp-face { width: 38px; height: 38px; }
+  .asp-bubble .asp-face + .asp-face { margin-left: -13px; }
+  .asp-bubble-name { font-size: 14.5px; }
+  .asp-page:has(> .asp-bubble) .asp-foot { padding-bottom: 96px; }
+}
+
 /* A press on a face: the browser fades one head into the other. The words below
    go first and the new ones follow, so that two texts never lie over each other.
    The page that comes does not raise its head again, so nothing moves. */
@@ -165,6 +207,11 @@ html[data-still] .asp-answer-head .asp-rise { animation: none; }
 ::view-transition-new(asp-head) { animation-duration: 500ms; }
 ::view-transition-old(root) { animation-duration: 160ms; }
 ::view-transition-new(root) { animation-duration: 340ms; animation-delay: 160ms; }
+/* A press on the bubble: the old head is far above and must not flash up over the
+   words. The new head comes with the rest of its page. */
+.asp-page:has(> .asp-bubble[data-shown]) :is(.asp-dark, .asp-brand) { view-transition-name: none; }
+::view-transition-new(asp-head):only-child,
+::view-transition-new(asp-brand):only-child { animation: asp-melt 340ms ease 160ms both; }
 
 /* The band is drawn close around the faces, so that the first words stand on the
    first screen. Its colour runs out behind them. */

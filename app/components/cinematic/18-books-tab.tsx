@@ -12,11 +12,16 @@
  * browser that cannot do this, or a visitor who wants no motion, gets the plain
  * change of page.
  *
+ * Once the faces have scrolled away, a small bubble with the pictures of the
+ * other side stays in the corner, so that nobody has to scroll up to change over
+ * (the owner, 26 December 2026). It comes and goes by opacity alone.
+ *
  * Colours and sizes live in app/advanced.css.
  */
 "use client";
 
-import { useLayoutEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
@@ -42,18 +47,22 @@ function Face({ src, size }: { src: string; size: number }) {
   );
 }
 
-function Side({ href, name, children }: { href?: string; name: string; children: ReactNode }) {
+const HIS_FACE = <Face src="photos/lecturing-face.webp" size={320} />;
+const THEIR_FACES = (
+  <>
+    <Face src="acharyas/rupa-gosvami-face.webp" size={160} />
+    <Face src="acharyas/bhaktivinoda-thakura-face.webp" size={160} />
+    <Face src="acharyas/sanatana-gosvami-face.webp" size={160} />
+  </>
+);
+
+/** The way to the other page: one light fades into the other. */
+function ToTheOther({ href, className, shown, children }: { href: string; className: string; shown?: boolean; children: ReactNode }) {
   const router = useRouter();
-  const inside = (
-    <>
-      <span aria-hidden="true" className="asp-who-faces">{children}</span>
-      <span className="asp-who-name">{name}</span>
-    </>
-  );
-  if (!href) return <div className="asp-who-side" aria-current="page">{inside}</div>;
   return (
     <Link
-      className="asp-who-side"
+      className={className}
+      data-shown={shown || undefined}
       href={href}
       prefetch
       onNavigate={(event) => {
@@ -67,9 +76,21 @@ function Side({ href, name, children }: { href?: string; name: string; children:
         }));
       }}
     >
-      {inside}
+      {children}
     </Link>
   );
+}
+
+function Side({ href, name, children }: { href?: string; name: string; children: ReactNode }) {
+  const inside = (
+    <>
+      <span aria-hidden="true" className="asp-who-faces">{children}</span>
+      <span className="asp-who-name">{name}</span>
+    </>
+  );
+  return href
+    ? <ToTheOther className="asp-who-side" href={href}>{inside}</ToTheOther>
+    : <div className="asp-who-side" aria-current="page">{inside}</div>;
 }
 
 export default function BooksTab({ showing, q }: { showing: "prabhupada" | "acharyas"; q: string }) {
@@ -84,17 +105,36 @@ export default function BooksTab({ showing, q }: { showing: "prabhupada" | "acha
     };
   }, []);
 
+  const faces = useRef<HTMLElement>(null);
+  // The bubble belongs to the page and not to its head, where it would lie under the passages.
+  const [page, setPage] = useState<Element | null>(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const here = faces.current;
+    if (!here || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setPage(here.closest(".asp-page"));
+      setAway(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    observer.observe(here);
+    return () => observer.disconnect();
+  }, []);
+
   const his = showing === "prabhupada";
+  const other = his
+    ? { name: "Previous ācāryas", href: buildAdvancedHref(q), faces: THEIR_FACES }
+    : { name: "Śrīla Prabhupāda", href: buildSearchHref(q), faces: HIS_FACE };
   return (
-    <nav className="asp-who asp-rise" data-showing={showing} aria-label="Whose words are shown">
-      <Side name="Śrīla Prabhupāda" href={his ? undefined : buildSearchHref(q)}>
-        <Face src="photos/lecturing-face.webp" size={320} />
-      </Side>
-      <Side name="Previous ācāryas" href={his ? buildAdvancedHref(q) : undefined}>
-        <Face src="acharyas/rupa-gosvami-face.webp" size={160} />
-        <Face src="acharyas/bhaktivinoda-thakura-face.webp" size={160} />
-        <Face src="acharyas/sanatana-gosvami-face.webp" size={160} />
-      </Side>
+    <nav ref={faces} className="asp-who asp-rise" data-showing={showing} aria-label="Whose words are shown">
+      <Side name="Śrīla Prabhupāda" href={his ? undefined : other.href}>{HIS_FACE}</Side>
+      <Side name="Previous ācāryas" href={his ? other.href : undefined}>{THEIR_FACES}</Side>
+      {page && createPortal(
+        <ToTheOther className="asp-bubble" href={other.href} shown={away}>
+          <span aria-hidden="true" className="asp-bubble-faces">{other.faces}</span>
+          <span className="asp-bubble-name">{other.name}</span>
+        </ToTheOther>,
+        page,
+      )}
     </nav>
   );
 }
