@@ -9,6 +9,8 @@
  * GET /api/search?q=…&stream=1&both=1  both shelves in one go: his answer comes as
  *                                      `result`, theirs as `acharyas`, each when it
  *                                      is ready. The question is read only once.
+ * GET /api/search?q=…&one=1            the message is answered as one question, even
+ *                                      when it holds several (search-v2/several.ts)
  * GET /api/search?warm=1               nothing is searched; the lists every search
  *                                      needs are read, so the next one starts at once
  *
@@ -39,11 +41,13 @@ import {
 import { readTags } from "@/app/lib/search-v2/library";
 import {
   runSearchV2,
+  type PipelineInput,
   type PipelineStage,
   type PipelineStageInfo,
 } from "@/app/lib/search-v2/pipeline";
 import { adaptToSearchResults } from "@/app/lib/search-v2/adapt";
 import { loadShelf, readAcharyaShelf, runAdvancedSearch } from "@/app/lib/search-v2/advanced";
+import { answerEach } from "@/app/lib/search-v2/several";
 import { sharedWork } from "@/app/lib/search-v2/together";
 import { loadTags } from "@/app/lib/search-v2/understand";
 import { SEARCH_PROGRESS_LABELS } from "@/app/lib/24-search-progress";
@@ -51,7 +55,7 @@ import { SEARCH_STAGE_PERCENT } from "@/app/lib/25-search-stage-events";
 import { readFilterChoice } from "@/app/lib/33-advanced-address";
 import { answerKeeper } from "@/app/lib/42-keep-answers";
 import type { SearchResults, SearchStageKey } from "@/app/lib/types/01-search";
-import { NO_CHOICE, type FilterChoice } from "@/app/lib/types/02-advanced";
+import { NO_CHOICE, type AdvancedResults, type FilterChoice } from "@/app/lib/types/02-advanced";
 
 /** A search takes seconds; this leaves room for a slow provider's own limits. */
 export const maxDuration = 60;
@@ -176,22 +180,22 @@ async function search(
   query: string,
   filters: FilterChoice | null,
   requestId: string,
+  shared: Shared,
   onStage?: OnStage,
-  shared: Shared = sharedWork({ tagRows: keptTagList }),
 ): Promise<string> {
+  const { partIds, ...work } = shared;
   const input = {
     db: getLibraryDoor(),
     query,
     requestId,
     onStage: onStage ? toWireStage(onStage) : undefined,
-    ...shared,
+    ...work,
   };
-  if (filters) {
-    const advanced = { ...input, choice: filters, shelfRows: keptAcharyaShelf };
-    return JSON.stringify(await runAdvancedSearch(advanced));
-  }
-  const out = await runSearchV2(input);
-  return JSON.stringify(guardPayloadSize(adaptToSearchResults(query, out), requestId));
+  const answer = async (one: PipelineInput): Promise<SearchResults | AdvancedResults> =>
+    filters
+      ? runAdvancedSearch({ ...one, choice: filters, shelfRows: keptAcharyaShelf })
+      : guardPayloadSize(adaptToSearchResults(one.query, await runSearchV2(one)), one.requestId);
+  return JSON.stringify(await answerEach(input, partIds, answer));
 }
 
 /** The question, the shelf and its filters. Anything else is ignored. */
@@ -200,6 +204,8 @@ export function parseSearchRequestUrl(requestUrl: string): {
   wantStream: boolean;
   /** Both shelves in one go; only with a stream, which can send two answers. */
   both: boolean;
+  /** One answer to the whole message, however many questions it holds. */
+  asOne: boolean;
   filters: FilterChoice | null;
 } {
   const searchParams = new URL(requestUrl).searchParams;
@@ -209,6 +215,7 @@ export function parseSearchRequestUrl(requestUrl: string): {
     rawQuery: searchParams.get("q"),
     wantStream,
     both: wantStream && !filters && searchParams.get("both") === "1",
+    asOne: searchParams.get("one") === "1",
     filters,
   };
 }
@@ -284,7 +291,7 @@ async function warmUp(requestId: string): Promise<Response> {
 }
 
 export async function GET(request: NextRequest) {
-  const { rawQuery, wantStream, both, filters } = parseSearchRequestUrl(request.url);
+  const { rawQuery, wantStream, both, asOne, filters } = parseSearchRequestUrl(request.url);
   const requestId = newRequestId();
   const askedShelf = filters ? "acharyas" : "prabhupada";
   if (rawQuery === null && new URL(request.url).searchParams.get("warm") === "1") return warmUp(requestId);
@@ -299,8 +306,8 @@ export async function GET(request: NextRequest) {
       "Cache-Control": "no-store",
     };
     try {
-      const shared = keeper.watch(sharedWork({ tagRows: keptTagList }));
-      const json = await search(checkedQuery(rawQuery, requestId), filters, requestId, undefined, shared);
+      const shared = keeper.watch(sharedWork({ tagRows: keptTagList, asOne }));
+      const json = await search(checkedQuery(rawQuery, requestId), filters, requestId, shared);
       keeper.answered(askedShelf, json);
       return new Response(json, { status: 200, headers });
     } catch (err) {
@@ -364,11 +371,11 @@ export async function GET(request: NextRequest) {
           send("failure", failureResponseBody(err, requestId).body);
           return;
         }
-        const shared = keeper.watch(sharedWork({ tagRows: keptTagList }));
+        const shared = keeper.watch(sharedWork({ tagRows: keptTagList, asOne }));
         const [main] = await Promise.all([
-          answer(search(query, filters, requestId, onStage, shared), askedShelf, "result", "failure"),
+          answer(search(query, filters, requestId, shared, onStage), askedShelf, "result", "failure"),
           both
-            ? answer(search(query, NO_CHOICE, requestId, undefined, shared), "acharyas", "acharyas", "acharyas_failure")
+            ? answer(search(query, NO_CHOICE, requestId, shared), "acharyas", "acharyas", "acharyas_failure")
             : null,
         ]);
         // The explicit end: the client closes on it, so the browser never

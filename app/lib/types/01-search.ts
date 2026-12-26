@@ -9,7 +9,9 @@
  * full with its actual text, in the reranker's order. The page prints the list
  * from first to last; nothing on the client looks anything up.
  *
- * No field here is written by a language model.
+ * No field here is written by a language model, but for one that is never shown: in
+ * a message with several questions, `query` of each answer is the question made
+ * complete for the search ("them" → "my rounds"). The page prints `words`.
  */
 
 /** What a passage is, where it stands, who speaks. Computed once, on the server. */
@@ -103,6 +105,34 @@ export interface SearchResults {
   /** How each step of this search went, for the line under the answer. */
   report?: SearchReport;
 }
+
+/** One question of a message that held several, with an answer of its own. */
+export interface AnsweredQuestion<T> {
+  /** The devotee's own words, exactly as they stand in the message. */
+  words: string;
+  /** The same question, complete by itself. It was searched for; the page never shows it. */
+  question: string;
+  requestId: string;
+  /** The same answer as if it had been asked alone. Null when this search failed. */
+  answer: T | null;
+  /** Why it failed: a short fixed code. */
+  code?: string;
+}
+
+/**
+ * The answer to a message that holds several questions, on either shelf. The page
+ * lists the questions in the order asked and opens one at a time.
+ */
+export interface SeveralAnswers<T> {
+  /** The whole message. */
+  query: string;
+  several: AnsweredQuestion<T>[];
+  /** Questions beyond the ones answered, in the devotee's own words, to be asked next. */
+  later: string[];
+}
+
+/** Whether a message was answered question by question. */
+export const holdsSeveral = <T extends object>(answer: T | SeveralAnswers<T>): answer is SeveralAnswers<T> => "several" in answer;
 
 export type FriendlySearchLane =
   | "Search by meaning"

@@ -83,6 +83,12 @@ for (const { q, first, filter = "", only } of ADVANCED) {
   if (only) check(`${name} keeps to the filter`, cards.every((c) => c.acharya === only));
 }
 
+const SEVERAL = "What is the soul? And how many rounds should I chant every day?";
+const { body: message, ms: messageMs } = await answer(SEVERAL);
+check("a message with two questions gets two answers",
+  message.several?.length === 2 && message.several.every((part) => SEVERAL.includes(part.words) && part.answer?.passages.length > 0),
+  `${(message.several ?? []).map((part) => `${part.words} ${part.answer?.passages.length ?? part.code}`).join(" · ")}, ${messageMs} ms`);
+
 const stream = await (await get(`/api/search?q=${encodeURIComponent("What is the soul?")}&stream=1`)).text();
 check("progress is streamed", ["event: stage", "event: result", "event: done"].every((e) => stream.includes(e)));
 

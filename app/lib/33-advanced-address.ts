@@ -5,6 +5,7 @@
  * so that a reload, the Back button and a shared link show the same page. The
  * same names travel to /api/search. Ids only; the server drops unknown ones.
  */
+import { placeInAddress, type QuestionPlace } from "@/app/lib/22-search-navigation";
 import { FILTER_GROUPS, type FilterChoice } from "@/app/lib/types/02-advanced";
 
 /** More than this in one filter was not chosen by hand. */
@@ -30,10 +31,10 @@ export function advancedParams(question: string, choice?: FilterChoice): URLSear
 }
 
 /** What /api/search is asked for this page. One place, so an answer prepared ahead is found again. */
-export function advancedSearchParams(question: string, choice?: FilterChoice): string {
-  return `${advancedParams(question, choice)}&shelf=acharyas`;
+export function advancedSearchParams(question: string, choice?: FilterChoice, { one }: Pick<QuestionPlace, "one"> = {}): string {
+  return `${advancedParams(question, choice)}${placeInAddress({ one })}&shelf=acharyas`;
 }
 
-export function buildAdvancedHref(question: string, choice?: FilterChoice): string {
-  return `/advanced?${advancedParams(question, choice)}`;
+export function buildAdvancedHref(question: string, choice?: FilterChoice, place: QuestionPlace = {}): string {
+  return `/advanced?${advancedParams(question, choice)}${placeInAddress(place)}`;
 }

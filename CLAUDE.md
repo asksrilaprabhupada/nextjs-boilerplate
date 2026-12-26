@@ -2,7 +2,7 @@
 
 Instructions for Claude Code
 
-### Current state — 25 December 2026
+### Current state — 26 December 2026
 
 The website reads from the library's own PostgreSQL database (Hostinger, Germany)
 through one small read-only service. Supabase is gone from the code: no client, no
@@ -29,7 +29,7 @@ SITE=<url> npm run verify:release      # asks a real deployment real questions
 
 ### Tech Stack
 
-Next.js 16 (App Router, Turbopack), TypeScript strict, PostgreSQL 17 with pgvector and word search on our own server, Tailwind CSS 4, Framer Motion, vitest, Playwright. The library: 231 books, talks and letters, 344,588 searchable pieces, about 187,000 of them Śrīla Prabhupāda's own words. Image processing: sharp plus bundled `heic-decode` JavaScript/WebAssembly for HEIC/HEVC → JPEG. Fonts: Cormorant Garamond, DM Sans, Noto Serif Devanagari.
+Next.js 16 (App Router, Turbopack), TypeScript strict, PostgreSQL 17 with pgvector and word search on our own server, Tailwind CSS 4, Framer Motion, vitest, Playwright. The library: 231 books, talks and letters, 344,389 searchable pieces, about 187,000 of them Śrīla Prabhupāda's own words. Image processing: sharp plus bundled `heic-decode` JavaScript/WebAssembly for HEIC/HEVC → JPEG. Fonts: Cormorant Garamond, DM Sans, Noto Serif Devanagari.
 
 ### Environment Variables (in .env.local, and in Vercel)
 
@@ -37,7 +37,7 @@ Next.js 16 (App Router, Turbopack), TypeScript strict, PostgreSQL 17 with pgvect
 LIBRARY_API_URL=<https address of the library service>   # server only
 LIBRARY_API_KEY=<its secret key>                          # server only
 VOYAGE_API_KEY=<voyage ai key>             # question embeddings (voyage-context-4, 1024-dim)
-GEMINI_API_KEY=<google ai studio key>      # spelling and tags
+GEMINI_API_KEY=<google ai studio key>      # spelling and tags; where one question of a message ends
 COHERE_API_KEY=<cohere key>                # reranking (rerank-v4.0-pro)
 GEMINI_QUERY_PLANNER_MODEL=gemini-3.1-flash-lite   # optional; this is the default
 NEXT_PUBLIC_SITE_URL=<canonical origin>       # optional; set after attaching the custom domain
@@ -54,7 +54,7 @@ pipeline; nothing switches it.
 
 Voyage AI (voyage-context-4, the model the library's own pieces were embedded
 with; questions use input_type "query"), Google Gemini (corrects the question's
-spelling and picks tags from the library's fixed list, nothing else), Cohere
+spelling and picks tags from the library's fixed list; a second, cheaper model finds where one question of a message ends and the next begins; nothing else), Cohere
 Rerank v4.0 Pro (orders passages against the visitor's own question). No model
 writes a word a devotee reads.
 
@@ -74,16 +74,18 @@ GET `/api/search?q=…` (JSON) or `?stream=1` (SSE: `stage` events understood �
 
 The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number is in `config.ts`.
 
-1. **Search, all at once** (`retrieval.ts`). The visitor's own words start immediately: by meaning (the question's vector) and by words (the library knows ~174,000 spellings, so Krishna, Krsna and Kṛṣṇa are one word). Beside them the language model (`understand.ts`, 2.5 s at most, asked a second time after 1 s of silence) corrects the spelling and picks up to 5 Understanding and 5 Practice tags, only from the library's list of 791, each checked against that list in code. What it returns adds a second reading of the question and a search by topic (`search_tags`). This help has until 2.8 s after the start (`helpUntilMs`), and always 0.8 s of its own; what is later is left out and named. Tags only add passages; they never hide one. Without the model the search goes on. For the second shelf the understanding and the question's vectors are used again (`together.ts`).
+1. **Search, all at once** (`retrieval.ts`). The visitor's own words start immediately: by meaning (the question's vector) and by words (the library knows ~169,000 spellings, so Krishna, Krsna and Kṛṣṇa are one word). Beside them the language model (`understand.ts`, 2.5 s at most, asked a second time after 1 s of silence) corrects the spelling and picks up to 5 Understanding and 5 Practice tags, only from the library's list of 791, each checked against that list in code. What it returns adds a second reading of the question and a search by topic (`search_tags`). This help has until 2.8 s after the start (`helpUntilMs`), and always 0.8 s of its own; what is later is left out and named. Tags only add passages; they never hide one. Without the model the search goes on. For the second shelf the understanding and the question's vectors are used again (`together.ts`).
 2. **A written reference** ("BG 2.13", "Cc. Madhya 8.128", `reference.ts`) is looked up beside the searches and stands first whatever the ranking says. An input that is nothing but a reference skips the language model.
 3. **Join** (`fusion.ts`): one weighted reciprocal-rank pass, K = 60. The visitor's own words weigh most; what several searches find rises.
 4. **Read and judge**: the best 150 are read in full, fragments under 60 characters and real duplicates are dropped (`dedup.ts`), and ONE Cohere call orders the whole pool against the visitor's own question (`rerank.ts`).
 5. **Choose** (`select.ts`): the first 20 are shown in full, every other passage goes to Dig Deeper in the same order. One verse makes one card. A letter without a receiver or a date is left out, because unframed it reads as a rule for everyone.
 6. **Check** (`verify.ts`): every passage shown in full is read a second time, paragraph by paragraph, and compared word for word. A passage that differs is dropped and counted in `droppedBlocks`. That alone does not make the answer `degraded`: nothing of the search failed, and asking again changes nothing.
 
+**Several questions in one message** (the owner, 26 December 2026: each gets its own answer, split by "the old cheapest and best model of Gemini"). Beside everything else, `split.ts` asks `gemini-2.5-flash-lite` (`SPLIT_MODEL`; a short request of its own, 1.5 s at most) for the questions of the message. It splits and does nothing else: tested on 100 messages it did that best, but picked topics worse than the model of `understand.ts`. Code checks the list (`acceptParts`): the words shown are cut out of the visitor's message; the completed form ("them" → "my rounds") is only searched and never shown. A choice, a comparison, the same thing asked twice, one personal situation or grief, and every doubt stay ONE question; so does the message when the splitter is late or absent. When there are several, the search of the whole message is dropped, and each question runs the whole road by itself on both shelves (`several.ts`, `together.ts`): own understanding, own vectors, own Cohere call over 100 passages. Four are answered (`questionsAnswered`), further ones are offered as the next question. The answer is then `{ query, several, later }` (`SeveralAnswers`), and the store knows each part as if it had been asked alone. `&one=1` answers the message as one question. **On the page** (the owner: "click each sub question, that answer comes first and then he can unclick, it will go back"): the list of questions first (`results/11-question-list.tsx`), a press opens one answer (`&part=2` in the address, `06-use-open-question.ts`), a second press, "Back to your questions" or the phone's Back closes it. Filters on Advanced belong to the open question. The visit book gets one entry for each question, and never learns that they came together.
+
 **Whose words.** The default search asks for the shelf `prabhupada`: only pieces in which Śrīla Prabhupāda himself writes or speaks. Purports by his disciples (from SB 10.14 on) are not in it; a verse opened by its reference names its real writer. In talks, a paragraph spoken by someone else carries that person's name, and an uncertain speaker is called uncertain. Nothing unlabelled is ever assumed to be his. The previous ācāryas are the separate shelf `acharyas`; the two are never mixed in one search.
 
-**Advanced: the previous ācāryas' books.** `/api/search?shelf=acharyas&q=…` runs the same road on the other shelf; `by=`, `book=`, `scripture=` and `kind=` (ids, each as often as wanted) are its filters. Only the exact word `acharyas` opens it. `advanced.ts` keeps the search to a list of SOURCES (`"book id|kind of text|writer"`, the argument `only_from`), so filters work inside the search and never on its leftovers; the main search never sends `only_from`. `acharyas.ts` decides whose words a text holds, in one place: a commentary belongs to its commentator, a translated verse to the book's author, never to the translator; scripture inside a commentary's edition and introductions nobody signed are left out; "Writer not named" is said plainly; two books whose verse and commentary stand in one text (Kṛṣṇa-karṇāmṛta, Manaḥ-śikṣā) say so on every card. The sorting into kinds and scriptures is a table there, made by hand. A verse named in the question brings its commentaries first (`find_commentaries`). The parts found of one commentary make one card. The list of books (`read_shelf`, about a second) is kept for an hour. Without a filter it is not asked by itself: its passages come with the answer (`both=1`, above), so pressing Advanced shows them at once. Every question therefore costs two Cohere calls, but one language-model call and one set of vectors.
+**Advanced: the previous ācāryas' books.** `/api/search?shelf=acharyas&q=…` runs the same road on the other shelf; `by=`, `book=`, `scripture=` and `kind=` (ids, each as often as wanted) are its filters. Only the exact word `acharyas` opens it. `advanced.ts` keeps the search to a list of SOURCES (`"book id|kind of text|writer"`, the argument `only_from`), so filters work inside the search and never on its leftovers; the main search never sends `only_from`. `acharyas.ts` decides whose words a text holds, in one place: a commentary belongs to its commentator, a translated verse to the book's author, never to the translator; scripture inside a commentary's edition and introductions nobody signed are left out; "Writer not named" is said plainly; two books whose verse and commentary stand in one text (Kṛṣṇa-karṇāmṛta, Manaḥ-śikṣā) say so on every card. The sorting into kinds and scriptures is a table there, made by hand. A verse named in the question brings its commentaries first (`find_commentaries`). The parts found of one commentary make one card. The list of books (`read_shelf`, about a second) is kept for an hour. Without a filter it is not asked by itself: its passages come with the answer (`both=1`, above), so pressing Advanced shows them at once. Every question therefore costs two Cohere calls, but one understanding and one set of vectors.
 
 **Dig Deeper, on both sides** (the owner, 25 December 2026: no "Show 20 more" on the ācāryas' side, a Dig Deeper section there too, "well detailed filter system in both"). Twenty passages stand on each page; all others wait on a screen of their own at `#dig-deeper`, and everything there works on passages the browser already has: a filter, the order and the way back never ask the server. `48-shelf-filters.ts` holds the rules for both sides (a filter is a list of paths from broad to fine, such as book › canto › chapter; ticks of one filter are joined with "or", two filters with "and"; the number behind an option counts what the other filters leave; an option with nothing behind it goes grey and never moves; a filter that offers no choice is left out). `31-dig-deeper.ts` lists his filters (kind, book to chapter, what a lecture is on, year, place, receiver of a letter), `49-acharya-shelf.ts` theirs (ācārya, scripture to chapter, book, kind, translator). There is no filter by speaker or by topic (an earlier decision of the owner). The passages carry `talk` and `fit` for this; an answer kept before 26 December 2026 lacks them and still opens. Beside the passages from 960 px, in a window behind one "Filters" button below that.
 
@@ -164,7 +166,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 07-search-report.tsx   ("How this search went": one line under the answer, opened by whoever wants to know)
 │   │   │   ├── 08-reading-text.tsx    (the words of a passage, set for reading: verses, translations, sources, the marked line)
 │   │   │   ├── 09-shelf-filters.tsx   (the filters of Dig Deeper, as a column and as the phone's window)
-│   │   │   └── 10-acharya-dig-deeper.tsx (Dig Deeper of the previous ācāryas, and its card on Advanced)
+│   │   │   ├── 10-acharya-dig-deeper.tsx (Dig Deeper of the previous ācāryas, and its card on Advanced)
+│   │   │   └── 11-question-list.tsx   (a message with several questions: the list, and the one that is open)
 │   │   ├── verse/
 │   │   │   ├── 01-verse-view.tsx      (one verse: script, translation, word meanings, purport; swipe; a window for each reference)
 │   │   │   └── 02-verse-acharyas.tsx  (server, streamed after the verse: the previous ācāryas on this verse)
@@ -213,7 +216,10 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
 │   │   │   ├── library.ts             (the library's functions, typed)
 │   │   │   ├── reference.ts           (reads a written scripture reference)
-│   │   │   ├── understand.ts          (spelling and tags: the one language-model step)
+│   │   │   ├── understand.ts          (spelling and tags, by a small language model)
+│   │   │   ├── split.ts               (where one question of a message ends and the next begins)
+│   │   │   ├── several.ts             (each question of a message searched by itself)
+│   │   │   ├── ask-model.ts           (one request to a small language model, its JSON checked)
 │   │   │   ├── together.ts            (what both shelves share: one understanding, one set of vectors)
 │   │   │   ├── retrieval.ts           (the searches, all at once)
 │   │   │   ├── fusion.ts · dedup.ts   (joins the lists; real duplicates only)
@@ -229,7 +235,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── types/01-search.ts         (shared server↔client search contract + SSE stage events)
 │   │   ├── types/02-advanced.ts       (the same for Advanced; the two contracts share no passage type)
 │   │   └── server/01-lockscreen-images.ts (validated build-time photo discovery + normalization)
-│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen; 04 one question of the review page; 05 opens Dig Deeper and comes back to the same place)
+│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen; 04 one question of the review page; 05 opens Dig Deeper and comes back to the same place; 06 which question of a message is open)
 │   ├── types/01-speech.d.ts           (Web Speech API types)
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
 │   ├── review/page.tsx                (the owner's private page; noindex) · privacy/page.tsx ("What we save")

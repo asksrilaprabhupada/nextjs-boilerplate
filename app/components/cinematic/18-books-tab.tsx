@@ -24,7 +24,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { buildSearchHref } from "@/app/lib/22-search-navigation";
+import { buildSearchHref, type QuestionPlace } from "@/app/lib/22-search-navigation";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
 
 /** Volumes on the ācāryas' shelf. */

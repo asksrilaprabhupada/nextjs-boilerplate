@@ -6,6 +6,7 @@ import {
   COMPLETION_HOLD_MS,
   forgetAnswers,
   KEPT_ANSWER_SCRIPT,
+  partParams,
   read,
   subscribe,
   TIMEOUT_MS,
@@ -136,6 +137,54 @@ describe("one question, one search", () => {
   });
 });
 
+describe("a message with several questions", () => {
+  const several = (from: string) => ({
+    query: Q,
+    several: [
+      { words: "what is the soul", question: "What is the soul?", requestId: "1", answer: { from } },
+      { words: "and the mind", question: "What is the mind?", requestId: "2", answer: null, code: "SEARCH_FAILED" },
+    ],
+    later: [],
+  });
+  const [SOUL, MIND] = ["What is the soul?", "What is the mind?"].map((question) => partParams(HIS, question));
+
+  it("knows the answer of each question as if it had been asked alone", () => {
+    ask(HIS);
+    FakeStream.all[0].send("result", several("his"));
+    FakeStream.all[0].send("acharyas", several("theirs"));
+    ask(SOUL);
+    ask(partParams(THEIRS, "What is the soul?"));
+    expect(read(SOUL)).toMatchObject({ status: "ready", answer: { from: "his" } });
+    expect(read(partParams(THEIRS, "What is the soul?"))).toMatchObject({ status: "ready", answer: { from: "theirs" } });
+    expect(FakeStream.all).toHaveLength(1);
+
+    // After a reload too.
+    forgetAnswers();
+    read(HIS);
+    expect(read(SOUL)).toMatchObject({ status: "ready", answer: { from: "his" } });
+  });
+
+  it("asks again for a question that failed, for that one only and never cut into questions again", () => {
+    ask(HIS);
+    FakeStream.all[0].send("result", several("his"));
+    FakeStream.all[0].send("acharyas", several("theirs"));
+    expect(read(MIND)).toMatchObject({ status: "failed", answer: null });
+    ask(MIND, { again: true });
+    expect(FakeStream.all[1].address).toContain(`/api/search?${MIND}`);
+    expect(new URLSearchParams(MIND).get("one")).toBe("1");
+    FakeStream.all[1].send("result", { from: "again" });
+    expect(read(MIND)?.answer).toEqual({ from: "again" });
+  });
+
+  it("keeps the filters of the ācāryas' books for one question", () => {
+    const own = new URLSearchParams(partParams(FILTERED, "What is the soul?"));
+    const whole = new URLSearchParams(FILTERED);
+    whole.set("q", "What is the soul?");
+    whole.set("one", "1");
+    expect(Object.fromEntries(own)).toEqual(Object.fromEntries(whole));
+  });
+});
+
 describe("after a reload, or when the phone put the tab to sleep", () => {
   it("reads both answers from the tab and searches nothing", () => {
     ask(HIS);
@@ -157,6 +206,8 @@ describe("after a reload, or when the phone put the tab to sleep", () => {
     (0, eval)(KEPT_ANSWER_SCRIPT);
     expect(set).toHaveBeenCalledWith("data-kept", "");
     set.mockClear();
+    vi.stubGlobal("location", { pathname: "/search", search: `?${HIS}&one=1` });
+    (0, eval)(KEPT_ANSWER_SCRIPT);
     vi.stubGlobal("location", { pathname: "/search", search: "?q=another" });
     (0, eval)(KEPT_ANSWER_SCRIPT);
     expect(set).not.toHaveBeenCalled();

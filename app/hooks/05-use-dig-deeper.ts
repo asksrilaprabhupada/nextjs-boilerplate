@@ -26,6 +26,7 @@ export function useDigDeeper(): DigDeeperScreen {
   const [choice, setChoice] = useState<ShelfChoice>(NO_SHELF_CHOICE);
   const place = useRef(0);
   const pushed = useRef(false);
+  const wasOpen = useRef(true);
 
   const goBackToPlace = () => {
     const y = place.current;
@@ -36,9 +37,12 @@ export function useDigDeeper(): DigDeeperScreen {
     const sync = () => {
       const isOpen = window.location.hash === DIG_HASH;
       setOpen(isOpen);
-      if (isOpen) return;
-      pushed.current = false;
-      goBackToPlace();
+      // Any other step back on this page is not ours (06-use-open-question).
+      if (!isOpen && wasOpen.current) {
+        pushed.current = false;
+        goBackToPlace();
+      }
+      wasOpen.current = isOpen;
     };
     sync();
     window.addEventListener("popstate", sync);
@@ -56,6 +60,7 @@ export function useDigDeeper(): DigDeeperScreen {
       window.history.pushState(window.history.state, "", `${here()}${DIG_HASH}`);
       pushed.current = true;
     }
+    wasOpen.current = true;
     setOpen(true);
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
@@ -69,6 +74,7 @@ export function useDigDeeper(): DigDeeperScreen {
     }
     // Arrived straight on #dig-deeper (a reload): take it out of the address in place.
     if (window.location.hash === DIG_HASH) window.history.replaceState(window.history.state, "", here());
+    wasOpen.current = false;
     setOpen(false);
     goBackToPlace();
   }, []);

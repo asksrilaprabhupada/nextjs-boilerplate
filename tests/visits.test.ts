@@ -20,7 +20,11 @@ const browser = (over: Record<string, string> = {}) =>
 
 type Sent = { address: string; record: Record<string, unknown> };
 /** A made-up server: the library answers from the table, the visit book writes down what it gets. */
-function server(library: Record<string, unknown>, visits: () => Promise<Response> = async () => Response.json({})): Sent[] {
+function server(
+  library: Record<string, unknown>,
+  visits: () => Promise<Response> = async () => Response.json({}),
+  understood: object = { corrected_question: "the soul", understanding: ["soul"], practice: [] },
+): Sent[] {
   const kept: Sent[] = [];
   vi.stubGlobal("fetch", vi.fn(async (address: string, init?: RequestInit) => {
     if (address.includes("/visits/")) {
@@ -28,7 +32,7 @@ function server(library: Record<string, unknown>, visits: () => Promise<Response
       return visits();
     }
     if (address.includes("google")) {
-      return Response.json({ candidates: [{ content: { parts: [{ text: '{"corrected_question":"the soul","understanding":["soul"],"practice":[]}' }] } }] });
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(understood) }] } }] });
     }
     if (address.includes("voyage")) return Response.json({ data: [{ index: 0, data: [{ embedding: Array(1024).fill(0.1) }] }] });
     const name = address.split("/").pop() ?? "";
@@ -111,6 +115,29 @@ describe("the question and its exact answers", () => {
       expect(Object.keys(record).sort()).toEqual(["answer", "code", "corrected", "filters", "id", "ms", "shelf", "state", "topics", "what", "words"]);
       expect(JSON.stringify(record)).not.toMatch(/192\.0|10\.0\.0|Android|Mozilla|token|example\.org|"DE"/);
     }
+  });
+
+  it("keeps the questions of one message one by one, and nothing that says they came together", async () => {
+    const kept = server(LIBRARY, undefined, {
+      questions: [
+        { words: "What is the soul?", question: "" },
+        { words: "How do I find it?", question: "How do I find the soul?" },
+      ],
+      one_subject: false, corrected_question: "", understanding: ["soul"], practice: [],
+    });
+    const message = "What is the soul? How do I find it?";
+    const stream = await (await search(`?q=${encodeURIComponent(message)}&stream=1&both=1`)).text();
+    await vi.waitFor(() => expect(kept).toHaveLength(4));
+    const { several } = eventData(stream, "result") as { several: { requestId: string; answer: object }[] };
+    const his = kept.map(({ record }) => record).filter((record) => record.shelf === "prabhupada");
+    expect(his).toMatchObject([
+      { id: several[0].requestId, words: "What is the soul?", corrected: null, topics: [{ name: "The soul", side: "understanding" }], state: "ok" },
+      { id: several[1].requestId, words: "How do I find it?", corrected: "How do I find the soul?", topics: [{ name: "The soul", side: "understanding" }], state: "ok" },
+    ]);
+    expect(his.map((record) => record.answer)).toEqual(several.map((one) => one.answer));
+    // Both shelves of one question belong to one entry; two questions share nothing.
+    expect(new Set(kept.map(({ record }) => record.id)).size).toBe(2);
+    expect(JSON.stringify(kept)).not.toContain(message);
   });
 
   it("marks an answer in which a step was missing", async () => {
