@@ -15,6 +15,7 @@
 import { useMemo } from "react";
 import AcharyaCard from "./06-acharya-card";
 import { DigDeeperCard, DigDeeperScreen } from "./03-cinematic-dig-deeper";
+import BeforeYouFollow, { YourGuru } from "./12-before-you-follow";
 import { acharyaSide } from "@/app/lib/49-acharya-shelf";
 import { optionsOf, type ShelfChoice } from "@/app/lib/48-shelf-filters";
 import type { AdvancedPassage, AdvancedResults } from "@/app/lib/types/02-advanced";
@@ -60,7 +61,11 @@ export default function AcharyaDigDeeper({ q, answer, initialChoice, onBack }: {
       initialChoice={initialChoice}
       row={(passage) => <AcharyaCard p={passage} queryTerms={answer.queryTerms} />}
       hint="These filters sort what this search found. To search a whole book, choose it in the filters above the passages, on the page before."
-      foot="These passages come from translations. Read each one in full in the book before you rely on it."
+      foot={(
+        <BeforeYouFollow side="acharyas" className="asp-dig-foot">
+          These passages come from translations. Read each one in full in the book, and speak with your <YourGuru /> before you follow it.
+        </BeforeYouFollow>
+      )}
       back={{ long: "Back to the passages", short: "Passages" }}
       onBack={onBack}
     />

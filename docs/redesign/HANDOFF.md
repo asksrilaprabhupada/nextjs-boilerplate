@@ -201,7 +201,7 @@ Designs: `Answer.dc.html`, `PhoneAnswer.dc.html`. Code today: `app/components/re
 
 **Top:** "You asked" and the devotee's own question. There is no AI title, as today.
 
-**Disclaimer:**
+**Disclaimer** (since 26 December 2026 the short version also names the dīkṣā-guru and śikṣā-guru, and "Why this matters" opens a window; the words that count are in `app/components/results/12-before-you-follow.tsx`):
 - A short version under the question.
 - A full section at the bottom, beside the `photos/translating.webp` photograph.
 - Use the design's text word for word:
