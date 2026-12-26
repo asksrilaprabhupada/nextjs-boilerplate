@@ -1,8 +1,11 @@
 /**
  * route.ts — A spoken question, written down
  *
- * GET  /api/listen   → { ready } — is our own listener there?
- * POST /api/listen   body: the recording → { text }
+ * GET  /api/listen   → { ready } — is our own listener there? The page asks when
+ *                    somebody begins to speak, so that everything is awake when
+ *                    the recording comes. It decides nothing, so never cached.
+ * POST /api/listen   body: the recording → { text }, and silent: true when the
+ *                    recording holds no sound at all
  *                    503 = busy, worth asking again; 502 = not there
  *
  * The listener (server/listen) stands behind the same door and key as the
@@ -39,9 +42,7 @@ export async function GET() {
       ready = false;
     }
   }
-  return NextResponse.json({ ready }, {
-    headers: { "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=600" },
-  });
+  return NextResponse.json({ ready }, { headers: NO_STORE });
 }
 
 export async function POST(request: NextRequest) {
@@ -70,9 +71,9 @@ export async function POST(request: NextRequest) {
       if (reply.status === 400) return refuse(400, "unreadable");
       return reply.status === 503 || reply.status === 429 ? refuse(503, "busy") : refuse(502, "listener_down");
     }
-    const body = (await reply.json()) as { text?: unknown };
+    const body = (await reply.json()) as { text?: unknown; silent?: unknown };
     const text = typeof body.text === "string" ? body.text.trim().slice(0, 500) : "";
-    return NextResponse.json({ text }, { headers: NO_STORE });
+    return NextResponse.json(body.silent === true ? { text, silent: true } : { text }, { headers: NO_STORE });
   } catch (error) {
     console.error(JSON.stringify({
       level: "error",

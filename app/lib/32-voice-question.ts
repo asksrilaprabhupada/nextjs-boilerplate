@@ -25,27 +25,39 @@ export function pickRecordingType(canRecord: (type: string) => boolean): string 
 
 /** Quiet this long after speech ends the recording. Long enough to look for a word. */
 export const QUIET_AFTER_SPEECH_MS = 2_000;
-/** Nobody has spoken: stop and say so. */
+/** No speech noticed: stop here, and let the speech program listen to what there is. */
 export const NO_SPEECH_MS = 8_000;
-const LOWEST_SPEECH_LEVEL = 0.012;
+/** The page cannot measure the sound at all: leave time for a whole question. */
+export const UNMEASURED_MS = 15_000;
+const LOWEST_SPEECH_LEVEL = 0.006;
 const SPEECH_ABOVE_ROOM = 2.5;
+/** Below this the meter gave nothing. A real microphone always hisses a little. */
+const NO_SOUND_LEVEL = 0.00001;
 
-export type Heard = "listening" | "finished" | "nothing";
+export type Heard = "listening" | "finished";
 
 /**
- * Follows the loudness of the microphone. The room's own noise is learnt from
- * the quietest moments, so a fan or a temple hall does not count as speech.
+ * Follows the loudness of the microphone, only to know when to stop. The room's
+ * own noise is learnt from the quietest moments, so a fan or a temple hall does
+ * not count as speech. It never decides that nothing was said: it is a rough
+ * measure, on some devices it measures nothing, and only the speech program
+ * hears words.
  */
 export class SpeechWatch {
   private room = Number.POSITIVE_INFINITY;
   private spokenMs = 0;
   private quietMs = 0;
-  private totalMs = 0;
+  /** How long the recording is. */
+  totalMs = 0;
+  /** The loudest moment, 0 to 1. */
+  loudest = 0;
 
   /** @param level loudness (root mean square, 0 to 1) of the last `ms` milliseconds */
   hear(level: number, ms: number): Heard {
     this.totalMs += ms;
-    this.room = Math.min(this.room * 1.002, Math.max(level, 0.0005));
+    this.loudest = Math.max(this.loudest, level);
+    // A microphone that is still waking up gives zeros; they are not the room.
+    if (level > NO_SOUND_LEVEL) this.room = Math.min(this.room * 1.002, Math.max(level, 0.0005));
     const speaking = level > Math.max(LOWEST_SPEECH_LEVEL, this.room * SPEECH_ABOVE_ROOM);
     if (speaking) {
       this.spokenMs += ms;
@@ -53,9 +65,9 @@ export class SpeechWatch {
     } else {
       this.quietMs += ms;
     }
-    if (this.totalMs >= MAX_QUESTION_MS) return this.hasSpoken ? "finished" : "nothing";
+    if (this.totalMs >= MAX_QUESTION_MS) return "finished";
     if (this.hasSpoken) return this.quietMs >= QUIET_AFTER_SPEECH_MS ? "finished" : "listening";
-    return this.totalMs >= NO_SPEECH_MS ? "nothing" : "listening";
+    return this.totalMs >= (this.loudest > NO_SOUND_LEVEL ? NO_SPEECH_MS : UNMEASURED_MS) ? "finished" : "listening";
   }
 
   get hasSpoken(): boolean {
@@ -107,7 +119,7 @@ export async function askUntilFree<Reply extends { status: number }>(
 
 /* ── what the visitor reads ───────────────────────────────────────────────── */
 
-export type VoiceProblem = "blocked" | "no-microphone" | "nothing" | "busy" | "failed";
+export type VoiceProblem = "blocked" | "no-microphone" | "nothing" | "silent" | "busy" | "failed";
 
 export const VOICE_MESSAGES: Record<VoiceProblem | "listening" | "writing" | "check", string> = {
   listening: "Listening. Speak your question.",
@@ -116,9 +128,20 @@ export const VOICE_MESSAGES: Record<VoiceProblem | "listening" | "writing" | "ch
   blocked: "The microphone is switched off for this site. Allow it in your browser, or type your question.",
   "no-microphone": "No microphone was found. Please type your question.",
   nothing: "I could not hear you. Please try again, a little closer to the microphone.",
+  silent: "No sound came from your microphone. Please check that it is switched on and not muted, then try again.",
   busy: "Many people are asking right now. Please try again in a moment, or type your question.",
   failed: "That did not work. Please try again, or type your question.",
 };
+
+/**
+ * One small line under a message that went wrong, so a picture of the screen
+ * tells where it went wrong. It is shown and sent nowhere.
+ */
+export function whatWasRecorded(ms: number, loudest: number, status?: number): string {
+  const seconds = Math.max(1, Math.round(ms / 1_000));
+  const sound = loudest > NO_SOUND_LEVEL ? `loudest moment ${(loudest * 100).toFixed(1)} of 100` : "loudness could not be measured";
+  return `Recorded ${seconds} ${seconds === 1 ? "second" : "seconds"}, ${sound}${status && status !== 200 ? `, answer ${status}` : ""}.`;
+}
 
 /** The reason behind an error of getUserMedia or of the browser's listener. */
 export function problemFrom(name: string | undefined): VoiceProblem {

@@ -111,7 +111,7 @@ The owner, 25 December 2026: keep the questions and the answers exactly as they 
 
 ### Asking by voice
 
-The microphone (`app/hooks/01-use-voice-question.ts`) records, stops by itself after two quiet seconds, and sends the recording to `/api/listen`, which passes it to `<LIBRARY_API_URL>/listen` (`server/listen`, our own server). The text is shown in the box and never searched at once, so a wrong name can be corrected. Nothing is kept or logged. The listener writes one question at a time and lets two wait; when it is busy (503) the page asks again twice by itself. While `/listen/health` does not answer, the browser's own listener is used instead.
+The microphone (`app/hooks/01-use-voice-question.ts`) records, stops by itself after two quiet seconds, and sends the recording to `/api/listen`, which passes it to `<LIBRARY_API_URL>/listen` (`server/listen`, our own server). **Every recording is sent** (26 December 2026: on the owner's phone and laptop the page took a voice for silence and threw it away): the page measures the loudness only to know when to stop, and on some devices it measures nothing; whether something was said is for the speech program to say. The text is shown in the box and never searched at once, so a wrong name can be corrected. Nothing is kept or logged. When it went wrong, one small line in the window says how long and how loud the recording was, so a picture of the screen tells where to look. The listener writes one question at a time and lets two wait; when it is busy (503) the page asks again twice by itself. The browser's own listener is used only where nothing can be recorded, or after ours did not answer (502). `tests/e2e/voice.spec.ts` plays all of this with a made-up microphone.
 
 ### File Structure
 

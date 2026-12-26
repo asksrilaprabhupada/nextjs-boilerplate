@@ -12,11 +12,13 @@ import {
   NO_SPEECH_MS,
   QUIET_AFTER_SPEECH_MS,
   SpeechWatch,
+  UNMEASURED_MS,
   VOICE_MESSAGES,
   joinHeard,
   listeningLanguage,
   pickRecordingType,
   problemFrom,
+  whatWasRecorded,
 } from "@/app/lib/32-voice-question";
 
 const feed = (watch: SpeechWatch, level: number, ms: number) => {
@@ -35,8 +37,32 @@ describe("when the visitor has finished speaking", () => {
     expect(feed(watch, 0.002, QUIET_AFTER_SPEECH_MS)).toBe("finished");
   });
 
-  it("says so when nobody speaks", () => {
-    expect(feed(new SpeechWatch(), 0.003, NO_SPEECH_MS)).toBe("nothing");
+  it("stops when nobody speaks, and leaves it to the speech program to say so", () => {
+    const watch = new SpeechWatch();
+    expect(feed(watch, 0.003, NO_SPEECH_MS)).toBe("finished");
+    expect(watch.hasSpoken).toBe(false);
+  });
+
+  it("gives time for a whole question when the sound cannot be measured", () => {
+    const watch = new SpeechWatch();
+    expect(feed(watch, 0, UNMEASURED_MS - 200)).toBe("listening");
+    expect(feed(watch, 0, 200)).toBe("finished");
+  });
+
+  it("follows a quiet voice too", () => {
+    const watch = new SpeechWatch();
+    feed(watch, 0.0008, 500);
+    expect(feed(watch, 0.008, 9_000)).toBe("listening");
+    expect(feed(watch, 0.0008, QUIET_AFTER_SPEECH_MS)).toBe("finished");
+  });
+
+  it("does not learn the room from the zeros of a microphone that wakes up", () => {
+    const watch = new SpeechWatch();
+    feed(watch, 0, 300);
+    feed(watch, 0.02, 1_000);
+    expect(watch.hasSpoken).toBe(false);
+    feed(watch, 0.08, 2_000);
+    expect(feed(watch, 0.02, QUIET_AFTER_SPEECH_MS)).toBe("finished");
   });
 
   it("does not take the noise of a hall for speech", () => {
@@ -79,6 +105,12 @@ describe("recording and problems", () => {
       expect(VOICE_MESSAGES[problemFrom(name)].length).toBeGreaterThan(20);
     }
     expect(problemFrom("NotAllowedError")).toBe("blocked");
+  });
+
+  it("tells in one line what was recorded", () => {
+    expect(whatWasRecorded(8_100, 0.031)).toBe("Recorded 8 seconds, loudest moment 3.1 of 100.");
+    expect(whatWasRecorded(400, 0, 200)).toBe("Recorded 1 second, loudness could not be measured.");
+    expect(whatWasRecorded(5_000, 0.2, 502)).toContain("answer 502");
   });
 });
 
@@ -138,7 +170,16 @@ describe("/api/listen", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })));
     expect(await (await GET()).json()).toEqual({ ready: true });
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 404 })));
-    expect(await (await GET()).json()).toEqual({ ready: false });
+    const no = await GET();
+    expect(await no.json()).toEqual({ ready: false });
+    // One slow answer must not stand for everybody who comes after.
+    expect(no.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("says when the recording held no sound at all", async () => {
+    settings();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ text: "", heard: "", silent: true })));
+    expect(await (await post("x")).json()).toEqual({ text: "", silent: true });
   });
 });
 
