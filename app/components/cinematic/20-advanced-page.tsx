@@ -9,7 +9,8 @@
  * the search sees this page and one quiet line. The question and the filters stand
  * in the address, so a reload or a shared link shows the same page; the Back
  * button returns to Śrīla Prabhupāda's answer. The best twenty passages stand
- * here; the others are in Dig Deeper, which needs no search of its own. A message
+ * here; all of them, and his, are in Dig Deeper, a window over this page that needs
+ * no search of its own. A message
  * with several questions shows their list first, as on Śrīla Prabhupāda's side; the
  * filters belong to the question that is open.
  */
@@ -24,7 +25,7 @@ import BooksTab, { PictureCredits } from "./18-books-tab";
 import AdvancedFilterBar from "./21-advanced-filters";
 import HeaderSearch from "./29-header-search";
 import AcharyaCard from "../results/06-acharya-card";
-import AcharyaDigDeeper, { AcharyaDigDeeperCard, CARDS_ON_THE_PAGE } from "../results/10-acharya-dig-deeper";
+import DigDeeper, { DigDeeperCard, theirWays } from "../results/03-dig-deeper";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import SearchFailure from "../results/05-search-failure";
 import SearchReportLine from "../results/07-search-report";
@@ -33,11 +34,13 @@ import { BackToQuestions, OpenQuestionHead, QuestionList } from "../results/11-q
 import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
 import { useDigDeeper } from "@/app/hooks/05-use-dig-deeper";
 import { useOpenQuestion } from "@/app/hooks/06-use-open-question";
+import { shelfState, useOtherSide } from "@/app/hooks/07-use-other-side";
 import { answerSearchParams, buildSearchHref, type QuestionPlace } from "@/app/lib/22-search-navigation";
 import { advancedSearchParams, buildAdvancedHref, readFilterChoice } from "@/app/lib/33-advanced-address";
 import { isFiltered } from "@/app/lib/34-advanced-filters";
 import { ask } from "@/app/lib/38-answer-store";
-import { holdsSeveral, type SeveralAnswers } from "@/app/lib/types/01-search";
+import { ON_THE_PAGE } from "@/app/lib/50-one-shelf";
+import { holdsSeveral, type SearchResults, type SeveralAnswers } from "@/app/lib/types/01-search";
 import { NO_CHOICE, type AdvancedResults, type FilterChoice } from "@/app/lib/types/02-advanced";
 
 type Answer = AdvancedResults | SeveralAnswers<AdvancedResults>;
@@ -52,14 +55,16 @@ export default function AdvancedPage({ q, one, initialChoice }: { q: string; one
   const list = whole.answer && holdsSeveral(whole.answer) ? whole.answer : null;
   const open = list?.several[question.part - 1];
   const waiting = question.part > 0 && whole.phase !== "ready";
-  const dig = useDigDeeper();
-  const { phase, failureKind, answer: found, searchingAgain, again } = useAnswerStream<Answer>(
+  const dig = useDigDeeper("acharyas");
+  const own = useAnswerStream<Answer>(
     open ? advancedSearchParams(open.question, choice, { one: true })
       : list || waiting ? params
       : advancedSearchParams(q, choice, { one }),
     true,
   );
+  const { phase, failureKind, answer: found, searchingAgain, again } = own;
   const answer = found && !holdsSeveral(found) ? found : null;
+  const his = useOtherSide<SearchResults>(answerSearchParams(q, { one }), open?.question, dig.side === "all" || dig.side === "prabhupada");
   const asked = open?.words ?? q;
   const place: QuestionPlace = open ? { part: question.part } : { one };
 
@@ -73,10 +78,6 @@ export default function AdvancedPage({ q, one, initialChoice }: { q: string; one
   const searching = phase === "loading" || searchingAgain;
   const count = answer?.passages.length ?? 0;
   const showList = list && !open;
-
-  if (answer && dig.open && phase === "ready") {
-    return <AcharyaDigDeeper key={answer.requestId} q={asked} answer={answer} initialChoice={dig.choice} onBack={dig.close} />;
-  }
 
   return (
     <div className="asp-page asp-adv-page">
@@ -105,7 +106,7 @@ export default function AdvancedPage({ q, one, initialChoice }: { q: string; one
             <QuestionList
               answers={list}
               params={params}
-              count={({ passages }) => Math.min(passages.length, CARDS_ON_THE_PAGE)}
+              count={({ passages }) => Math.min(passages.length, ON_THE_PAGE)}
               onOpen={question.show}
               oneHref={buildAdvancedHref(q, undefined, { one: true })}
             />
@@ -133,7 +134,7 @@ export default function AdvancedPage({ q, one, initialChoice }: { q: string; one
                 onAgain={again}
                 searching={searchingAgain}
               />
-              {answer.passages.slice(0, CARDS_ON_THE_PAGE).map((p, i) => (
+              {answer.passages.slice(0, ON_THE_PAGE).map((p, i) => (
                 <AcharyaCard key={`${answer.requestId}:${p.id}`} p={p} index={i} queryTerms={answer.queryTerms} />
               ))}
               {count === 0 && (
@@ -146,7 +147,7 @@ export default function AdvancedPage({ q, one, initialChoice }: { q: string; one
               {open && list && (
                 <div className="asp-qs-after"><BackToQuestions total={list.several.length} onClose={question.close} /></div>
               )}
-              <AcharyaDigDeeperCard answer={answer} onOpen={dig.show} />
+              <DigDeeperCard side="acharyas" his={his.answer?.totalResults ?? 0} theirs={count} here={Math.min(count, ON_THE_PAGE)} ways={theirWays(answer)} onOpen={dig.show} />
             </div>
           )}
 
@@ -164,6 +165,11 @@ export default function AdvancedPage({ q, one, initialChoice }: { q: string; one
         </div>
       </main>
       <SiteFooter />
+
+      {answer && dig.side && (
+        <DigDeeper q={asked} side={dig.side} onSide={dig.turn} choice={dig.choice} his={his} theirs={shelfState(own, answer)}
+          narrowed={isFiltered(choice)} onClose={dig.close} />
+      )}
     </div>
   );
 }

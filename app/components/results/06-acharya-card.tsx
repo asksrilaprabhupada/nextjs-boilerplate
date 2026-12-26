@@ -7,8 +7,8 @@
  * of one commentary were found, the best stands here and the others open in
  * reading order, with "…" where the book has more in between.
  *
- * Without an `index` it is a line of Dig Deeper: the same passage with a preview
- * of one or two sentences, until somebody opens it.
+ * The same card stands on the ācāryas' page, with its place in the answer, and in
+ * Dig Deeper, with a picture there.
  */
 "use client";
 
@@ -16,34 +16,34 @@ import { useState, type ReactNode } from "react";
 import { CitationPill } from "./04-citation-bar";
 import ReadingText, { answerWords, isLong } from "./08-reading-text";
 import { buildAcharyaCopyText } from "@/app/lib/23-passage-copy";
-import { makeSnippet } from "@/app/lib/search-v2/snippet";
 import type { AdvancedPassage } from "@/app/lib/types/02-advanced";
 
 interface Props {
   p: AdvancedPassage;
-  /** Its place in the answer. Not given in Dig Deeper. */
+  /** Its place in the answer. */
   index?: number;
+  /** What stands there instead: the face of the one who speaks. */
+  head?: ReactNode;
   queryTerms: string[];
   /** Only on /review: what stands below the passage. */
   under?: ReactNode;
 }
 
-export default function AcharyaCard({ p, index, queryTerms, under }: Props) {
+export default function AcharyaCard({ p, index, head, queryTerms, under }: Props) {
   const [open, setOpen] = useState(false);
   const more = p.parts.length > 1;
   const words = answerWords(p.text);
-  const line = index === undefined;
-  const preview = line ? makeSnippet(words, 220, queryTerms) : "";
-  const long = line ? preview !== words.replace(/\s+/g, " ").trim() : isLong(words);
+  const long = isLong(words);
   const where = `${p.acharya}, ${p.place.title}${p.place.after}`;
   const shown = open && more ? p.parts.map((part) => (part.gap ? `… ${part.text}` : part.text)).join("\n\n") : p.text;
+  const Name = index === undefined ? "h3" : "h2";
 
   return (
-    <article className={line ? "asp-aline" : "asp-acard"} aria-label={line ? where : `Passage ${index + 1}`}>
+    <article className="asp-acard" aria-label={index === undefined ? where : `Passage ${index + 1}`}>
       <div className="asp-acard-head">
-        {!line && <span aria-hidden="true" className="asp-acard-idx">{String(index + 1).padStart(2, "0")}</span>}
+        {index === undefined ? head : <span aria-hidden="true" className="asp-acard-idx">{String(index + 1).padStart(2, "0")}</span>}
         <div>
-          <h2>{p.acharya}</h2>
+          <Name>{p.acharya}</Name>
           <p className="asp-acard-place">
             {p.place.before}<em>{p.place.title}</em>{p.place.after}
             {p.translator && <> <span className="asp-acard-by">Translated by {p.translator}</span></>}
@@ -59,14 +59,12 @@ export default function AcharyaCard({ p, index, queryTerms, under }: Props) {
             <ReadingText text={answerWords(part.text)} linesKept queryTerms={queryTerms} />
           </div>
         ))
-      ) : line && !open ? (
-        <p className="asp-row-text">{preview}</p>
       ) : (
         <div className="asp-acard-words"><ReadingText text={words} linesKept queryTerms={queryTerms} folded={long && !open} /></div>
       )}
       {(more || long) && (
         <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? "Show less ↑" : more ? `Show all ${p.parts.length} parts that were found ↓` : line ? "Read the whole passage ↓" : "Read in full ↓"}
+          {open ? "Show less ↑" : more ? `Show all ${p.parts.length} parts that were found ↓` : "Read in full ↓"}
         </button>
       )}
       {p.alsoIn.length > 0 && <p className="asp-also">The same words also stand in: {p.alsoIn.join("; ")}.</p>}

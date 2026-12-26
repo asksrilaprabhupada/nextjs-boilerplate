@@ -1,31 +1,27 @@
 /**
  * 09-shelf-filters.tsx — The filters of Dig Deeper
  *
- * One quiet line for each filter; a press opens its choices, each with the number
- * of passages it would show. A book opens further into its cantos and chapters.
- * On a computer they stand beside the passages, on a phone in a window that comes
- * up from the foot of the screen. The rules are in app/lib/48-shelf-filters.ts;
- * nothing here asks a server, so the passages change with the press.
+ * One small button for each filter, in the bar above the passages that never
+ * scrolls away; a press opens its choices under it, each with the number of
+ * passages it would show. A book opens further into its cantos and chapters. One
+ * panel is open at a time; the same button, a press beside it or Escape closes it.
+ * The rules are in app/lib/48-shelf-filters.ts; nothing here asks a server, so the
+ * passages change with the press.
  *
  * A choice that would show nothing is grey and stays where it is.
  */
 "use client";
 
-import { useId, useMemo, useState } from "react";
-import { CloseButton, PopUp } from "../cinematic/22-pop-up";
+import { useId, useMemo, useState, type CSSProperties } from "react";
 import { nameFits } from "@/app/lib/34-advanced-filters";
-import {
-  isChosen, NO_SHELF_CHOICE, optionsOf, press, tickOf,
-  type Facet, type ShelfChoice, type ShelfOption,
-} from "@/app/lib/48-shelf-filters";
+import { optionsOf, press, tickOf, type Facet, type ShelfChoice, type ShelfOption } from "@/app/lib/48-shelf-filters";
 
-/** So many choices stand in an open filter; more than a few beyond that wait behind a press. */
-const AT_FIRST = 6;
-const A_FEW = 2;
+/** A longer list than this gets a box that finds a choice by its name. */
+const LONG = 8;
 
 function Chevron() {
   return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
       <path d="M6 9l6 6 6-6" />
     </svg>
   );
@@ -51,7 +47,7 @@ function Options({ facet, options, choice, opened, onOpen, onPress }: {
   onPress: (option: ShelfOption) => void;
 }) {
   return (
-    <ul className="asp-opts">
+    <ul className="asp-opts" data-inside={options.some((option) => option.inside.length > 0) || undefined}>
       {options.map((option) => {
         const tick = tickOf(choice, facet, option.key);
         const open = opened.has(option.key);
@@ -80,14 +76,16 @@ function Options({ facet, options, choice, opened, onOpen, onPress }: {
   );
 }
 
-function OneFilter<P>({ facet, list, facets, choice, onChoice, openAtFirst }: PanelProps<P> & { facet: Facet<P>; openAtFirst: boolean }) {
-  const id = useId();
-  const [open, setOpen] = useState(openAtFirst || Boolean(choice[facet.id]));
-  const [whole, setWhole] = useState(false);
+function FilterPanel<P>({ id, facet, list, facets, choice, onChoice, place, shown, onClose }: PanelProps<P> & {
+  id: string;
+  facet: Facet<P>;
+  place: CSSProperties;
+  shown: number;
+  onClose: () => void;
+}) {
   const [find, setFind] = useState("");
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const options = useMemo(() => optionsOf(list, facet, facets, choice), [list, facet, facets, choice]);
-  const ticked = choice[facet.id]?.length ?? 0;
 
   const flip = (key: string, on = !opened.has(key)) => setOpened((now) => {
     const next = new Set(now);
@@ -99,82 +97,75 @@ function OneFilter<P>({ facet, list, facets, choice, onChoice, openAtFirst }: Pa
     if (tickOf(choice, facet.id, option.key) === "off") flip(option.key, true);
     onChoice(press(choice, facet.id, option.key));
   };
-
-  const long = options.length > AT_FIRST + A_FEW;
   const found = find.trim() ? options.filter((option) => nameFits(option.name, find)) : options;
-  const shown = !long || whole || find.trim()
-    ? found
-    : options.filter((option, i) => i < AT_FIRST || tickOf(choice, facet.id, option.key) !== "off");
 
   return (
-    <section className="asp-facet">
-      <h3>
-        <button type="button" className="asp-facet-head" aria-expanded={open} aria-controls={id}
-          data-empty={options.every((option) => option.count === 0) || undefined} onClick={() => setOpen((now) => !now)}>
-          {facet.name}
-          {ticked > 0 && <span className="asp-facet-ticked"><span className="asp-sr">, chosen: </span>{ticked}</span>}
-          <Chevron />
-        </button>
-      </h3>
-      {open && (
-        <div id={id} className="asp-facet-body" role="group" aria-label={facet.name}>
-          {long && facet.find && (
-            <input className="asp-find" type="search" aria-label={facet.find} placeholder={facet.find} value={find} autoComplete="off"
-              onChange={(event) => setFind(event.target.value)} />
-          )}
-          {facet.look === "pills" ? (
-            <div className="asp-pills">
-              {options.map((option) => {
-                const on = tickOf(choice, facet.id, option.key) === "on";
-                return (
-                  <button key={option.key} type="button" role="checkbox" aria-checked={on} disabled={option.count === 0 && !on} onClick={() => pressed(option)}>
-                    {option.name} <span>{option.count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <Options facet={facet.id} options={shown} choice={choice} opened={opened} onOpen={flip} onPress={pressed} />
-          )}
-          {shown.length === 0 && <p className="asp-drop-none">Nothing with this name.</p>}
-          {long && !find.trim() && facet.look !== "pills" && (
-            <button type="button" className="asp-facet-all" aria-expanded={whole} onClick={() => setWhole((now) => !now)}>
-              {whole ? "Show fewer" : `Show all ${options.length}`}
-            </button>
-          )}
-        </div>
+    <div id={id} className="asp-dw-panel" style={place} role="group" aria-label={facet.name}>
+      {facet.find && options.length > LONG && (
+        <input className="asp-find" type="search" aria-label={facet.find} placeholder={facet.find} value={find} autoComplete="off"
+          onChange={(event) => setFind(event.target.value)} />
       )}
-    </section>
-  );
-}
-
-/** Every filter, one under the other. The first few are open. */
-export function ShelfFilters<P>({ openAtFirst, ...panel }: PanelProps<P> & { openAtFirst: number }) {
-  return <>{panel.facets.map((facet, i) => <OneFilter key={facet.id} facet={facet} {...panel} openAtFirst={i < openAtFirst} />)}</>;
-}
-
-/** The same filters in a window, for a phone. The passages behind it change at once. */
-export function ShelfFiltersWindow<P>({ shown, onClose, hint, ...panel }: PanelProps<P> & {
-  /** How many passages fit now. */
-  shown: number;
-  onClose: () => void;
-  hint: string;
-}) {
-  const heading = useId();
-  return (
-    <PopUp labelledBy={heading} className="asp-fw" onClose={onClose}>
-      <div className="asp-pop-head">
-        <h2 id={heading}>Filters</h2>
-        <CloseButton onClose={onClose} />
+      <div className="asp-dw-options">
+        {facet.look === "pills" ? (
+          <div className="asp-pills">
+            {options.map((option) => {
+              const on = tickOf(choice, facet.id, option.key) === "on";
+              return (
+                <button key={option.key} type="button" role="checkbox" aria-checked={on} disabled={option.count === 0 && !on} onClick={() => pressed(option)}>
+                  {option.name} <span>{option.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <Options facet={facet.id} options={found} choice={choice} opened={opened} onOpen={flip} onPress={pressed} />
+        )}
+        {found.length === 0 && <p className="asp-drop-none">Nothing with this name.</p>}
       </div>
-      <ShelfFilters {...panel} openAtFirst={1} />
-      <p className="asp-shelf-hint">{hint}</p>
-      <div className="asp-fw-foot">
-        <button type="button" className="asp-drop-clear" disabled={!isChosen(panel.choice)} onClick={() => panel.onChoice(NO_SHELF_CHOICE)}>Clear all</button>
+      <div className="asp-drop-foot">
+        <button type="button" className="asp-drop-clear" disabled={!choice[facet.id]?.length}
+          onClick={() => onChoice({ ...choice, [facet.id]: [] })}>Clear</button>
         <button type="button" className="asp-drop-show" onClick={onClose}>
           Show {shown} {shown === 1 ? "passage" : "passages"}
         </button>
       </div>
-    </PopUp>
+    </div>
+  );
+}
+
+/** The buttons, and the panel of the one that is open. */
+export default function ShelfFilters<P>({ open, onOpen, shown, ...panel }: PanelProps<P> & {
+  /** Which filter is open. */
+  open: string | null;
+  onOpen: (facet: string | null) => void;
+  /** How many passages fit now. */
+  shown: number;
+}) {
+  const id = useId();
+  const [place, setPlace] = useState<CSSProperties>({});
+  const facet = panel.facets.find((one) => one.id === open);
+
+  return (
+    <>
+      {facet && <div aria-hidden="true" className="asp-dw-away" onClick={() => onOpen(null)} />}
+      <div className="asp-dw-filters" role="group" aria-label="Filters">
+        {panel.facets.map(({ id: one, name }) => {
+          const ticked = panel.choice[one]?.length ?? 0;
+          return (
+            <button key={one} type="button" className="asp-fb" data-lit={ticked > 0 || undefined}
+              aria-expanded={open === one} aria-controls={open === one ? id : undefined}
+              onClick={({ currentTarget: button }) => {
+                // The panel hangs under its button; app/dig-deeper.css keeps it inside the window.
+                setPlace({ "--at-left": `${button.offsetLeft}px`, "--at-top": `${button.offsetTop + button.offsetHeight + 8}px` } as CSSProperties);
+                onOpen(open === one ? null : one);
+              }}>
+              {name}
+              {ticked > 0 ? <span className="asp-dw-ticked"><span className="asp-sr">, chosen: </span>{ticked}</span> : <Chevron />}
+            </button>
+          );
+        })}
+      </div>
+      {facet && <FilterPanel key={facet.id} id={id} facet={facet} place={place} shown={shown} onClose={() => onOpen(null)} {...panel} />}
+    </>
   );
 }

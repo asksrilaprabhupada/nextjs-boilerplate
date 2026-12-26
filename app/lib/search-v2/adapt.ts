@@ -1,9 +1,10 @@
 /**
  * adapt.ts — From the pipeline's answer to what the browser receives.
  *
- * ONE LIST, WITH THE WORDS IN IT. `passages` carries every passage shown in
- * full, in the reranker's order, with everything its card needs: words, label,
- * place, link. The page prints the list from first to last and looks nothing up.
+ * TWO LISTS, WITH THE WORDS IN THEM. `passages` carries the best ones in the
+ * reranker's order, `additional` every other one in the same order, for Dig
+ * Deeper. Each has everything its card needs: words, label, place, link. The page
+ * prints a list from first to last and looks nothing up.
  *
  * Every string here comes from the library or from a fixed table in passage.ts.
  * No model's output reaches this file.
@@ -19,18 +20,16 @@ import {
   talkKind,
   writerName,
 } from "@/app/lib/search-v2/passage";
-import type { AdditionalPassage, PipelineOutput } from "@/app/lib/search-v2/pipeline";
+import type { PipelineOutput } from "@/app/lib/search-v2/pipeline";
 import type { Candidate } from "@/app/lib/search-v2/passage";
 import type { Piece } from "@/app/lib/search-v2/library";
 import type { VerifiedPassage } from "@/app/lib/search-v2/verify";
 import type {
-  AdditionalSearchPassage,
   PassageIdentity,
   SearchPassage,
   SearchResults,
 } from "@/app/lib/types/01-search";
 
-/** What a card and a Dig Deeper line say in the same words. */
 function identityOf(piece: Piece, candidate: Candidate): PassageIdentity {
   const isTalk = candidate.source_type === "lecture";
   const speakers = isTalk ? speakersOf(piece) : null;
@@ -66,21 +65,14 @@ export function toWirePassage(p: VerifiedPassage): SearchPassage {
     contextNotice: contextNoticeOf(piece),
     rerankScore: candidate.rerankScore,
     alsoAppearsIn: candidate.alternates.length,
-  };
-}
-
-export function toWireAdditional(a: AdditionalPassage): AdditionalSearchPassage {
-  return {
-    ...identityOf(a.candidate.piece, a.candidate),
-    snippet: a.snippet,
-    rerankScore: a.candidate.rerankScore,
+    ...(candidate.pinned ? { named: true } : {}),
   };
 }
 
 export function adaptToSearchResults(query: string, out: PipelineOutput): SearchResults {
   const { telemetry } = out;
   const passages = out.passages.map(toWirePassage);
-  const additional = out.additional.map(toWireAdditional);
+  const additional = out.additional.map(toWirePassage);
   return {
     query,
     passages,

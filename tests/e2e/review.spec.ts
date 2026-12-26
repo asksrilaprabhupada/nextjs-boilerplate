@@ -36,9 +36,10 @@ test("a visit is counted once, whatever is asked, opened or loaded anew, and not
   await expect(page.getByRole("article").first()).toBeVisible();
   await page.getByRole("article").first().getByRole("button", { name: /Copy/ }).click();
   await page.getByRole("button", { name: "Open Dig Deeper" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const window = page.getByRole("dialog", { name: /^Dig deeper/ });
+  await expect(window).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(window).toBeVisible();
   // The one message is empty, and no cookie was set.
   expect(told).toEqual([null]);
   expect(await page.context().cookies()).toEqual([]);
@@ -138,6 +139,14 @@ for (const [name, size] of [["phone", PHONE], ["computer", COMPUTER]] as const) 
     const first = CLEAN_RESPONSIVE_SEARCH_RESULT.passages[0];
     await expect(page.getByRole("article").first()).toContainText(first.text.split("\n")[0]);
     expect(await sideways(page)).toBe(0);
+
+    // Dig Deeper holds what was kept of both sides, and closing it leaves the place as it was.
+    await page.getByRole("button", { name: "Open Dig Deeper" }).click();
+    const window = page.getByRole("dialog", { name: /^Dig deeper/ });
+    await window.getByRole("button", { name: "Everything" }).click();
+    await expect(window.getByRole("article")).toHaveCount(11);
+    await window.getByRole("button", { name: "Close" }).click();
+    await expect(window).toHaveCount(0);
 
     // A judgement is stored at once, also when two presses follow quickly, and stays when the shelf changes.
     await page.getByRole("button", { name: "Partly" }).click();

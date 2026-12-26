@@ -5,19 +5,15 @@
  *
  * The server sends `results.passages`: every passage the reranker judged
  * relevant, words included, in the reranker's order. This component walks that
- * list from first to last and prints each passage — its index, its label, its
- * words, and the citation bar (medal + number, "Read in full ↗", Copy). The
- * first passage is the lead card. There is no look-up table, no id-joining, no
- * second list, and nothing written by a model: no title, no summary, no
- * context. Long passages FOLD (preview + expand in place); they are never
- * truncated away. How the words are set (a verse in its own lines, its
- * translation under it, the light on the line closest to the question) is
- * decided in 08-reading-text.tsx, which changes none of them.
+ * list from first to last and prints each passage as a card (13-passage-card.tsx).
+ * There is no look-up table, no id-joining, and nothing written by a model: no
+ * title, no summary, no context.
  *
  * Around the passages: the short "read in full" note, whose "Why this matters"
  * opens a window (12-before-you-follow.tsx), and the choice All, Books, Talks,
- * Letters at the top; the Dig Deeper card ("N more passages retrieved in
- * this search", opening Dig Deeper); the way to the previous ācāryas' books; and
+ * Letters at the top; the Dig Deeper card, which opens the window with every
+ * passage of this search (03-dig-deeper.tsx); the way to the previous ācāryas'
+ * books; and
  * the full disclaimer beside the photograph of Śrīla Prabhupāda at his desk.
  *
  * "All" opens with the best few passages, and one button shows the rest: seven
@@ -34,28 +30,14 @@
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import SearchReportLine from "./07-search-report";
-import CitationBar from "./04-citation-bar";
 import { ACHARYA_VOLUMES, PictureCredits } from "../cinematic/18-books-tab";
-import { HisDigDeeperCard } from "./03-cinematic-dig-deeper";
+import { DigDeeperCard, hisWays } from "./03-dig-deeper";
 import BeforeYouFollow, { YourGuru } from "./12-before-you-follow";
-import ReadingText, { answerWords, isLong, VerseItself } from "./08-reading-text";
-import { stripPurportBoilerplate } from "@/app/lib/09-purport-format";
+import PassageCard from "./13-passage-card";
 import { countSources, sourceOf, type DigSource } from "@/app/lib/31-dig-deeper";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
-import type { ShelfChoice } from "@/app/lib/48-shelf-filters";
-import type { SearchPassage, SearchResults } from "@/app/lib/types/01-search";
-
-/** The words a card shows, as copied with its reference. */
-function fullTextFor(p: SearchPassage): string {
-  if (p.type === "verse") {
-    const parts: string[] = [];
-    if (p.text?.trim()) parts.push(p.text.trim());
-    const pur = stripPurportBoilerplate(p.purport || "").trim();
-    if (pur) parts.push(pur);
-    return parts.join("\n\n");
-  }
-  return (p.text || "").trim();
-}
+import type { DigStart } from "@/app/lib/50-one-shelf";
+import type { SearchResults } from "@/app/lib/types/01-search";
 
 function BookIcon({ size = 20 }: { size?: number }) {
   return (
@@ -86,75 +68,6 @@ const SOURCE_TABS: readonly { source: DigSource | null; name: string }[] = [
   { source: "letter", name: "Letters" },
 ];
 
-function PassageCard({ p, index, queryTerms, hidden, under }: { p: SearchPassage; index: number; queryTerms: string[]; hidden: boolean; under?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const lead = index === 0;
-  const n = String(index + 1).padStart(2, "0");
-
-  let words: ReactNode;
-  if (p.type === "verse") {
-    const purport = answerWords(p.purport || "");
-    const long = isLong(purport);
-    words = (
-      <>
-        <VerseItself sanskrit={p.sanskrit} transliteration={p.transliteration} />
-        <div className="asp-ptext"><ReadingText text={answerWords(p.text || "")} queryTerms={queryTerms} /></div>
-        {purport && (
-          <div className="asp-purport">
-            {p.purportLabel && <p className="asp-passage-label">{p.purportLabel}</p>}
-            <div className="asp-body"><ReadingText text={purport} queryTerms={queryTerms} folded={long && !open} /></div>
-            {long && (
-              <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-                {open ? "Show less ↑" : "Read the full purport ↓"}
-              </button>
-            )}
-          </div>
-        )}
-      </>
-    );
-  } else {
-    const body = answerWords(p.text || "");
-    const long = isLong(body);
-    words = (
-      <>
-        <div className="asp-body"><ReadingText text={body} talk={p.type === "lecture"} queryTerms={queryTerms} folded={long && !open} /></div>
-        {long && (
-          <button type="button" className="asp-fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? "Show less ↑" : "Read in full ↓"}
-          </button>
-        )}
-      </>
-    );
-  }
-
-  return (
-    <article
-      id={`source-${index}`}
-      className={`asp-passage${lead ? " asp-passage-lead" : ""} asp-rise`}
-      style={{ animationDelay: `${300 + Math.min(index, 6) * 70}ms` }}
-      aria-label={`Passage ${index + 1}`}
-      data-passage-type={p.type}
-      hidden={hidden}
-      tabIndex={-1}
-    >
-      <div className="asp-passage-head">
-        <span aria-hidden="true" className="asp-passage-idx">{n}</span>
-        {p.label && <p className="asp-passage-label">{p.label}</p>}
-      </div>
-      {p.provenanceNote && <p className="asp-passage-note">{p.provenanceNote}</p>}
-      {p.contextNotice && <p className="asp-passage-context">{p.contextNotice}</p>}
-      {words}
-      {p.alsoAppearsIn > 0 && (
-        <p className="asp-also">
-          This passage also appears in {p.alsoAppearsIn} other {p.alsoAppearsIn === 1 ? "place" : "places"}.
-        </p>
-      )}
-      <CitationBar passage={p} copyText={fullTextFor(p)} glint={lead} />
-      {under}
-    </article>
-  );
-}
-
 interface Props {
   results: SearchResults;
   /** The visitor's own words. One of several questions was searched in a completed form (`results.query`), which is never shown. */
@@ -166,8 +79,10 @@ interface Props {
   view: AnswerView;
   onView: (view: AnswerView) => void;
   onSearch: (q: string) => void;
-  /** Opens the Dig Deeper screen, with these filters ticked. */
-  onOpenDigDeeper: (choice?: ShelfChoice) => void;
+  /** How many passages of the ācāryas the same search found; 0 while they are not here. */
+  theirs?: number;
+  /** Opens the Dig Deeper window. */
+  onOpenDigDeeper: (start: DigStart) => void;
   /** Only on /review: what stands below a passage, by its place in the answer. */
   under?: (index: number) => ReactNode;
 }
@@ -179,7 +94,7 @@ function OtherPassages({ total, shown, className }: { total: number; shown: numb
 }
 
 export default function NarrativeResponse({
-  results, asked = results.query, advancedHref = buildAdvancedHref(asked), after, view, onView, onSearch, onOpenDigDeeper, under,
+  results, asked = results.query, advancedHref = buildAdvancedHref(asked), after, view, onView, onSearch, theirs = 0, onOpenDigDeeper, under,
 }: Props) {
   const passages = results.passages || [];
   const queryTerms = results.queryTerms || [];
@@ -279,7 +194,7 @@ export default function NarrativeResponse({
 
             {after && <div className="asp-qs-after">{after}</div>}
 
-            <HisDigDeeperCard results={results} onOpen={onOpenDigDeeper} />
+            <DigDeeperCard side="prabhupada" his={results.totalResults} theirs={theirs} here={passages.length} ways={hisWays(results)} onOpen={onOpenDigDeeper} />
 
             <section className="asp-advcard" aria-labelledby="asp-adv-h">
               <div className="asp-advcard-in">

@@ -80,6 +80,10 @@ export interface AdvancedPassage {
   opens: "words" | "book" | null;
   /** Which filters it fits, for Dig Deeper. Missing in answers kept from before 26 December 2026. */
   fit?: FilterFit;
+  /** The reranker's score of these words, on the same scale as on Śrīla Prabhupāda's side; null when there was none. */
+  score?: number | null;
+  /** The visitor named this verse, so it stands first whatever its score. */
+  named?: true;
 }
 
 export interface AdvancedResults {

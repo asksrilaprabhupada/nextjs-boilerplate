@@ -51,7 +51,7 @@ export function reportOf(telemetry: SearchTelemetry): SearchReport {
     telemetry.judged > 0 || failed("reranking")
       ? step("ranking", telemetry.stageDurationsMs.reranking, telemetry.judged, failed("reranking"))
       : notNeeded("ranking"),
-    step("checking", telemetry.stageDurationsMs.verifying, telemetry.main, failed("verifying")),
+    step("checking", telemetry.stageDurationsMs.verifying, telemetry.main + telemetry.additional, failed("verifying")),
   ];
   return {
     totalMs: telemetry.totalDurationMs,

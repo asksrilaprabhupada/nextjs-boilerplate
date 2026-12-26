@@ -28,7 +28,7 @@ function doneText({ step, count }: SearchStep): string {
     case "understanding": return n > 0 ? `${many(n, "topic")} picked` : "no topic fits";
     case "verse": return n > 0 ? "found" : "not found in these books";
     case "ranking": return `${many(n, "passage")} compared`;
-    case "checking": return `${many(n, "passage")} shown`;
+    case "checking": return `${many(n, "passage")} compared`;
     default: return `${many(n, "passage")} found`;
   }
 }

@@ -36,17 +36,19 @@ const PHASE: Record<AnswerState["status"], Phase> = {
 /**
  * @param params the query string of /api/search, without `stream`
  * @param keepAnswer leave the last answer in place while the next one is searched
+ * @param wanted false: only show what is known, and ask nothing
  */
-export function useAnswerStream<T extends object>(params: string, keepAnswer = false): AnswerStream<T> {
+export function useAnswerStream<T extends object>(params: string, keepAnswer = false, wanted = true): AnswerStream<T> {
   const state = useSyncExternalStore(subscribe, () => read(params) ?? SEARCHING, () => SEARCHING);
   const [last, setLast] = useState<object | null>(null);
   if (state.answer && state.answer !== last) setLast(state.answer);
 
   useEffect(() => {
+    if (!wanted) return;
     // The page can read the kept answer from here on (KEPT_ANSWER_SCRIPT).
     document.documentElement.removeAttribute("data-kept");
     ask(params);
-  }, [params]);
+  }, [params, wanted]);
 
   const searchingAgain = state.status === "searching" && state.answer !== null;
   return {

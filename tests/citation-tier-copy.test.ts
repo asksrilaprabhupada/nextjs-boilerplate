@@ -1,5 +1,5 @@
 /**
- * citation-tier-copy.test.ts — The second tier must not claim to be the library.
+ * citation-tier-copy.test.ts — Dig Deeper must not claim to be the library.
  *
  * The heading used to read "664 more passages — every one the library found".
  * That was not true and could not be: the candidate pool is capped at 700 rows
@@ -15,18 +15,18 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SOURCE = readFileSync(
-  join(process.cwd(), "app/components/results/03-cinematic-dig-deeper.tsx"),
+  join(process.cwd(), "app/components/results/03-dig-deeper.tsx"),
   "utf8",
 );
 
 /** The rendered summary line, with the JSX comment block stripped out. */
 const SUMMARY_LINE = SOURCE.split("\n")
-  .filter((line) => line.includes("retrieved in this search"))
+  .filter((line) => line.includes("found in this search"))
   .join(" ");
 
 describe("the citation tier says what it actually is", () => {
-  it("says the passages were retrieved in this search", () => {
-    expect(SUMMARY_LINE).toContain("retrieved in this search");
+  it("says the passages were found in this search", () => {
+    expect(SUMMARY_LINE).toContain("found in this search");
   });
 
   it("never claims to be everything the library holds", () => {

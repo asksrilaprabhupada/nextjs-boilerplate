@@ -1,5 +1,5 @@
 /**
- * select.ts — What is shown in full, and what goes to Dig Deeper.
+ * select.ts — What stands on the answer page, and what waits in Dig Deeper.
  *
  *   main list     the first 20 in the reranker's order, verses named by the
  *                 visitor ahead of everything
@@ -10,7 +10,8 @@
  * push four other teachings off the page. The best-judged piece of a verse takes
  * its place in the main list. If that piece is the translation, its card already
  * shows the whole purport, and the verse's other pieces are not listed again.
- * If it is a paragraph of the purport, the others stay in Dig Deeper.
+ * If it is a paragraph of the purport, the others stay in Dig Deeper, where the
+ * same holds: after the card of a verse, nothing of its purport comes again.
  *
  * Nothing else is taken away, with one exception: a letter without a receiver or
  * a date cannot be framed as correspondence, and unframed it reads as a rule for
@@ -18,13 +19,13 @@
  */
 import type { RankedCandidate } from "@/app/lib/search-v2/rerank";
 
-/** Passages shown in full. */
+/** Passages on the answer page. */
 export const MAIN_TIER_MAX = 20;
 
 export interface SelectionResult {
   main: RankedCandidate[];
   additional: RankedCandidate[];
-  /** Pieces already shown inside a verse card of the main list. */
+  /** Pieces already shown inside a verse card. */
   shownInside: number;
   /** Letters that cannot be labelled honestly. */
   unlabellable: number;
@@ -73,12 +74,12 @@ export function selectPassages(ranked: RankedCandidate[], max = MAIN_TIER_MAX): 
   const additional = labellable.filter((c) => {
     if (inMain.has(c.passage_key)) return false;
     const card = cardOf(c);
-    const shown = card ? cards.get(card) : undefined;
     // Only a card that prints the purport covers the purport's paragraphs.
-    if (shown?.source_type === "verse") {
+    if (card && cards.get(card)?.source_type === "verse") {
       shownInside += 1;
       return false;
     }
+    if (card && c.source_type === "verse") cards.set(card, c);
     return true;
   });
 

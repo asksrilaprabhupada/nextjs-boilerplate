@@ -1,10 +1,10 @@
 /**
- * verify.ts — Every passage shown in full is read again and checked.
+ * verify.ts — Every passage is read again and checked before it is sent.
  *
  * A piece's text is stored twice in the library: as the piece that is searched,
  * and as the paragraphs (or the verse) it was made from. Just before a page is
- * sent, every passage of the main list is read afresh and its words are compared
- * with those source paragraphs. A passage that is not word for word the same is
+ * sent, every passage of the answer and of Dig Deeper is read afresh and its words
+ * are compared with those source paragraphs. A passage that is not word for word the same is
  * not shown. The answer counts it (droppedBlocks) and the server log names it.
  *
  * The comparison forgives only what does not change a word: spaces, and the
@@ -75,18 +75,18 @@ function purportText(piece: Piece): string | null {
 /** @throws SearchInfrastructureError when the fresh read itself fails. */
 export async function readAndVerify(
   db: RpcCapableClient,
-  main: RankedCandidate[],
+  chosen: RankedCandidate[],
   requestId: string,
 ): Promise<VerifyResult> {
   const verified: VerifiedPassage[] = [];
   const dropped: DroppedPassage[] = [];
-  if (main.length === 0) return { verified, dropped };
+  if (chosen.length === 0) return { verified, dropped };
 
-  const fresh = await readPieces(db, main.map((c) => c.passage_key), true, {
+  const fresh = await readPieces(db, chosen.map((c) => c.passage_key), true, {
     stage: "verifying",
     requestId,
   });
-  for (const candidate of main) {
+  for (const candidate of chosen) {
     const piece = fresh.get(candidate.passage_key);
     const reason: DroppedPassage["reason"] | null = !piece
       ? "not_found"

@@ -97,8 +97,8 @@ function knowEachQuestion(params: string, answer: object | SeveralAnswers<object
 /* ── the tab's own storage ────────────────────────────────────────────────── */
 
 /** The number changes when an old answer could no longer be shown by the page. */
-const STORE = "asp-answer-1:";
-const STORE_LIST = "asp-answers-1";
+const STORE = "asp-answer-2:";
+const STORE_LIST = "asp-answers-2";
 const KEPT_IN_TAB = 8;
 const KEPT_FOR_MS = 12 * 60 * 60 * 1000;
 

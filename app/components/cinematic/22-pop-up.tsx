@@ -5,30 +5,42 @@
  * the darkened page; on the phone it comes up from the foot of the screen. It is
  * the browser's own <dialog>: Escape and a press beside it close it, the
  * keyboard stays inside while it is open, and afterwards the focus goes back to
- * where it was. What carries data-first gets the focus when it opens.
+ * where it was. What carries data-first gets the focus when it opens. A window may
+ * open another one over it; each closes alone.
  *
  * ExampleQuestions: ten questions. A chosen one is written into the question
  * box; it does not search by itself (the visitor presses Enter or Ask).
  */
 "use client";
 
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { EXAMPLE_QUESTIONS } from "@/app/lib/35-ask-page";
 
 export function PopUp({
   labelledBy,
   className = "",
   onClose,
+  onEscape = onClose,
   children,
   ...rest
 }: {
   labelledBy: string;
   className?: string;
   onClose: () => void;
+  /** What Escape does while something smaller is open inside the window. */
+  onEscape?: () => void;
   children: ReactNode;
   "data-live"?: "true" | "false";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  /** The press began beside the window. One that began inside marks words and ends anywhere. */
+  const beganBeside = useRef(false);
+
+  const isBeside = ({ target, clientX, clientY }: MouseEvent<HTMLElement>): boolean => {
+    if (!ref.current || target !== ref.current) return false;
+    const box = ref.current.getBoundingClientRect();
+    return clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom;
+  };
 
   // A layout effect: it is undone while the dialog still stands in the page.
   useLayoutEffect(() => {
@@ -50,16 +62,14 @@ export function PopUp({
       className={`asp-pop ${className}`.trim()}
       aria-labelledby={labelledBy}
       onCancel={(event) => {
+        if (event.target !== ref.current) return; // A window over this one.
         event.preventDefault();
-        onClose();
+        onEscape();
       }}
-      onClick={(event) => {
-        if (event.target !== ref.current) return;
-        const box = ref.current.getBoundingClientRect();
-        const beside =
-          event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
-        if (beside) onClose();
-      }}
+      // A browser may close it by itself, at a second Escape in a row.
+      onClose={(event) => { if (event.target === ref.current && !ref.current.open) onClose(); }}
+      onPointerDown={(event) => { beganBeside.current = isBeside(event); }}
+      onClick={(event) => { if (beganBeside.current && isBeside(event)) onClose(); }}
       {...rest}
     >
       {children}

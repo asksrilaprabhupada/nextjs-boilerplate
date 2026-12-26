@@ -11,12 +11,12 @@ import {
 import { buildSearchHref } from "@/app/lib/22-search-navigation";
 import { buildPassageCopyText } from "@/app/lib/23-passage-copy";
 import { SEARCH_PROGRESS_LABELS } from "@/app/lib/24-search-progress";
-import { toWireAdditional } from "@/app/lib/search-v2/adapt";
+import { toWirePassage } from "@/app/lib/search-v2/adapt";
 import type { Piece } from "@/app/lib/search-v2/library";
 import type { DegradedSource, FriendlySearchLane } from "@/app/lib/types/01-search";
-import { letter, piece, purport, ranked, talk, verse } from "./helpers/library";
+import { piece, ranked, talk, verse } from "./helpers/library";
 
-const line = (p: Piece) => toWireAdditional({ candidate: ranked(p), snippet: "…" });
+const line = (p: Piece) => toWirePassage({ piece: p, text: p.body, purport: null, candidate: ranked(p) });
 const missing = (...lanes: FriendlySearchLane[]): DegradedSource[] =>
   lanes.map((source) => ({ source, reason: "temporarily unavailable" }));
 
