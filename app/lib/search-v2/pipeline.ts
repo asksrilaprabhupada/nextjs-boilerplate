@@ -121,6 +121,8 @@ export interface PipelineInput {
   shelf?: Shelf;
   /** Keeps the search to some sources of the shelf (Advanced and its filters). */
   onlyFrom?: string[];
+  /** How many passages are read and judged; the usual number when not given. */
+  pool?: number;
   onStage?: OnPipelineStage;
   /** Work that the other search of the same question shares (together.ts), and test seams. */
   understand?: (input: UnderstandInput) => Promise<Understanding>;
@@ -206,7 +208,7 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
   const joined = fuse(found.lists);
   onStage?.("fusing", { found: joined.length });
   const points = new Map(joined.map((p) => [p.id, p.points]));
-  const poolIds = [...new Set([...pinned, ...joined.slice(0, SEARCH_CONFIG.pool).map((p) => p.id)])];
+  const poolIds = [...new Set([...pinned, ...joined.slice(0, input.pool ?? SEARCH_CONFIG.pool).map((p) => p.id)])];
   const pieces = await timed("reading", () =>
     readPieces(db, poolIds, false, { stage: "reading", requestId }));
   const allowed = onlyFrom ? new Set(onlyFrom) : null;

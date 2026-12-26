@@ -1,12 +1,12 @@
 /** The language-model step: it may only add, and it may never stop a search. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GenAiLike } from "@/app/lib/search-v2/ask-model";
 import {
   acceptCorrection,
   acceptTags,
   buildPrompt,
   forgetTags,
   understandQuestion,
-  type GenAiLike,
 } from "@/app/lib/search-v2/understand";
 import type { Tag } from "@/app/lib/search-v2/library";
 import { door } from "./helpers/library";

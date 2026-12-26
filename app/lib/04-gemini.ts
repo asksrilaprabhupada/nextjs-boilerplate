@@ -1,12 +1,12 @@
 /**
  * 04-gemini.ts — One request to Google Gemini, answered as JSON
  *
- * Used by the search's one language-model step (search-v2/understand.ts). A
+ * Used by the search's two language-model steps (search-v2/ask-model.ts). A
  * plain request instead of Google's own package: the package is several
  * megabytes, and reading it is what a visitor waited for whenever the website
  * had just woken up. A failed request throws an error with its HTTP `status`.
  */
-import type { GenAiLike } from "@/app/lib/search-v2/understand";
+import type { GenAiLike } from "@/app/lib/search-v2/ask-model";
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 
