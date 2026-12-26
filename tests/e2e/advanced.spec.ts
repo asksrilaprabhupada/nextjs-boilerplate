@@ -13,6 +13,7 @@ import {
   ADVANCED_RESULT,
   CLEAN_RESPONSIVE_SEARCH_RESULT,
   failureEventStream,
+  LONG_ADVANCED_RESULT,
   RESPONSIVE_SEARCH_RESULT,
   RESPONSIVE_TEST_QUERY,
   resultEventStream,
@@ -226,6 +227,50 @@ test("phone: one Filters button holds all four", async ({ page }) => {
   await expect(bar.getByRole("button", { name: "Filters · 1" })).toBeFocused();
   await expect(page).toHaveURL(/scripture=sb$/);
 });
+
+for (const [device, size] of [["phone", PHONE], ["computer", COMPUTER]] as const) {
+  test(`${device}: twenty passages stand on the page, the others in Dig Deeper with filters of their own`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const asked = await answerBoth(page, { theirs: LONG_ADVANCED_RESULT });
+    await page.goto(`/search?${QUESTION}`);
+    await page.getByRole("link", { name: "Open Advanced" }).click();
+    await expect(page.getByRole("article")).toHaveCount(20);
+    await expect(page.getByRole("button", { name: /^Show \d+ more/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Open Dig Deeper" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("6 more passages retrieved in this search");
+    await expect(page).toHaveURL(/\/advanced\?q=[^#]+#dig-deeper$/);
+    const rows = page.locator(".asp-rows > li");
+    await expect(rows).toHaveCount(6);
+
+    if (device === "phone") await page.getByRole("button", { name: "Filters", exact: true }).click();
+    const filters = device === "phone" ? page.getByRole("dialog", { name: "Filters" }) : page.getByRole("navigation", { name: "Filter passages" });
+    await filters.getByRole("checkbox", { name: `${VISVANATHA} 3` }).click();
+    if (device === "phone") await filters.getByRole("button", { name: "Scripture", exact: true }).click();
+    await filters.getByRole("checkbox", { name: /^Śrīmad-Bhāgavatam 3/ }).click();
+    await filters.getByRole("checkbox", { name: /^Canto 11/ }).click();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    if (device === "phone") await page.keyboard.press("Escape");
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByRole("list", { name: "Chosen filters" })).toContainText("Śrīmad-Bhāgavatam · Canto 11");
+
+    // A line opens to the whole passage, here on the page.
+    await expect(rows.first()).not.toContainText("Its last words");
+    await rows.first().getByRole("button", { name: "Read the whole passage" }).click();
+    await expect(rows.first()).toContainText("Its last words");
+    await expect(rows.first()).toContainText("Translated by HH Bhanu Swami");
+
+    // The filters stay within reach in a long list.
+    await page.getByRole("button", { name: "Clear all" }).last().click();
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await expect(device === "phone" ? page.getByRole("button", { name: /^Filters/ }) : filters).toBeInViewport();
+
+    await page.goBack();
+    await expect(page.getByRole("article")).toHaveCount(20);
+    await expect(page).toHaveURL(/\/advanced\?q=[^#]+$/);
+    // Nothing of this asked the server again.
+    expect(searches(asked)).toEqual(["both"]);
+  });
+}
 
 test("the parts of one commentary open in reading order, with the gap shown", async ({ page }) => {
   await answerBoth(page);

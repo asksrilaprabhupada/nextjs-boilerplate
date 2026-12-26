@@ -31,6 +31,8 @@ export interface PassageIdentity {
   /* ── the attribution line ── */
   /** e.g. "Bhagavad-gītā 6.34 · Translation". */
   label: string;
+  /** Talks only: "Lecture", "Conversation", "Morning walk" … Missing in answers kept from before 26 December 2026. */
+  talk?: string;
   /** Whose words these are not, or that a speaker is not known. Often empty. */
   provenanceNote: string;
 

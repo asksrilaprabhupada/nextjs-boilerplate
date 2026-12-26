@@ -8,7 +8,8 @@
  * screen never shows here (the owner, 25 December 2026): whoever is quicker than
  * the search sees this page and one quiet line. The question and the filters stand
  * in the address, so a reload or a shared link shows the same page; the Back
- * button returns to Śrīla Prabhupāda's answer.
+ * button returns to Śrīla Prabhupāda's answer. The best twenty passages stand
+ * here; the others are in Dig Deeper, which needs no search of its own.
  */
 "use client";
 
@@ -20,22 +21,21 @@ import BooksTab, { PictureCredits } from "./18-books-tab";
 import AdvancedFilterBar from "./21-advanced-filters";
 import HeaderSearch from "./29-header-search";
 import AcharyaCard from "../results/06-acharya-card";
+import AcharyaDigDeeper, { AcharyaDigDeeperCard, CARDS_ON_THE_PAGE } from "../results/10-acharya-dig-deeper";
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import SearchFailure from "../results/05-search-failure";
 import SearchReportLine from "../results/07-search-report";
 import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
+import { useDigDeeper } from "@/app/hooks/05-use-dig-deeper";
 import { answerSearchParams, buildSearchHref } from "@/app/lib/22-search-navigation";
 import { advancedSearchParams, buildAdvancedHref } from "@/app/lib/33-advanced-address";
 import { isFiltered } from "@/app/lib/34-advanced-filters";
 import { ask } from "@/app/lib/38-answer-store";
 import type { AdvancedResults, FilterChoice } from "@/app/lib/types/02-advanced";
 
-/** Cards shown at once; the rest follow on a press. */
-const CARDS_AT_ONCE = 20;
-
 export default function AdvancedPage({ q, initialChoice }: { q: string; initialChoice: FilterChoice }) {
   const [choice, setChoice] = useState(initialChoice);
-  const [cards, setCards] = useState(CARDS_AT_ONCE);
+  const dig = useDigDeeper();
   const { phase, failureKind, answer, searchingAgain, again } =
     useAnswerStream<AdvancedResults>(advancedSearchParams(q, choice), true);
 
@@ -45,13 +45,16 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
 
   const choose = (next: FilterChoice) => {
     setChoice(next);
-    setCards(CARDS_AT_ONCE);
     window.history.replaceState(window.history.state, "", buildAdvancedHref(q, next));
   };
 
   const searching = phase === "loading" || searchingAgain;
   const found = answer?.passages.length ?? 0;
   const answerHref = buildSearchHref(q);
+
+  if (answer && dig.open && phase === "ready") {
+    return <AcharyaDigDeeper key={answer.requestId} q={q} answer={answer} initialChoice={dig.choice} onBack={dig.close} />;
+  }
 
   return (
     <div className="asp-page asp-adv-page">
@@ -92,7 +95,7 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
                 onAgain={again}
                 searching={searchingAgain}
               />
-              {answer.passages.slice(0, cards).map((p, i) => (
+              {answer.passages.slice(0, CARDS_ON_THE_PAGE).map((p, i) => (
                 <AcharyaCard key={`${answer.requestId}:${p.id}`} p={p} index={i} queryTerms={answer.queryTerms} />
               ))}
               {found === 0 && (
@@ -102,11 +105,7 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
                     : "No passages found for that phrasing. Try other words, or a different spelling."}
                 </p>
               )}
-              {found > cards && (
-                <button type="button" className="asp-btn-ghost asp-adv-more" onClick={() => setCards((n) => n + CARDS_AT_ONCE)}>
-                  Show {Math.min(CARDS_AT_ONCE, found - cards)} more
-                </button>
-              )}
+              <AcharyaDigDeeperCard answer={answer} onOpen={dig.show} />
             </div>
           )}
 

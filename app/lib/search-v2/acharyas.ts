@@ -216,6 +216,22 @@ function voiceOf(row: SourceFields): Voice | null {
   return writer ? { people: [writer], kind: row.kind === "introduction" || row.kind === "foreword" ? "commentary" : ownKind } : null;
 }
 
+/** Which filters a text fits. */
+function fitFor(work: string, voice: Voice): FilterFit {
+  return {
+    by: voice.people.length > 0 ? voice.people.map(slug) : [UNNAMED_ID],
+    book: work,
+    scripture: scriptureOf(work),
+    kind: voice.kind,
+  };
+}
+
+/** The same for one found piece, so that Dig Deeper sorts by the very same rules. */
+export function fitOf(piece: Piece): FilterFit | undefined {
+  const voice = voiceOf({ ...piece, author: piece.book_author });
+  return voice ? fitFor(workOf(piece.book_id), voice) : undefined;
+}
+
 /* ── the whole shelf ──────────────────────────────────────────────────────── */
 
 interface Source extends FilterFit {
@@ -253,13 +269,7 @@ export function buildShelf(rows: ShelfRow[]): AcharyaShelf {
     // Scripture stands here only for a book that is nothing but scripture.
     if (voice.kind === "scripture" && explained.has(work)) continue;
     for (const name of voice.people) people.add(name);
-    sources.push({
-      key: sourceKey(row),
-      by: voice.people.length > 0 ? voice.people.map(slug) : [UNNAMED_ID],
-      book: work,
-      scripture: scriptureOf(work),
-      kind: voice.kind,
-    });
+    sources.push({ key: sourceKey(row), ...fitFor(work, voice) });
     const known = works.get(work) ?? {
       title: row.title,
       author: VERSES_OF_SCRIPTURE.has(work) ? null : person(row.author),

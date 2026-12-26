@@ -14,6 +14,7 @@ import { extractQueryTerms } from "@/app/lib/10-passage-fold";
 import {
   buildShelf,
   describe,
+  fitOf,
   isMixedText,
   knownChoice,
   sourcesFor,
@@ -106,6 +107,7 @@ export function toCards(passages: VerifiedPassage[]): AdvancedPassage[] {
       alsoIn: [...new Set(candidate.alternates.map((a) => a.reference ?? "").filter((r) => r && r !== here))],
       url,
       opens: url ? (url === piece.book_link ? "book" : "words") : null,
+      fit: fitOf(piece),
     };
   });
 }

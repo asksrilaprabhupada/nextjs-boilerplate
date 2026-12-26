@@ -1493,64 +1493,134 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
 }
 .asp-dig-sub { margin: 16px 0 0; font-size: 16px; color: var(--asp-scene-muted); overflow-wrap: anywhere; }
 
+/* "hidden" would make the page a scroller of its own, and nothing in it could stay in sight. */
+.asp-page.asp-dig { overflow-x: clip; }
 .asp-dig-main { padding-top: 48px; padding-bottom: 110px; }
-.asp-dig-layout { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px; }
+.asp-dig-layout { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: 48px; }
+.asp-dig-results { min-width: 0; }
+.asp-dig-results:only-child { grid-column: 1 / -1; }
+/* The filters stay in sight beside a long list, and scroll by themselves when many are open. */
 .asp-shelf {
-  flex: 0 1 300px;
-  min-width: 0;
-  padding: 22px 14px 18px;
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh / var(--asp-zoom) - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 8px 14px 18px;
   border-radius: 20px;
   background: var(--asp-card);
   border: 1px solid var(--asp-line);
   box-shadow: 0 1px 2px rgba(43, 37, 25, 0.04), 0 10px 30px rgba(43, 37, 25, 0.06);
 }
-.asp-shelf-step { margin: 0 14px; font-size: 11px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--asp-muted); }
-.asp-shelf-list { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-.asp-shelf-rule { margin: 16px 14px; height: 1px; background: var(--asp-line); }
-.asp-f {
+.asp-facet + .asp-facet { border-top: 1px solid var(--asp-line); }
+.asp-facet h3 { margin: 0; }
+.asp-facet-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: 52px;
+  padding: 0 12px;
   border: 0;
   border-radius: 12px;
   background: transparent;
   font-family: var(--asp-sans);
-  font-size: 14.5px;
-  line-height: 1.3;
-  color: var(--asp-ink);
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--asp-ink-strong);
   text-align: left;
-  text-decoration: none;
   cursor: pointer;
-  transition: background 160ms;
 }
-.asp-f:hover { background: var(--asp-well); color: var(--asp-ink); }
-.asp-f[aria-pressed="true"] { background: var(--asp-violet-tint); color: var(--asp-violet-strong); font-weight: 600; }
-.asp-f-count { font-size: 12px; font-weight: 500; color: var(--asp-muted); font-variant-numeric: tabular-nums; }
-.asp-f[aria-pressed="true"] .asp-f-count { color: var(--asp-violet-strong); }
-.asp-f-more { color: var(--asp-violet-strong); }
-.asp-shelf-hint { margin: 10px 14px 0; font-size: 12.5px; color: var(--asp-muted); }
+.asp-facet-head svg { margin-left: auto; }
+.asp-facet-head svg,
+.asp-opt-in svg { flex-shrink: 0; color: var(--asp-muted); transition: transform 200ms; }
+.asp-facet-head[aria-expanded="true"] svg,
+.asp-opt-in[aria-expanded="true"] svg { transform: rotate(180deg); }
+.asp-page .asp-facet button:focus-visible { outline-offset: -3px; }
+/* Nothing in it fits beside the other filters. */
+.asp-facet-head[data-empty] { color: var(--asp-muted); font-weight: 500; }
+.asp-facet-ticked {
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--adv-lit);
+  color: var(--adv-lit-ink);
+  font-size: 12.5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.asp-facet-body { padding-bottom: 12px; }
+.asp-opts { margin: 0; padding: 0; list-style: none; }
+.asp-opts .asp-opts { margin-left: 21px; padding-left: 4px; border-left: 1px solid var(--asp-line); }
+.asp-opt { display: flex; align-items: stretch; }
+.asp-opt .asp-fr { flex: 1 1 auto; min-width: 0; }
+.asp-fr[aria-checked="mixed"] .asp-fr-box { border-color: var(--adv-tick); color: var(--asp-ink-strong); }
+.asp-opt-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.asp-opt-count { font-size: 13px; color: var(--asp-muted); font-variant-numeric: tabular-nums; }
+.asp-opt-in { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+.asp-opt-in:hover { background: color-mix(in srgb, var(--asp-violet) 10%, transparent); }
+.asp-facet-all { min-height: 44px; padding: 0 12px; border: 0; background: transparent; font-family: var(--asp-sans); font-size: 14.5px; font-weight: 500; color: var(--asp-violet-strong); cursor: pointer; }
+.asp-pills { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; padding: 2px 4px; }
+.asp-pills button {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--asp-line-firm);
+  border-radius: 12px;
+  background: transparent;
+  font-family: var(--asp-sans);
+  font-size: 15px;
+  color: var(--asp-ink);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.asp-pills button span { margin-left: 3px; font-size: 12.5px; color: var(--asp-muted); }
+.asp-pills button[aria-checked="true"] { border-color: var(--adv-lit-edge); background: var(--adv-lit); color: var(--adv-lit-ink); font-weight: 600; }
+.asp-pills button:disabled { opacity: 0.42; cursor: default; }
+.asp-shelf-hint { margin: 14px 12px 0; font-size: 13px; line-height: 1.5; color: var(--asp-muted); }
 
-.asp-dig-results { flex: 999 1 560px; min-width: 0; }
-.asp-dig-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
-.asp-crumbs { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--asp-muted); min-width: 0; }
-.asp-crumbs strong { color: var(--asp-ink-strong); font-weight: 600; }
-.asp-crumb-clear {
+/* The same filters in a window, on a phone and a small tablet. */
+.asp-pop.asp-fw { max-width: 560px; padding-bottom: 0; }
+.asp-fw .asp-pop-head { margin-bottom: 6px; }
+.asp-fw-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 14px -32px 0;
+  padding: 12px 32px max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--asp-card);
+  border-top: 1px solid var(--asp-line);
+}
+.asp-fw-foot .asp-drop-clear:disabled { opacity: 0.42; cursor: default; }
+
+/* The order stands beside the number of passages, or beside what is chosen. */
+.asp-dig-tools { float: right; margin: 0 0 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.asp-fb.asp-dig-filters { display: none; margin-right: auto; }
+.asp-chosen { margin: 0 0 24px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.asp-chosen li { max-width: 100%; }
+.asp-chosen button {
   display: inline-flex;
   align-items: center;
+  gap: 10px;
+  max-width: 100%;
   min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  background: none;
+  padding: 6px 16px;
+  border: 1px solid var(--adv-lit-edge);
+  border-radius: 22px;
+  background: var(--adv-lit);
   font-family: var(--asp-sans);
-  font-size: 13px;
-  color: var(--asp-violet-strong);
-  text-decoration: underline;
+  font-size: 14.5px;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--adv-lit-ink);
   cursor: pointer;
 }
+.asp-chosen button span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.asp-chosen button.asp-chosen-clear { padding: 0 8px; border-color: transparent; background: transparent; color: var(--asp-violet-strong); text-decoration: underline; text-underline-offset: 4px; }
 .asp-order { display: inline-flex; padding: 3px; border-radius: 9999px; background: var(--asp-well); }
 .asp-order button {
   display: inline-flex;
@@ -1567,7 +1637,7 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
 }
 .asp-order button[aria-pressed="true"] { background: var(--asp-card); box-shadow: 0 2px 8px rgba(43, 37, 25, 0.08); font-weight: 600; color: var(--asp-ink-strong); }
 
-.asp-dig-group-head { margin-top: 34px; display: flex; align-items: baseline; gap: 18px; }
+.asp-dig-group-head { display: flex; align-items: baseline; gap: 18px; }
 .asp-dig-group-head h2 {
   margin: 0;
   font-family: var(--asp-serif);
@@ -1587,6 +1657,9 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
 .asp-row .asp-passage-label { margin-bottom: 8px; }
 .asp-row-text { margin: 0; font-family: var(--asp-serif); font-size: 22px; line-height: 1.45; color: var(--asp-ink-strong); overflow-wrap: anywhere; }
 .asp-row .asp-cbar-row { margin-top: 14px; }
+/* A line of an ācārya: who speaks and where, a preview, and the whole passage on a press. */
+.asp-aline h2 { margin: 0; font-family: var(--asp-serif); font-weight: 600; font-size: 24px; line-height: 1.2; color: var(--asp-ink-strong); }
+.asp-aline .asp-row-text { margin-top: 12px; }
 .asp-row .asp-cbar { box-shadow: none; }
 .asp-row .asp-cseg { min-height: 44px; padding: 0 16px; font-size: 13px; }
 .asp-row .asp-cseg-cite { padding-left: 7px; }
@@ -1596,17 +1669,27 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
 .asp-dig-foot { margin: 40px 0 0; font-size: 14px; line-height: 1.6; color: var(--asp-muted); }
 .asp-dig-more { margin-top: 22px; }
 
+@media (max-width: 960px) {
+  .asp-dig-layout { grid-template-columns: minmax(0, 1fr); }
+  .asp-shelf { display: none; }
+  .asp-fb.asp-dig-filters { display: inline-flex; }
+  /* The button stays within reach in a long list. */
+  .asp-dig-tools { float: none; position: sticky; top: 0; z-index: 5; margin: 0 0 8px; padding: 8px 0; background: var(--asp-paper); }
+  .asp-chosen { margin-bottom: 18px; }
+}
 @media (max-width: 880px) {
   .asp-dig-h1 { font-size: 46px; }
-  .asp-shelf { flex-basis: 100%; }
 }
 @media (max-width: 767px) {
   .asp-dig-head { padding-top: 32px; padding-bottom: 40px; }
   .asp-dig-h1 { font-size: 38px; }
   .asp-dig-sub { font-size: 14.5px; }
   .asp-dig-main { padding-top: 28px; padding-bottom: 72px; }
-  .asp-dig-layout { gap: 28px; }
+  .asp-dig-tools { flex-wrap: nowrap; }
+  .asp-dig-tools .asp-order button { padding: 0 12px; }
+  .asp-fw-foot { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 18px; }
   .asp-dig-group-head h2 { font-size: 34px; }
+  .asp-aline h2 { font-size: 21px; }
   .asp-row { padding: 22px 4px; }
   .asp-row-text { font-size: 20px; }
 }

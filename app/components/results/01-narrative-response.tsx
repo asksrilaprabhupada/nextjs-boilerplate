@@ -35,11 +35,12 @@ import Link from "next/link";
 import SearchReportLine from "./07-search-report";
 import CitationBar from "./04-citation-bar";
 import { ACHARYA_VOLUMES, PictureCredits } from "../cinematic/18-books-tab";
-import { DigDeeperCard, type DigSource } from "./03-cinematic-dig-deeper";
+import { HisDigDeeperCard } from "./03-cinematic-dig-deeper";
 import ReadingText, { answerWords, isLong, VerseItself } from "./08-reading-text";
 import { stripPurportBoilerplate } from "@/app/lib/09-purport-format";
-import { countSources, sourceOf } from "@/app/lib/31-dig-deeper";
+import { countSources, sourceOf, type DigSource } from "@/app/lib/31-dig-deeper";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
+import type { ShelfChoice } from "@/app/lib/48-shelf-filters";
 import type { SearchPassage, SearchResults } from "@/app/lib/types/01-search";
 
 /** The words a card shows, as copied with its reference. */
@@ -157,8 +158,8 @@ interface Props {
   view: AnswerView;
   onView: (view: AnswerView) => void;
   onSearch: (q: string) => void;
-  /** Opens the Dig Deeper screen, optionally on one source. */
-  onOpenDigDeeper: (source?: DigSource) => void;
+  /** Opens the Dig Deeper screen, with these filters ticked. */
+  onOpenDigDeeper: (choice?: ShelfChoice) => void;
   /** Only on /review: what stands below a passage, by its place in the answer. */
   under?: (index: number) => ReactNode;
 }
@@ -172,7 +173,6 @@ function OtherPassages({ total, shown, className }: { total: number; shown: numb
 export default function NarrativeResponse({ results, view, onView, onSearch, onOpenDigDeeper, under }: Props) {
   const passages = results.passages || [];
   const queryTerms = results.queryTerms || [];
-  const additional = results.additional || [];
   const listRef = useRef<HTMLDivElement>(null);
   const [touched, setTouched] = useState(false);
 
@@ -268,11 +268,7 @@ export default function NarrativeResponse({ results, view, onView, onSearch, onO
               </div>
             )}
 
-            <DigDeeperCard
-              list={additional}
-              totalCount={results.additionalCount}
-              onOpen={onOpenDigDeeper}
-            />
+            <HisDigDeeperCard results={results} onOpen={onOpenDigDeeper} />
 
             <section className="asp-advcard" aria-labelledby="asp-adv-h">
               <div className="asp-advcard-in">

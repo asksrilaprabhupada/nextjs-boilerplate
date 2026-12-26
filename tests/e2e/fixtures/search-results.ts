@@ -89,6 +89,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
       label: `Morning Walk · Śrīla Prabhupāda · ${LONG_TOKEN}`,
       provenanceNote: "",
       snippet: `[Morning-walk responsive fixture containing ${LONG_TOKEN}.]`,
+      talk: "Morning walk",
       speaker: "Śrīla Prabhupāda",
       speakerUnidentified: false,
       recipient: null,
@@ -104,6 +105,7 @@ export const RESPONSIVE_SEARCH_RESULT: SearchResults = {
       label: "Room Conversation · Mixed speakers",
       provenanceNote: "Speaker not identified — part of a recorded conversation",
       snippet: "[Room-conversation responsive fixture.]",
+      talk: "Conversation",
       speaker: "Śrīla Prabhupāda · Guest",
       speakerUnidentified: true,
       recipient: null,
@@ -204,6 +206,7 @@ const ACHARYA_PASSAGE: AdvancedPassage = {
   alsoIn: [],
   url: "https://books.example/sarartha",
   opens: "book",
+  fit: { by: ["visvanatha-cakravarti-thakura"], book: "sb-visvanatha", scripture: "sb", kind: "commentary" },
 };
 
 /** The other shelf: made-up passages, real names of ācāryas and books. */
@@ -220,6 +223,7 @@ export const ADVANCED_RESULT: AdvancedResults = {
       number: "2.5.1",
       text: "[Responsive fixture: a verse of his own book.]",
       parts: [],
+      fit: { by: ["rupa-gosvami"], book: "brs", scripture: "none", kind: "book" },
     },
   ],
   queryTerms: ["responsive", "fixture"],
@@ -247,6 +251,21 @@ export const ADVANCED_RESULT: AdvancedResults = {
   retrievalStatus: "complete",
   degradedSources: [],
   rankingUnavailable: false,
+};
+
+/** Twenty-six passages: twenty stand on the page, six wait in Dig Deeper. */
+export const LONG_ADVANCED_RESULT: AdvancedResults = {
+  ...ADVANCED_RESULT,
+  passages: Array.from({ length: 26 }, (_, i) => {
+    const passage = ADVANCED_RESULT.passages[i % 2];
+    if (i % 2) return { ...passage, id: `fixture-${i}` };
+    const number = `${i < 23 ? 10 : 11}.${i}.1`;
+    return {
+      ...passage, id: `fixture-${i}`, number, parts: [],
+      place: { ...passage.place, after: `, commentary on Śrīmad-Bhāgavatam ${number}` },
+      text: `[Responsive fixture: a commentary whose preview is short. ${"One more sentence of it stands here. ".repeat(12)}Its last words.]`,
+    };
+  }),
 };
 
 export const RESPONSIVE_STAGE: SearchStageEvent = {

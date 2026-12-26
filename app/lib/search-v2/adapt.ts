@@ -16,6 +16,7 @@ import {
   noteOf,
   placeOf,
   speakersOf,
+  talkKind,
   writerName,
 } from "@/app/lib/search-v2/passage";
 import type { AdditionalPassage, PipelineOutput } from "@/app/lib/search-v2/pipeline";
@@ -40,6 +41,7 @@ function identityOf(piece: Piece, candidate: Candidate): PassageIdentity {
     bookId: isTalk || candidate.source_type === "letter" ? null : piece.book_id,
     ...placeOf(piece),
     label: labelOf(piece),
+    ...(isTalk ? { talk: talkKind(piece) } : {}),
     provenanceNote: noteOf(piece),
     speaker: speakers ? speakers.names.join(" · ") || null : writerName(piece.writer) || null,
     ...(speakers ? { speakerUnidentified: speakers.uncertain } : {}),

@@ -10,9 +10,10 @@
 
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import NarrativeResponse, { FIRST_VIEW, type AnswerView } from "../results/01-narrative-response";
-import DigDeeperPage, { type DigSource } from "../results/03-cinematic-dig-deeper";
+import HisDigDeeper from "../results/03-cinematic-dig-deeper";
 import AcharyaCard from "../results/06-acharya-card";
 import { useReview } from "@/app/hooks/04-use-review";
+import type { ShelfChoice } from "@/app/lib/48-shelf-filters";
 import {
   askReview, MARKS, ReviewError, seconds, TROUBLE_WORDS, when,
   type Judged, type OneQuestion, type ReviewShelf, type ReviewTrouble,
@@ -89,7 +90,7 @@ function Answer({ one, shelf, judged, onJudged, onDig, view, onView, onKept, onN
   shelf: ReviewShelf;
   judged: Judged;
   onJudged: (next: Judged) => void;
-  onDig: (source?: DigSource) => void;
+  onDig: (choice?: ShelfChoice) => void;
   view: AnswerView;
   onView: (view: AnswerView) => void;
   onKept: () => void;
@@ -173,7 +174,7 @@ export default function OneQuestionView({ id, onBack, onKept, onNext, onTrouble 
   const [picked, setPicked] = useState<ReviewShelf | null>(null);
   /** What was judged since the question was opened. */
   const [judgements, setJudgements] = useState<Partial<Record<ReviewShelf, Judged>>>({});
-  const [dig, setDig] = useState<{ source: DigSource | null } | null>(null);
+  const [dig, setDig] = useState<{ choice?: ShelfChoice } | null>(null);
   const [view, setView] = useState<AnswerView>(FIRST_VIEW);
   const heading = useRef<HTMLHeadingElement>(null);
   const place = useRef(0);
@@ -193,7 +194,7 @@ export default function OneQuestionView({ id, onBack, onKept, onNext, onTrouble 
   const his = one.exact.prabhupada;
   if (dig && his) {
     return (
-      <DigDeeperPage q={one.words} list={his.additional} totalCount={his.additionalCount} truncated={his.additionalTruncated} initialSource={dig.source}
+      <HisDigDeeper q={one.words} results={his} initialChoice={dig.choice}
         onBack={() => {
           setDig(null);
           requestAnimationFrame(() => window.scrollTo({ top: place.current, behavior: "instant" }));
@@ -235,9 +236,9 @@ export default function OneQuestionView({ id, onBack, onKept, onNext, onTrouble 
         onJudged={(next) => setJudgements((all) => ({ ...all, [shelf]: next }))}
         view={view}
         onView={setView}
-        onDig={(source) => {
+        onDig={(choice) => {
           place.current = window.scrollY;
-          setDig({ source: source ?? null });
+          setDig({ choice });
           window.scrollTo({ top: 0, behavior: "instant" });
         }}
         onKept={onKept}

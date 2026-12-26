@@ -85,6 +85,8 @@ The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number i
 
 **Advanced: the previous ācāryas' books.** `/api/search?shelf=acharyas&q=…` runs the same road on the other shelf; `by=`, `book=`, `scripture=` and `kind=` (ids, each as often as wanted) are its filters. Only the exact word `acharyas` opens it. `advanced.ts` keeps the search to a list of SOURCES (`"book id|kind of text|writer"`, the argument `only_from`), so filters work inside the search and never on its leftovers; the main search never sends `only_from`. `acharyas.ts` decides whose words a text holds, in one place: a commentary belongs to its commentator, a translated verse to the book's author, never to the translator; scripture inside a commentary's edition and introductions nobody signed are left out; "Writer not named" is said plainly; two books whose verse and commentary stand in one text (Kṛṣṇa-karṇāmṛta, Manaḥ-śikṣā) say so on every card. The sorting into kinds and scriptures is a table there, made by hand. A verse named in the question brings its commentaries first (`find_commentaries`). The parts found of one commentary make one card. The list of books (`read_shelf`, about a second) is kept for an hour. Without a filter it is not asked by itself: its passages come with the answer (`both=1`, above), so pressing Advanced shows them at once. Every question therefore costs two Cohere calls, but one language-model call and one set of vectors.
 
+**Dig Deeper, on both sides** (the owner, 25 December 2026: no "Show 20 more" on the ācāryas' side, a Dig Deeper section there too, "well detailed filter system in both"). Twenty passages stand on each page; all others wait on a screen of their own at `#dig-deeper`, and everything there works on passages the browser already has: a filter, the order and the way back never ask the server. `48-shelf-filters.ts` holds the rules for both sides (a filter is a list of paths from broad to fine, such as book › canto › chapter; ticks of one filter are joined with "or", two filters with "and"; the number behind an option counts what the other filters leave; an option with nothing behind it goes grey and never moves; a filter that offers no choice is left out). `31-dig-deeper.ts` lists his filters (kind, book to chapter, what a lecture is on, year, place, receiver of a letter), `49-acharya-shelf.ts` theirs (ācārya, scripture to chapter, book, kind, translator). There is no filter by speaker or by topic (an earlier decision of the owner). The passages carry `talk` and `fit` for this; an answer kept before 26 December 2026 lacks them and still opens. Beside the passages from 960 px, in a window behind one "Filters" button below that.
+
 **Failure discipline.** A search that fails is never "no teachings found". If one of the searches is missing, the answer says which one in `degradedSources`, with a short code for the cause (`embedding_key_missing`, `embedding_http_401`, a database code), never a message. If none could be made, the visitor gets an honest 503 with a request id.
 
 **How an answer is set for reading** (the owner, 25 December 2026: beautiful and structured, and not one word changed). `results/08-reading-text.tsx` prints the words of every passage, on the answer, on Advanced, on `/review` and in the purports and commentaries of a verse. `45-reading-form.ts` says which words stand together, as positions in the stored text: a verse in its own lines (as stored, or by its metre), its translation and its book under it, a cut sentence whole again, a speaker's name. Each passage is checked before it is printed (`keepsEveryWord`); if a word were missing, its plain paragraphs are printed instead. The text in the answer itself is never altered: Copy, `verify.ts` and the visit book need it as stored. A sentence is joined only inside one speaker's or writer's paragraph, never over "…" or a gap. The ācāryas' books are printed with `linesKept`: since their paragraphs were repaired in the library, their line ends are those of the printed page, so the metre divides only a whole verse that stands in one line, and paragraphs are joined only where an English sentence goes on in the second (a speaker of a Sanskrit play also begins with a small letter). The number at the start of a line is printed: it is the number of a verse or of a point in a list. **The marked line** (`47-closest-line.ts`) is the sentence closest to the question, found by plain rules in the browser: shared words (rare ones count more, "gṛhastha" is "householder"), never somebody else's words in a talk, rather an answer than a question, and no mark when nothing fits. The look is in `app/reading.css`. `tests/reading-text.test.ts` holds all of this.
@@ -133,7 +135,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 01-cinematic-home.tsx  (RETAINED, unmounted: the previous home — Moments, manifesto, 1965 teaser, sample voices)
 │   │   │   ├── 04-use-cinematic-reveal.ts (scroll reveals + 1.5s failsafe; journey rail fill)
 │   │   │   ├── 05-journey-page.tsx · 06-features-page.tsx · 07-how-it-works-page.tsx (RETAINED; their routes redirect home for now)
-│   │   │   ├── 09-search-experience.tsx (SSE orchestrator: Searching → Answer → Dig Deeper at #dig-deeper)
+│   │   │   ├── 09-search-experience.tsx (SSE orchestrator: Searching → Answer → Dig Deeper)
 │   │   │   ├── 10-search-loader.tsx   (Searching screen, for a new question only: the question, a sunrise that rises with the real SSE stages, one word, Cancel)
 │   │   │   ├── 11-site-header.tsx     (in-flow header: logo left, a screen-specific control right; no nav)
 │   │   │   ├── 12-site-footer.tsx     (four links: Support the seva · Send feedback · GitHub · Privacy)
@@ -155,12 +157,14 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── results/
 │   │   │   ├── 01-narrative-response.tsx (the answer: prints results.passages first-to-last — lead card, label, words, citation bar; All/Books/Talks/Letters; the best 7 (phone 5) first, one button for the rest; Dig Deeper card, the way to Advanced, disclaimer)
 │   │   │   ├── 02-incomplete-search-warning.tsx (the line that says which part of a search was missing)
-│   │   │   ├── 03-cinematic-dig-deeper.tsx (Dig Deeper screen: 1 Source → 2 Book → 3 Chapter shelf, breadcrumb, Best match / Book order; source/book/hierarchy filters only)
+│   │   │   ├── 03-cinematic-dig-deeper.tsx (the Dig Deeper screen and its card, one for both sides: filters, what is chosen, Best match / Book order; his lines)
 │   │   │   ├── 04-citation-bar.tsx    (gold medal + number, "Read in full ↗" when there is a URL, Copy with reference)
 │   │   │   ├── 05-search-failure.tsx  (a search that gave no answer, said honestly)
-│   │   │   ├── 06-acharya-card.tsx    (one passage of a previous ācārya: writer, place, translator, words)
+│   │   │   ├── 06-acharya-card.tsx    (one passage of a previous ācārya: writer, place, translator, words; in Dig Deeper a line that opens)
 │   │   │   ├── 07-search-report.tsx   ("How this search went": one line under the answer, opened by whoever wants to know)
-│   │   │   └── 08-reading-text.tsx    (the words of a passage, set for reading: verses, translations, sources, the marked line)
+│   │   │   ├── 08-reading-text.tsx    (the words of a passage, set for reading: verses, translations, sources, the marked line)
+│   │   │   ├── 09-shelf-filters.tsx   (the filters of Dig Deeper, as a column and as the phone's window)
+│   │   │   └── 10-acharya-dig-deeper.tsx (Dig Deeper of the previous ācāryas, and its card on Advanced)
 │   │   ├── verse/
 │   │   │   ├── 01-verse-view.tsx      (one verse: script, translation, word meanings, purport; swipe; a window for each reference)
 │   │   │   └── 02-verse-acharyas.tsx  (server, streamed after the verse: the previous ācāryas on this verse)
@@ -185,7 +189,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 22-search-navigation.ts … 27 (search links, copied text, progress labels, loader model, photo deck)
 │   │   ├── 29-doorway-decision.ts     (show the doorway or not, before paint; its first photograph and letters before everything else)
 │   │   ├── 30-verse.ts                (one verse for the verse page and preview)
-│   │   ├── 31-dig-deeper.ts           (sorting and filtering of the Dig Deeper shelf)
+│   │   ├── 31-dig-deeper.ts           (Śrīla Prabhupāda's side of Dig Deeper: its filters and its order)
 │   │   ├── 32-voice-question.ts       (asking by voice: when to stop, messages; no browser, no React)
 │   │   ├── 33-advanced-address.ts     (the address of an Advanced page: question and filters, and back)
 │   │   ├── 34-advanced-filters.ts     (the rules of the four filters, used by server and page)
@@ -202,6 +206,8 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 45-reading-form.ts         (which words of a passage stand together: verse, translation, source, speaker; positions only)
 │   │   ├── 46-english-words.ts        (the common English words of the library, to tell English from Sanskrit)
 │   │   ├── 47-closest-line.ts         (the line closest to the question, by plain rules)
+│   │   ├── 48-shelf-filters.ts        (how the filters of Dig Deeper work together, for both sides)
+│   │   ├── 49-acharya-shelf.ts        (the previous ācāryas' side of Dig Deeper: its filters and its order)
 │   │   ├── search-v2/                 # THE SEARCH ENGINE — the only one
 │   │   │   ├── pipeline.ts            (joins every stage)
 │   │   │   ├── config.ts              (weights, pool sizes, budgets, model names)
@@ -223,7 +229,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── types/01-search.ts         (shared server↔client search contract + SSE stage events)
 │   │   ├── types/02-advanced.ts       (the same for Advanced; the two contracts share no passage type)
 │   │   └── server/01-lockscreen-images.ts (validated build-time photo discovery + normalization)
-│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen; 04 one question of the review page)
+│   ├── hooks/                         (01 asking by voice; 02 what one page shows of the answer store, for both searches; 03 says when a part of the page is seen; 04 one question of the review page; 05 opens Dig Deeper and comes back to the same place)
 │   ├── types/01-speech.d.ts           (Web Speech API types)
 │   ├── verse/[...id]/page.tsx         (verse page, e.g. /verse/bg/2/13 — server-rendered)
 │   ├── review/page.tsx                (the owner's private page; noindex) · privacy/page.tsx ("What we save")

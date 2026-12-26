@@ -4,7 +4,7 @@
  * Every /api/search request is answered by a fixed fixture, so these checks
  * never reach the library or a paid provider. They prove what a reader needs:
  * Enter starts the search, each screen fits its width, a partial answer says
- * so, Dig Deeper sorts by source, book and chapter, and a failed search is
+ * so, Dig Deeper sorts by kind, book and more, and a failed search is
  * honest about it.
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -184,29 +184,52 @@ test("a passage links to its page and names who wrote or spoke it", async ({ pag
 });
 
 for (const [device, size] of [["phone", PHONE], ["computer", COMPUTER]] as const) {
-  test(`${device}: Dig Deeper goes from source to book to chapter and back`, async ({ page }) => {
+  test(`${device}: Dig Deeper goes from kind to book to chapter and back`, async ({ page }) => {
     await page.setViewportSize(size);
     await answerWith(page, resultEventStream());
     await page.goto(searchPath);
     await page.getByRole("button", { name: "Open Dig Deeper" }).click();
 
-    const shelf = page.getByRole("navigation", { name: "Filter passages" });
+    // Beside the passages on a computer, in a window on a phone.
+    const phone = device === "phone";
     const rows = page.locator(".asp-rows > li");
+    const button = page.getByRole("button", { name: /^Filters/ });
+    const filters = phone ? page.getByRole("dialog", { name: "Filters" }) : page.getByRole("navigation", { name: "Filter passages" });
     await expect(rows).toHaveCount(6);
+    if (phone) await button.click(); else await expect(button).toBeHidden();
+    const tick = (name: string | RegExp) => filters.getByRole("checkbox", { name });
+    const open = (name: string) => filters.getByRole("button", { name, exact: true }).click();
 
-    await shelf.getByRole("button", { name: "Books" }).click();
-    await shelf.getByRole("button", { name: "Śrīmad-Bhāgavatam" }).click();
-    await shelf.getByRole("button", { name: "Canto 7 · Chapter 8" }).click();
+    await tick(/^Books 3/).click();
+    if (phone) await open("Book");
+    await tick(/^Śrīmad-Bhāgavatam 1/).click();
+    await expect(tick(/^Letters 0/)).toBeDisabled();
+    await open("Year");
+    await expect(tick("1975 0")).toBeDisabled();
+    await expectFitsWidth(page);
+    if (phone) await filters.getByRole("button", { name: "Show 1 passage" }).click();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("7.8.9");
 
-    await page.getByRole("button", { name: "Clear", exact: true }).click();
-    await shelf.getByRole("button", { name: "Letters" }).click();
-    await expect(rows).toHaveCount(1);
+    // What is chosen stands above the passages, and goes with one press.
+    const chosen = page.getByRole("list", { name: "Chosen filters" });
+    await chosen.getByRole("button", { name: "Take away: Śrīmad-Bhāgavatam" }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(page.getByRole("status").filter({ hasText: "3 of 6 retrieved in this search. 1 more that fits stands on the page before." })).toBeVisible();
+    await chosen.getByRole("button", { name: "Clear all" }).click();
+    await expect(rows).toHaveCount(6);
+    await page.getByRole("button", { name: "Book order" }).click();
+    await expect(rows.first()).toContainText("7.8.9");
 
     await page.getByRole("button", { name: "Back to the answer" }).click();
     await expect(page.getByRole("article").first()).toBeVisible();
     await expect(page).toHaveURL(/\/search\?q=[^#]+$/);
+
+    // The card leads straight to one kind.
+    await page.getByRole("region", { name: /more passages/ }).getByRole("button", { name: "Letters" }).click();
+    await expect(rows).toHaveCount(1);
+    await page.goBack();
+    await expect(page.getByRole("article").first()).toBeVisible();
   });
 }
 
