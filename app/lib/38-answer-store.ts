@@ -12,12 +12,16 @@
  * searches anew while the old answer stays. The storage is the visitor's own
  * browser, this tab only, and it is gone when the tab is closed.
  *
+ * A message with several questions comes back as one answer that holds an answer
+ * for each of them. Each of those is known here under its own question too, as if
+ * it had been asked alone, so a page opens, filters or repeats it like any other.
+ *
  * No React here: app/hooks/02-use-answer-stream.ts connects it to a page.
  */
 import { answerSearchParams } from "@/app/lib/22-search-navigation";
 import { advanceSearchStage, parseSearchStageEvent } from "@/app/lib/25-search-stage-events";
-import { advancedSearchParams } from "@/app/lib/33-advanced-address";
-import type { SearchStageEvent } from "@/app/lib/types/01-search";
+import { advancedSearchParams, readFilterChoice } from "@/app/lib/33-advanced-address";
+import { holdsSeveral, type SearchStageEvent, type SeveralAnswers } from "@/app/lib/types/01-search";
 
 /** The server itself gives up after 60 s (maxDuration in app/api/search/route.ts). */
 export const TIMEOUT_MS = 70_000;
@@ -39,8 +43,8 @@ export const SEARCHING: AnswerState = Object.freeze({ status: "searching", stage
 
 /* ── what is known, and who wants to hear of it ───────────────────────────── */
 
-/** Two for a question; older ones make room. */
-const KEPT_IN_MEMORY = 24;
+/** Two for a question, and two for each question of a message with several; older ones make room. */
+const KEPT_IN_MEMORY = 48;
 const known = new Map<string, AnswerState>();
 const listeners = new Set<() => void>();
 
@@ -65,9 +69,29 @@ export function read(params: string): AnswerState | undefined {
   if (state) return state;
   const answer = readStored(params);
   if (!answer) return undefined;
-  const ready: AnswerState = { status: "ready", stage: null, failure: null, answer };
-  known.set(params, ready);
-  return ready;
+  known.set(params, ready(answer));
+  knowEachQuestion(params, answer);
+  return known.get(params);
+}
+
+const ready = (answer: object): AnswerState => ({ status: "ready", stage: null, failure: null, answer });
+
+/** What one question of a message is known under: the same shelf and filters, answered as one question. */
+export function partParams(params: string, question: string): string {
+  const whole = new URLSearchParams(params);
+  return whole.has("shelf")
+    ? advancedSearchParams(question, readFilterChoice(whole), { one: true })
+    : answerSearchParams(question, { one: true });
+}
+
+function knowEachQuestion(params: string, answer: object | SeveralAnswers<object>): void {
+  if (!holdsSeveral(answer)) return;
+  for (const { question, answer: own } of answer.several) {
+    const key = partParams(params, question);
+    if (own) known.set(key, ready(own));
+    // Unless it was asked again since, and answered.
+    else if (!read(key)) known.set(key, { ...SEARCHING, status: "failed", failure: "server" });
+  }
 }
 
 /* ── the tab's own storage ────────────────────────────────────────────────── */
@@ -129,7 +153,7 @@ function store(params: string, answer: object): void {
  * page is kept in this tab, <html data-kept> keeps the Searching screen (which
  * the server cannot help sending) out of sight for the moment until it is read.
  */
-export const KEPT_ANSWER_SCRIPT = `(function(){try{if(location.pathname!=='/search')return;var q=(new URLSearchParams(location.search).get('q')||'').trim();if(q&&sessionStorage.getItem(${JSON.stringify(STORE)}+'q='+encodeURIComponent(q)))document.documentElement.setAttribute('data-kept','')}catch(e){}})();`;
+export const KEPT_ANSWER_SCRIPT = `(function(){try{if(location.pathname!=='/search')return;var p=new URLSearchParams(location.search),q=(p.get('q')||'').trim();if(q&&sessionStorage.getItem(${JSON.stringify(STORE)}+'q='+encodeURIComponent(q)+(p.get('one')==='1'?'&one=1':'')))document.documentElement.setAttribute('data-kept','')}catch(e){}})();`;
 
 /* ── asking ───────────────────────────────────────────────────────────────── */
 
@@ -141,6 +165,7 @@ const patch = (params: string, change: Partial<AnswerState>): void =>
 
 function finish(params: string, answer: object): void {
   store(params, answer);
+  knowEachQuestion(params, answer);
   if (known.get(params)?.answer) {
     patch(params, { status: "ready", answer });
     return;
@@ -249,10 +274,14 @@ function follow(address: string, expected: Expected[]): void {
   };
 }
 
-/** The question behind these params, when they ask for a whole shelf and not for a filtered one. */
-function wholeQuestion(params: string): string | null {
-  const question = new URLSearchParams(params).get("q") ?? "";
-  return params === answerSearchParams(question) || params === advancedSearchParams(question) ? question : null;
+/** Both shelves' params for this question, when these ask for a whole shelf and not for a filtered one. */
+function bothShelves(params: string): { his: string; theirs: string } | null {
+  const given = new URLSearchParams(params);
+  const question = given.get("q") ?? "";
+  const place = { one: given.has("one") };
+  const his = answerSearchParams(question, place);
+  const theirs = advancedSearchParams(question, undefined, place);
+  return params === his || params === theirs ? { his, theirs } : null;
 }
 
 const isThere = (params: string): boolean => {
@@ -268,10 +297,9 @@ export function ask(params: string, { again = false, alone = false } = {}): void
   const now = read(params);
   if (now?.status === "searching" || (isThere(params) && !again)) return;
 
-  const question = wholeQuestion(params);
-  if (question !== null && !alone && !now?.answer) {
-    const his = answerSearchParams(question);
-    const theirs = advancedSearchParams(question);
+  const both = bothShelves(params);
+  if (both && !alone && !now?.answer) {
+    const { his, theirs } = both;
     if (!isThere(his) && !isThere(theirs)) {
       put(his, SEARCHING);
       put(theirs, SEARCHING);

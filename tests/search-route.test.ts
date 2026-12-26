@@ -86,6 +86,44 @@ describe("/api/search", () => {
     expect(asked.filter((call) => call.includes('"which":"acharyas"') && call.includes("/search_")).every((call) => call.includes("only_from"))).toBe(true);
   });
 
+  it("answers each question of one message on both shelves, and as one question when that is asked for", async () => {
+    vi.stubEnv("VOYAGE_API_KEY", "voyage-key");
+    vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+    const asked: string[] = [];
+    const questions = [{ words: "What is maya?", question: "" }, { words: "who can remove it?", question: "Who can remove maya?" }];
+    vi.stubGlobal("fetch", vi.fn(async (address: string, init?: RequestInit) => {
+      asked.push(`${address} ${String(init?.body ?? "")}`);
+      if (address.includes("voyage")) return Response.json({ data: [{ index: 0, data: [{ embedding: Array(1024).fill(0.1) }] }] });
+      if (address.includes("google")) {
+        const text = JSON.stringify({ questions, one_subject: false, corrected_question: "", understanding: [], practice: [] });
+        return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+      }
+      if (address.endsWith("/read_shelf")) return Response.json(SHELF);
+      return Response.json([]);
+    }));
+    forgetShelf();
+    const message = encodeURIComponent("What is maya? And who can remove it?");
+    const text = await (await get(`?q=${message}&stream=1&both=1`)).text();
+    const his = JSON.parse(/event: result\ndata: (.*)/.exec(text)![1]);
+    const theirs = JSON.parse(/event: acharyas\ndata: (.*)/.exec(text)![1]);
+    for (const answer of [his, theirs]) {
+      expect(answer.query).toBe("What is maya? And who can remove it?");
+      expect(answer.several.map((one: { words: string }) => one.words)).toEqual(["What is maya?", "who can remove it?"]);
+      expect(answer.several[1].answer.query).toBe("Who can remove maya?");
+    }
+    // One record of the visit book holds both shelves of one question.
+    expect(his.several.map((one: { requestId: string }) => one.requestId)).toEqual(theirs.several.map((one: { requestId: string }) => one.requestId));
+    // Once to find the questions; then the message and each question are read once, for both shelves.
+    const models = asked.filter((call) => call.includes("googleapis")).map((call) => /models\/([^:]+)/.exec(call)![1]);
+    expect(models.sort()).toEqual(["gemini-2.5-flash-lite", ...Array(3).fill("gemini-3.1-flash-lite")]);
+    expect(asked.filter((call) => call.includes("voyageai"))).toHaveLength(3);
+
+    asked.length = 0;
+    const one = await (await get(`?q=${message}&one=1`)).json();
+    expect(one).not.toHaveProperty("several");
+    expect(asked.some((call) => call.includes("gemini-2.5"))).toBe(false);
+  });
+
   it("lets one shelf fail without the other, in the same stream", async () => {
     vi.stubGlobal("fetch", vi.fn(async (address: string) =>
       address.endsWith("/read_shelf") ? new Response(JSON.stringify({ code: "57014" }), { status: 503 }) : Response.json([])));

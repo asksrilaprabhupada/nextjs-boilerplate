@@ -73,6 +73,8 @@ describe("the citation under a passage", () => {
 describe("the page", () => {
   it("builds one canonical address for a question", () => {
     expect(buildSearchHref("  what is the soul?  ")).toBe("/search?q=what%20is%20the%20soul%3F");
+    expect(buildSearchHref("mind? soul?", { part: 2 })).toBe("/search?q=mind%3F%20soul%3F&part=2");
+    expect(buildSearchHref("mind? soul?", { one: true })).toBe("/search?q=mind%3F%20soul%3F&one=1");
   });
 
   it("holds no trace of a model's title, and no link to the old database", () => {

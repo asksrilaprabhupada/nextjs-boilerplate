@@ -19,7 +19,7 @@
 import { useLayoutEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { buildSearchHref } from "@/app/lib/22-search-navigation";
+import { buildSearchHref, type QuestionPlace } from "@/app/lib/22-search-navigation";
 import { buildAdvancedHref } from "@/app/lib/33-advanced-address";
 
 /** Volumes on the ācāryas' shelf. */
@@ -72,7 +72,12 @@ function Side({ href, name, children }: { href?: string; name: string; children:
   );
 }
 
-export default function BooksTab({ showing, q }: { showing: "prabhupada" | "acharyas"; q: string }) {
+export default function BooksTab({ showing, q, place }: {
+  showing: "prabhupada" | "acharyas";
+  q: string;
+  /** Of a message with several questions, the other side opens the same one. */
+  place?: QuestionPlace;
+}) {
   useLayoutEffect(() => {
     const page = document.documentElement;
     if (pressed) page.dataset.still = "";
@@ -87,10 +92,10 @@ export default function BooksTab({ showing, q }: { showing: "prabhupada" | "acha
   const his = showing === "prabhupada";
   return (
     <nav className="asp-who asp-rise" data-showing={showing} aria-label="Whose words are shown">
-      <Side name="Śrīla Prabhupāda" href={his ? undefined : buildSearchHref(q)}>
+      <Side name="Śrīla Prabhupāda" href={his ? undefined : buildSearchHref(q, place)}>
         <Face src="photos/lecturing-face.webp" size={320} />
       </Side>
-      <Side name="Previous ācāryas" href={his ? buildAdvancedHref(q) : undefined}>
+      <Side name="Previous ācāryas" href={his ? buildAdvancedHref(q, undefined, place) : undefined}>
         <Face src="acharyas/rupa-gosvami-face.webp" size={160} />
         <Face src="acharyas/bhaktivinoda-thakura-face.webp" size={160} />
         <Face src="acharyas/sanatana-gosvami-face.webp" size={160} />

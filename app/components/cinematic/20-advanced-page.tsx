@@ -9,12 +9,15 @@
  * the search sees this page and one quiet line. The question and the filters stand
  * in the address, so a reload or a shared link shows the same page; the Back
  * button returns to Śrīla Prabhupāda's answer. The best twenty passages stand
- * here; the others are in Dig Deeper, which needs no search of its own.
+ * here; the others are in Dig Deeper, which needs no search of its own. A message
+ * with several questions shows their list first, as on Śrīla Prabhupāda's side; the
+ * filters belong to the question that is open.
  */
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import SiteHeader from "./11-site-header";
 import SiteFooter from "./12-site-footer";
 import BooksTab, { PictureCredits } from "./18-books-tab";
@@ -25,35 +28,53 @@ import AcharyaDigDeeper, { AcharyaDigDeeperCard, CARDS_ON_THE_PAGE } from "../re
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import SearchFailure from "../results/05-search-failure";
 import SearchReportLine from "../results/07-search-report";
+import { BackToQuestions, OpenQuestionHead, QuestionList } from "../results/11-question-list";
 import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
 import { useDigDeeper } from "@/app/hooks/05-use-dig-deeper";
-import { answerSearchParams, buildSearchHref } from "@/app/lib/22-search-navigation";
-import { advancedSearchParams, buildAdvancedHref } from "@/app/lib/33-advanced-address";
+import { useOpenQuestion } from "@/app/hooks/06-use-open-question";
+import { answerSearchParams, buildSearchHref, type QuestionPlace } from "@/app/lib/22-search-navigation";
+import { advancedSearchParams, buildAdvancedHref, readFilterChoice } from "@/app/lib/33-advanced-address";
 import { isFiltered } from "@/app/lib/34-advanced-filters";
 import { ask } from "@/app/lib/38-answer-store";
-import type { AdvancedResults, FilterChoice } from "@/app/lib/types/02-advanced";
+import { holdsSeveral, type SeveralAnswers } from "@/app/lib/types/01-search";
+import { NO_CHOICE, type AdvancedResults, type FilterChoice } from "@/app/lib/types/02-advanced";
 
-export default function AdvancedPage({ q, initialChoice }: { q: string; initialChoice: FilterChoice }) {
-  const [choice, setChoice] = useState(initialChoice);
+type Answer = AdvancedResults | SeveralAnswers<AdvancedResults>;
+
+/** `one`: the visitor wants the message answered as one question. */
+export default function AdvancedPage({ q, one, initialChoice }: { q: string; one: boolean; initialChoice: FilterChoice }) {
+  const question = useOpenQuestion();
+  const choice = readFilterChoice(new URLSearchParams(useSearchParams()));
+  // Whoever arrives at one question of a message brings its filters, not those of the message.
+  const [params] = useState(() => advancedSearchParams(q, question.part ? NO_CHOICE : initialChoice, { one }));
+  const whole = useAnswerStream<Answer>(params);
+  const list = whole.answer && holdsSeveral(whole.answer) ? whole.answer : null;
+  const open = list?.several[question.part - 1];
+  const waiting = question.part > 0 && whole.phase !== "ready";
   const dig = useDigDeeper();
-  const { phase, failureKind, answer, searchingAgain, again } =
-    useAnswerStream<AdvancedResults>(advancedSearchParams(q, choice), true);
+  const { phase, failureKind, answer: found, searchingAgain, again } = useAnswerStream<Answer>(
+    open ? advancedSearchParams(open.question, choice, { one: true })
+      : list || waiting ? params
+      : advancedSearchParams(q, choice, { one }),
+    true,
+  );
+  const answer = found && !holdsSeveral(found) ? found : null;
+  const asked = open?.words ?? q;
+  const place: QuestionPlace = open ? { part: question.part } : { one };
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, []);
   // Whoever starts here, on a link with filters, finds Śrīla Prabhupāda's answer ready too.
-  useEffect(() => { ask(answerSearchParams(q), { alone: true }); }, [q]);
+  useEffect(() => { ask(answerSearchParams(q, { one }), { alone: true }); }, [q, one]);
 
-  const choose = (next: FilterChoice) => {
-    setChoice(next);
-    window.history.replaceState(window.history.state, "", buildAdvancedHref(q, next));
-  };
+  const choose = (next: FilterChoice) =>
+    window.history.replaceState(null, "", buildAdvancedHref(q, next, place));
 
   const searching = phase === "loading" || searchingAgain;
-  const found = answer?.passages.length ?? 0;
-  const answerHref = buildSearchHref(q);
+  const count = answer?.passages.length ?? 0;
+  const showList = list && !open;
 
   if (answer && dig.open && phase === "ready") {
-    return <AcharyaDigDeeper key={answer.requestId} q={q} answer={answer} initialChoice={dig.choice} onBack={dig.close} />;
+    return <AcharyaDigDeeper key={answer.requestId} q={asked} answer={answer} initialChoice={dig.choice} onBack={dig.close} />;
   }
 
   return (
@@ -63,34 +84,50 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
         <div aria-hidden="true" className="asp-adv-glow-b asp-drift" />
         <div aria-hidden="true" className="asp-grain asp-grain-10" />
         <SiteHeader right={<HeaderSearch id="asp-q-advanced" />} />
-        <div className="asp-answer-head asp-sec">
-          <p className="asp-eyebrow asp-rise">You asked</p>
-          <h1 className="asp-answer-q asp-rise" style={{ animationDelay: "100ms" }}>{q}</h1>
-          <BooksTab showing="acharyas" q={q} />
+        <div key={open ? question.part : 0} className="asp-answer-head asp-sec">
+          {open && list ? (
+            <OpenQuestionHead question={open} part={question.part} total={list.several.length} onClose={question.close} />
+          ) : (
+            <>
+              <p className="asp-eyebrow asp-rise">You asked</p>
+              <h1 className={`asp-answer-q asp-rise${list ? " asp-qs-message" : ""}`} style={{ animationDelay: "100ms" }}>{q}</h1>
+            </>
+          )}
+          <BooksTab showing="acharyas" q={q} place={place} />
         </div>
         <div aria-hidden="true" className="asp-adv-fade" />
       </section>
 
       <main className="asp-adv-main asp-sec">
         <div className="asp-adv-col">
+          {showList && (
+            <QuestionList
+              answers={list}
+              params={params}
+              count={({ passages }) => Math.min(passages.length, CARDS_ON_THE_PAGE)}
+              onOpen={question.show}
+              oneHref={buildAdvancedHref(q, undefined, { one: true })}
+            />
+          )}
+
           {answer && (
             <AdvancedFilterBar
               filters={answer.filters}
               choice={choice}
               onChoose={choose}
-              status={searching ? "Searching…" : phase === "error" ? "" : `${found} ${found === 1 ? "passage" : "passages"}`}
+              status={searching ? "Searching…" : phase === "error" ? "" : `${count} ${count === 1 ? "passage" : "passages"}`}
             />
           )}
 
-          {!answer && phase !== "error" && <p className="asp-adv-coming" role="status">The passages are coming…</p>}
+          {!answer && !showList && phase !== "error" && <p className="asp-adv-coming" role="status">The passages are coming…</p>}
 
           {phase === "error" ? (
-            <SearchFailure q={q} kind={failureKind} onRetry={again} />
+            <SearchFailure q={asked} kind={failureKind} onRetry={again} />
           ) : answer && (
             <div className="asp-adv-list" aria-busy={searching}>
               <IncompleteSearchWarning
                 sources={answer.degradedSources}
-                degraded={answer.degraded && found === 0}
+                degraded={answer.degraded && count === 0}
                 rankingUnavailable={answer.rankingUnavailable}
                 onAgain={again}
                 searching={searchingAgain}
@@ -98,12 +135,15 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
               {answer.passages.slice(0, CARDS_ON_THE_PAGE).map((p, i) => (
                 <AcharyaCard key={`${answer.requestId}:${p.id}`} p={p} index={i} queryTerms={answer.queryTerms} />
               ))}
-              {found === 0 && (
+              {count === 0 && (
                 <p className="asp-adv-empty">
                   {isFiltered(choice)
                     ? "No passage fits these filters. Take one filter away."
                     : "No passages found for that phrasing. Try other words, or a different spelling."}
                 </p>
+              )}
+              {open && list && (
+                <div className="asp-qs-after"><BackToQuestions total={list.several.length} onClose={question.close} /></div>
               )}
               <AcharyaDigDeeperCard answer={answer} onOpen={dig.show} />
             </div>
@@ -112,11 +152,11 @@ export default function AdvancedPage({ q, initialChoice }: { q: string; initialC
           <div className="asp-adv-end">
             <p>These passages come from translations. Read each one in full in the book, and ask senior devotees when something is unclear. We cannot take responsibility for how a passage is understood.</p>
             <div className="asp-panel-actions">
-              <Link className="asp-btn-primary" href={answerHref}>Back to Śrīla Prabhupāda&apos;s answer</Link>
+              <Link className="asp-btn-primary" href={buildSearchHref(q, place)}>Back to Śrīla Prabhupāda&apos;s answer</Link>
               <Link className="asp-btn-ghost" href="/?entrance=0">Ask another question</Link>
             </div>
             <PictureCredits />
-            <SearchReportLine report={answer?.report} question={q} requestId={answer?.requestId} />
+            <SearchReportLine report={answer?.report} question={asked} requestId={answer?.requestId} />
           </div>
         </div>
       </main>

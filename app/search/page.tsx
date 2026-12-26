@@ -23,11 +23,11 @@ export const metadata: Metadata = {
 export default async function SearchResults({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; one?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, one } = await searchParams;
   const query = (q || "").trim();
   if (!query) redirect("/");
   // A new question is a new page.
-  return <SearchExperience key={query} q={query} />;
+  return <SearchExperience key={`${query} ${one}`} q={query} one={one === "1"} />;
 }

@@ -5,16 +5,24 @@
  * the visitor and hands it over when the visitor has everything (40-visits.ts):
  * the question, what the language model read in it, and each answer as the very
  * JSON the page received, a failed one with its short code. Who asked is not in it.
+ *
+ * A message that held several questions (search-v2/several.ts) is kept as those
+ * questions, each with its own answer and under its own id, so that each can be
+ * reviewed by itself. Nothing says that they came together.
  */
 import { afterResponse, mayKeep, save, type KeptTopic, type VisitRecord } from "@/app/lib/40-visits";
 import type { Tag } from "@/app/lib/search-v2/library";
 import type { sharedWork } from "@/app/lib/search-v2/together";
 import type { Understanding } from "@/app/lib/search-v2/understand";
+import type { SeveralAnswers } from "@/app/lib/types/01-search";
 import { FILTER_GROUPS, type AdvancedFilters, type FilterChoice } from "@/app/lib/types/02-advanced";
 
 type Shared = ReturnType<typeof sharedWork>;
 type AnswerRecord = Extract<VisitRecord, { what: "answer" }>;
 type Outcome = Pick<AnswerRecord, "shelf" | "state" | "code" | "ms"> & { json: string | null };
+
+/** What is looked at in an answer; the rest is stored as it is. */
+interface StoredAnswer { degraded?: boolean; filters?: AdvancedFilters }
 
 export interface AnswerKeeper {
   /** Passes the shared work through and remembers what the question was understood to be. */
@@ -60,34 +68,56 @@ export function answerKeeper(asked: {
 
   const began = performance.now();
   const outcomes: Outcome[] = [];
-  let reading: Promise<Understanding> | null = null;
+  /** What each question was understood to be: the message, or the questions it holds. */
+  const reading = new Map<string, Promise<Understanding>>();
   let close = () => undefined as void;
   const closed = new Promise<void>((resolve) => { close = resolve; });
 
   afterResponse(async () => {
     await closed;
     if (outcomes.length === 0) return;
-    const read = await Promise.resolve(reading).catch(() => null);
-    const topics = await topicsOf(read, asked.tags);
-    for (const { json, ...outcome } of outcomes) {
-      const answer = json === null ? null : (JSON.parse(json) as { degraded?: boolean; filters?: AdvancedFilters });
+    /** `searched` is the question as it was searched; for one of several it may be a completed form of the words. */
+    const keep = async (
+      id: string, question: string, searched: string, answer: StoredAnswer | null, outcome: Omit<Outcome, "json">,
+    ): Promise<void> => {
+      const read = (await reading.get(searched)?.catch(() => null)) ?? null;
       await save({
         what: "answer",
-        id: asked.requestId,
-        words,
-        corrected: read?.corrected ?? null,
-        topics,
+        id,
+        words: question,
+        corrected: read?.corrected ?? (searched === question ? null : searched),
+        topics: await topicsOf(read, asked.tags),
         filters: asked.filters && filterNames(asked.filters, answer?.filters),
         ...outcome,
         state: answer?.degraded ? "missing" : outcome.state,
         answer,
       });
+    };
+    for (const { json, ...outcome } of outcomes) {
+      const answer = json === null ? null : (JSON.parse(json) as StoredAnswer | SeveralAnswers<StoredAnswer>);
+      if (!answer || !("several" in answer)) {
+        await keep(asked.requestId, words, words, answer, outcome);
+        continue;
+      }
+      for (const one of answer.several) {
+        await keep(
+          one.requestId, one.words, one.question, one.answer,
+          one.answer ? outcome : { ...outcome, state: "failed", code: one.code ?? "unknown" },
+        );
+      }
     }
   });
 
   const note = (outcome: Omit<Outcome, "ms">) => { outcomes.push({ ...outcome, ms: Math.round(performance.now() - began) }); };
   return {
-    watch: (shared) => ({ ...shared, understand: (input) => (reading = shared.understand(input)) }),
+    watch: (shared) => ({
+      ...shared,
+      understand: (input) => {
+        const work = shared.understand(input);
+        reading.set(input.question, work);
+        return work;
+      },
+    }),
     answered: (shelf, json) => note({ shelf, state: "ok", code: null, json }),
     failed: (shelf, status, code) => {
       // A question that was refused (too long) was never asked.

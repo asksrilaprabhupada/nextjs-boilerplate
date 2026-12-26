@@ -32,6 +32,15 @@ export const SEARCH_CONFIG = {
   /** How many of the joined list are read in full and judged by the reranker. */
   pool: 150,
 
+  /**
+   * A message may hold several questions (several.ts). So many are answered at
+   * once; further ones are offered to be asked next. Each is judged from a pool of
+   * its own: Cohere counts up to 100 passages as one search.
+   */
+  questionsAnswered: 4,
+  questionsRead: 8,
+  poolOfPart: 100,
+
   /** Tags the language model may pick on each side. */
   tagsPerSide: 5,
 
@@ -57,6 +66,14 @@ export function searchPipelineVersion(): string {
 export function geminiQueryPlannerModel(): string {
   return process.env.GEMINI_QUERY_PLANNER_MODEL || "gemini-3.1-flash-lite";
 }
+
+/**
+ * The model that finds the questions of a message (split.ts). An older and cheaper
+ * one is enough for that and answers sooner (the owner, 26 December 2026). It is
+ * not used for the tags: tested side by side, it picks worse ones. When Google
+ * takes it away, every message is searched as one question until another stands here.
+ */
+export const SPLIT_MODEL = "gemini-2.5-flash-lite";
 
 /*
  * The reranker's model is named beside the request that carries it
