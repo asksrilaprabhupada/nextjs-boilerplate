@@ -27,6 +27,7 @@ const BARS: readonly [number, number, number][] = Array.from({ length: 30 }, (_,
 export default function VoiceWindow({
   state,
   words,
+  recorded,
   onFinish,
   onAgain,
   onClose,
@@ -34,6 +35,8 @@ export default function VoiceWindow({
   state: VoiceState;
   /** What has been heard so far; empty until something is. */
   words: string;
+  /** What was recorded, in one line; shown only when it went wrong. */
+  recorded: string;
   onFinish: () => void;
   onAgain: () => void;
   onClose: () => void;
@@ -71,7 +74,7 @@ export default function VoiceWindow({
         {listening && <button type="button" className="asp-gold-btn" data-first="" autoFocus onClick={onFinish}>I have finished</button>}
         {problem && <button type="button" className="asp-gold-btn" data-first="" autoFocus onClick={onAgain}>Try again</button>}
       </div>
-      <p className="asp-mw-note">Your words go into the question box. You can still change them.</p>
+      <p className="asp-mw-note">{(problem && recorded) || "Your words go into the question box. You can still change them."}</p>
     </PopUp>
   );
 }

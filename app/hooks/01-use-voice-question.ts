@@ -6,8 +6,14 @@
  * (/api/listen) and is not kept. The text is shown, never searched at once:
  * a name heard wrongly can be put right first.
  *
- * Until our listener answers on the server, the browser's own listener does
- * the work (Chrome sends that sound to Google, Safari to Apple).
+ * EVERY RECORDING IS SENT. The page measures the loudness only to know when to
+ * stop; whether something was said is for the speech program to say. Until 26
+ * December 2026 the page threw away what it took for silence, and on real
+ * phones and laptops that was the question.
+ *
+ * The browser's own listener does the work only where nothing can be recorded,
+ * or after ours did not answer (Chrome sends that sound to Google, Safari to
+ * Apple).
  */
 "use client";
 
@@ -21,6 +27,7 @@ import {
   listeningLanguage,
   pickRecordingType,
   problemFrom,
+  whatWasRecorded,
   type VoiceProblem,
 } from "@/app/lib/32-voice-question";
 
@@ -48,11 +55,14 @@ const canRecord = () =>
   typeof MediaRecorder !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
 
 const STEP_MS = 100;
+/** The browser's listener is asked to end; if it does not say so in this time, we go on without it. */
+const LAST_WORDS_MS = 3_000;
 
 export function useVoiceQuestion(onText: (text: string) => void) {
   const [state, setState] = useState<VoiceState>("idle");
   const [available, setAvailable] = useState(false);
-  const ownListener = useRef(false);
+  const [recorded, setRecorded] = useState("");
+  const ownIsDown = useRef(false);
   const stopNow = useRef<(() => void) | null>(null);
   const dropNow = useRef<(() => void) | null>(null);
   const say = useRef(onText);
@@ -63,20 +73,9 @@ export function useVoiceQuestion(onText: (text: string) => void) {
 
   useEffect(() => {
     let here = true;
-    const browser = browserListener() !== null;
     queueMicrotask(() => {
-      if (here) setAvailable((now) => now || browser);
+      if (here) setAvailable(canRecord() || browserListener() !== null);
     });
-    if (canRecord()) {
-      fetch("/api/listen")
-        .then((reply) => (reply.ok ? reply.json() : { ready: false }))
-        .then((body: { ready?: boolean }) => {
-          if (!here || body.ready !== true) return;
-          ownListener.current = true;
-          setAvailable(true);
-        })
-        .catch(() => undefined);
-    }
     return () => {
       here = false;
       dropNow.current?.();
@@ -85,10 +84,13 @@ export function useVoiceQuestion(onText: (text: string) => void) {
 
   const record = useCallback(async () => {
     setState("listening");
+    setRecorded("");
     let gone = false;
     dropNow.current = () => {
       gone = true;
     };
+    // Our server may be asleep; it wakes up while the visitor speaks.
+    void fetch("/api/listen").catch(() => undefined);
     // Made inside the press: iPhone starts sound only for a touch.
     const Context =
       window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -105,7 +107,9 @@ export function useVoiceQuestion(onText: (text: string) => void) {
       if (!gone) setState(problemFrom((error as DOMException)?.name));
       return;
     }
+    let source: MediaStreamAudioSourceNode | null = null;
     const letGo = () => {
+      source?.disconnect();
       stream.getTracks().forEach((track) => track.stop());
       void context.close();
     };
@@ -125,21 +129,21 @@ export function useVoiceQuestion(onText: (text: string) => void) {
 
     const meter = context.createAnalyser();
     meter.fftSize = 2048;
-    context.createMediaStreamSource(stream).connect(meter);
+    // Kept in a name until the end: a browser may clear away a source nobody holds, and the meter goes blind.
+    source = context.createMediaStreamSource(stream);
+    source.connect(meter);
     const wave = new Float32Array(meter.fftSize);
     const watch = new SpeechWatch();
-    let nothing = false;
     let last = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now();
+      if (context.state !== "running") void context.resume().catch(() => undefined);
       meter.getFloatTimeDomainData(wave);
       let sum = 0;
       for (const v of wave) sum += v * v;
       const heard = watch.hear(Math.sqrt(sum / wave.length), now - last);
       last = now;
-      if (heard === "listening") return;
-      nothing = heard === "nothing";
-      finish();
+      if (heard === "finished") finish();
     }, STEP_MS);
     const limit = window.setTimeout(finish, MAX_QUESTION_MS + 1_000);
 
@@ -153,10 +157,11 @@ export function useVoiceQuestion(onText: (text: string) => void) {
       letGo();
       stopNow.current = null;
       if (gone) return;
-      if (nothing || parts.length === 0) {
-        setState("nothing");
-        return;
-      }
+      const end = (state: VoiceState, status?: number) => {
+        setRecorded(whatWasRecorded(watch.totalMs, watch.loudest, status));
+        setState(state);
+      };
+      if (parts.length === 0) return end("silent");
       setState("writing");
       const kind = recorder.mimeType || type || "audio/webm";
       try {
@@ -164,21 +169,20 @@ export function useVoiceQuestion(onText: (text: string) => void) {
         const reply = await askUntilFree(() =>
           fetch("/api/listen", { method: "POST", headers: { "Content-Type": kind }, body: recording }),
         );
-        const body = (await reply.json()) as { text?: string };
+        const body = (await reply.json().catch(() => ({}))) as { text?: string; silent?: boolean };
         if (gone) return;
-        if (reply.status === 503) setState("busy");
+        if (reply.status === 503) end("busy", 503);
         else if (!reply.ok) {
           // Our listener is down: the next press asks the browser's own, where there is one.
-          if (reply.status === 502) ownListener.current = browserListener() === null;
-          setState("failed");
-        }
-        else if (!body.text) setState("nothing");
+          ownIsDown.current = reply.status === 502;
+          end("failed", reply.status);
+        } else if (!body.text) end(body.silent ? "silent" : "nothing");
         else {
           say.current(body.text);
           setState("check");
         }
       } catch {
-        if (!gone) setState("failed");
+        if (!gone) end("failed");
       }
     };
     stopNow.current = finish;
@@ -198,29 +202,44 @@ export function useVoiceQuestion(onText: (text: string) => void) {
     recognition.lang = listeningLanguage(navigator.language);
     let heard = "";
     let problem: VoiceProblem | null = null;
-    let gone = false;
+    let over = false;
+    let limit = 0;
+    const end = () => {
+      if (over) return;
+      over = true;
+      window.clearTimeout(limit);
+      stopNow.current = null;
+      setState(heard ? "check" : (problem ?? "nothing"));
+    };
+    // Some browsers never say that they have ended.
+    const finish = () => {
+      window.clearTimeout(limit);
+      limit = window.setTimeout(end, LAST_WORDS_MS);
+      recognition.stop();
+    };
+    limit = window.setTimeout(finish, MAX_QUESTION_MS);
     recognition.onresult = (event) => {
+      if (over) return;
       heard = joinHeard(Array.from(event.results, (result) => result[0].transcript));
       if (heard) say.current(heard);
     };
     recognition.onerror = (event) => {
       problem = problemFrom(event.error);
     };
-    recognition.onend = () => {
-      stopNow.current = null;
-      if (!gone) setState(heard ? "check" : (problem ?? "nothing"));
-    };
-    stopNow.current = () => recognition.stop();
+    recognition.onend = end;
+    stopNow.current = finish;
     dropNow.current = () => {
-      gone = true;
+      over = true;
+      window.clearTimeout(limit);
       recognition.abort();
     };
     setState("listening");
+    setRecorded("");
     try {
       recognition.start();
     } catch {
-      stopNow.current = null;
-      setState("failed");
+      problem = "failed";
+      end();
     }
   }, []);
 
@@ -228,7 +247,7 @@ export function useVoiceQuestion(onText: (text: string) => void) {
   const press = useCallback(() => {
     if (state === "writing") return;
     if (state === "listening") stopNow.current?.();
-    else if (ownListener.current) void record();
+    else if (canRecord() && !(ownIsDown.current && browserListener())) void record();
     else askBrowser();
   }, [state, record, askBrowser]);
 
@@ -245,5 +264,5 @@ export function useVoiceQuestion(onText: (text: string) => void) {
     setState((now) => (now === "listening" || now === "writing" ? now : "idle"));
   }, []);
 
-  return { state, available, press, settle, cancel };
+  return { state, recorded, available, press, settle, cancel };
 }

@@ -2,6 +2,7 @@
 
     POST /listen     Authorization: Bearer <key>     body: the recording
     -> 200 {"text": "Why do devotees fast on ekadashi?", "heard": "... ekkadshi?", "seconds": 1.2}
+       with "silent": true when the recording holds no sound (a microphone that is muted)
 
     GET /listen/health  -> 200 {"ok": true}
 
@@ -72,12 +73,14 @@ def read_sound(body):
 
 
 def is_silent(sound):
-    """No voice at all. Speech programs invent words for silence, so they never get it."""
+    """No sound at all. Speech programs invent words for silence, so they never get it.
+    Measured: a question at a loudness of 0.0005 is still read without a mistake, and
+    rooms without a voice (fan, hum, hiss) give no words."""
     if len(sound) < RATE * 0.3:
         return True
     parts = sound[: len(sound) // 480 * 480].reshape(-1, 480)
     loudness = np.sqrt((parts ** 2).mean(axis=1))
-    return float(np.percentile(loudness, 95)) < 0.004
+    return float(np.percentile(loudness, 95)) < 0.0008
 
 
 def louder(sound):
@@ -87,13 +90,12 @@ def louder(sound):
 
 
 def hear(program, sound):
-    if is_silent(sound):
-        return ""
     stream = program.create_stream()
     stream.accept_waveform(RATE, louder(sound))
     with busy:
         program.decode_stream(stream)
-    return re.sub(r"\s+", " ", stream.result.text).strip()
+    text = re.sub(r"\s+", " ", stream.result.text).strip()
+    return text if re.search(r"[A-Za-z]{2}", text) else ""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -129,7 +131,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(503, {"code": "busy"})
         try:
             started = time.monotonic()
-            heard = hear(self.program, read_sound(self.rfile.read(int(length))))
+            sound = read_sound(self.rfile.read(int(length)))
+            if is_silent(sound):
+                return self.answer(200, {"text": "", "heard": "", "silent": True})
+            heard = hear(self.program, sound)
             text, _ = correct(heard)
             self.answer(200, {"text": text, "heard": heard, "seconds": round(time.monotonic() - started, 2)})
         except (Unreadable, subprocess.TimeoutExpired):

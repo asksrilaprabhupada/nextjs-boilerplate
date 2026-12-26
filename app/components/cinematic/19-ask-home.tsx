@@ -330,6 +330,7 @@ export default function AskHome() {
         <VoiceWindow
           state={voice.state}
           words={heard}
+          recorded={voice.recorded}
           onFinish={voice.press}
           onAgain={speak}
           onClose={closeVoice}
