@@ -93,7 +93,12 @@ function Side({ href, name, children }: { href?: string; name: string; children:
     : <div className="asp-who-side" aria-current="page">{inside}</div>;
 }
 
-export default function BooksTab({ showing, q }: { showing: "prabhupada" | "acharyas"; q: string }) {
+export default function BooksTab({ showing, q, place }: {
+  showing: "prabhupada" | "acharyas";
+  q: string;
+  /** Of a message with several questions, the other side opens the same one. */
+  place?: QuestionPlace;
+}) {
   useLayoutEffect(() => {
     const page = document.documentElement;
     if (pressed) page.dataset.still = "";
@@ -122,8 +127,8 @@ export default function BooksTab({ showing, q }: { showing: "prabhupada" | "acha
 
   const his = showing === "prabhupada";
   const other = his
-    ? { name: "Previous ācāryas", href: buildAdvancedHref(q), faces: THEIR_FACES }
-    : { name: "Śrīla Prabhupāda", href: buildSearchHref(q), faces: HIS_FACE };
+    ? { name: "Previous ācāryas", href: buildAdvancedHref(q, undefined, place), faces: THEIR_FACES }
+    : { name: "Śrīla Prabhupāda", href: buildSearchHref(q, place), faces: HIS_FACE };
   return (
     <nav ref={faces} className="asp-who asp-rise" data-showing={showing} aria-label="Whose words are shown">
       <Side name="Śrīla Prabhupāda" href={his ? undefined : other.href}>{HIS_FACE}</Side>
