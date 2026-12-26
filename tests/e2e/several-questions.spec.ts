@@ -102,6 +102,8 @@ test("an open question survives a reload, and the previous ācāryas answer the 
   await page.reload();
   await expect(title(page)).toHaveText(PARTS[1].words);
   await expect(text(page, PARTS[1].question)).toBeVisible();
+  // The bubble leads to the same question too.
+  await expect(page.locator(".asp-bubble")).toHaveAttribute("href", /\/advanced\?.*part=2/);
 
   const tab = page.getByRole("navigation", { name: "Whose words are shown" });
   await tab.getByRole("link", { name: "Previous ācāryas" }).click();
