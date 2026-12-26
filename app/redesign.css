@@ -1136,9 +1136,21 @@ html[data-kept] .asp-searching { visibility: hidden; }
   background: color-mix(in srgb, var(--asp-card) 85%, transparent);
   border: 1px solid var(--asp-line);
 }
-.asp-disc-short svg { flex-shrink: 0; margin-top: 2px; }
-.asp-disc-short p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--asp-ink); color: color-mix(in srgb, var(--asp-ink) 82%, var(--asp-muted)); }
-.asp-disc-short a { color: var(--asp-violet-strong); font-weight: 500; }
+.asp-disc-short > svg { flex-shrink: 0; margin-top: 2px; }
+.asp-disc-short > p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--asp-ink); color: color-mix(in srgb, var(--asp-ink) 82%, var(--asp-muted)); }
+.asp-why-open {
+  /* It stands in the running text, but is as easy to press as a line of its own. */
+  margin: -8px 0;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  color: var(--asp-violet-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 
 .asp-passages { margin-top: 32px; }
 
@@ -1429,8 +1441,8 @@ button.asp-cseg:hover { background: var(--asp-violet-tint); background: color-mi
   .asp-answer-fade { height: 48px; }
   .asp-answer-main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); padding-bottom: 72px; }
   .asp-disc-short { gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--asp-card); }
-  .asp-disc-short svg { width: 18px; height: 18px; margin-top: 1px; }
-  .asp-disc-short p { font-size: 13px; line-height: 1.5; }
+  .asp-disc-short > svg { width: 18px; height: 18px; margin-top: 1px; }
+  .asp-disc-short > p { font-size: 13px; line-height: 1.5; }
   .asp-passages { margin-top: 16px; }
   .asp-passage,
   .asp-passage:first-child,

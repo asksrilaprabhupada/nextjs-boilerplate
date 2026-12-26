@@ -23,6 +23,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import SiteHeader from "../cinematic/11-site-header";
 import SiteFooter from "../cinematic/12-site-footer";
 import CitationBar from "./04-citation-bar";
+import BeforeYouFollow, { YourGuru } from "./12-before-you-follow";
 import { ShelfFilters, ShelfFiltersWindow } from "./09-shelf-filters";
 import { countSources, HIS_FACETS, inBookOrder, SOURCE_NAME, type DigOrder, type DigSource } from "@/app/lib/31-dig-deeper";
 import {
@@ -100,7 +101,7 @@ export interface DigDeeperProps<P> {
   /** What stands under the filters. */
   hint: string;
   /** The last line of the page. */
-  foot: string;
+  foot: ReactNode;
   className?: string;
   back: { long: string; short: string };
   onBack: () => void;
@@ -241,7 +242,7 @@ export function DigDeeperScreen<P>({
                 {`${many(total)} were found. The list was shortened to ${list.length.toLocaleString("en-US")} to fit the response.`}
               </p>
             )}
-            <p className="asp-dig-foot">{foot}</p>
+            {foot}
           </div>
         </div>
       </div>
@@ -284,7 +285,11 @@ export default function HisDigDeeper({ q, results, initialChoice, onBack }: {
       initialChoice={initialChoice}
       row={(passage) => <HisRow passage={passage as AdditionalSearchPassage} />}
       hint="These filters sort what this search found."
-      foot="These are passages, not the whole teaching. Read each one in full before you rely on it."
+      foot={(
+        <BeforeYouFollow side="prabhupada" className="asp-dig-foot">
+          These are passages, not the whole teaching. Read each one in full, and speak with your <YourGuru /> before you follow it.
+        </BeforeYouFollow>
+      )}
       back={{ long: "Back to the answer", short: "Answer" }}
       onBack={onBack}
     />

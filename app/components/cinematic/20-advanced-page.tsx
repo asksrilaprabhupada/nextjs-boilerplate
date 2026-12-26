@@ -28,6 +28,7 @@ import AcharyaDigDeeper, { AcharyaDigDeeperCard, CARDS_ON_THE_PAGE } from "../re
 import IncompleteSearchWarning from "../results/02-incomplete-search-warning";
 import SearchFailure from "../results/05-search-failure";
 import SearchReportLine from "../results/07-search-report";
+import BeforeYouFollow, { YourGuru } from "../results/12-before-you-follow";
 import { BackToQuestions, OpenQuestionHead, QuestionList } from "../results/11-question-list";
 import { useAnswerStream } from "@/app/hooks/02-use-answer-stream";
 import { useDigDeeper } from "@/app/hooks/05-use-dig-deeper";
@@ -150,7 +151,9 @@ export default function AdvancedPage({ q, one, initialChoice }: { q: string; one
           )}
 
           <div className="asp-adv-end">
-            <p>These passages come from translations. Read each one in full in the book, and ask senior devotees when something is unclear. We cannot take responsibility for how a passage is understood.</p>
+            <BeforeYouFollow side="acharyas">
+              These passages come from translations. We cannot take responsibility for how a passage is understood. Read each one in full in the book, and speak with your <YourGuru /> before you follow it.
+            </BeforeYouFollow>
             <div className="asp-panel-actions">
               <Link className="asp-btn-primary" href={buildSearchHref(q, place)}>Back to Śrīla Prabhupāda&apos;s answer</Link>
               <Link className="asp-btn-ghost" href="/?entrance=0">Ask another question</Link>

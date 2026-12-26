@@ -14,8 +14,9 @@
  * translation under it, the light on the line closest to the question) is
  * decided in 08-reading-text.tsx, which changes none of them.
  *
- * Around the passages: the short "read in full" note and the choice All, Books,
- * Talks, Letters at the top; the Dig Deeper card ("N more passages retrieved in
+ * Around the passages: the short "read in full" note, whose "Why this matters"
+ * opens a window (12-before-you-follow.tsx), and the choice All, Books, Talks,
+ * Letters at the top; the Dig Deeper card ("N more passages retrieved in
  * this search", opening Dig Deeper); the way to the previous ācāryas' books; and
  * the full disclaimer beside the photograph of Śrīla Prabhupāda at his desk.
  *
@@ -36,6 +37,7 @@ import SearchReportLine from "./07-search-report";
 import CitationBar from "./04-citation-bar";
 import { ACHARYA_VOLUMES, PictureCredits } from "../cinematic/18-books-tab";
 import { HisDigDeeperCard } from "./03-cinematic-dig-deeper";
+import BeforeYouFollow, { YourGuru } from "./12-before-you-follow";
 import ReadingText, { answerWords, isLong, VerseItself } from "./08-reading-text";
 import { stripPurportBoilerplate } from "@/app/lib/09-purport-format";
 import { countSources, sourceOf, type DigSource } from "@/app/lib/31-dig-deeper";
@@ -205,10 +207,9 @@ export default function NarrativeResponse({
       <div className="asp-answer-col">
         <aside aria-label="Read in full" className="asp-disc-short">
           <BookIcon />
-          <p>
-            These are passages, not the whole teaching. Read each one in full on Vedabase or in the book before you rely on it.{" "}
-            <a href="#asp-read-full">Why this matters</a>
-          </p>
+          <BeforeYouFollow side="prabhupada">
+            These are passages, not the whole teaching. Read each one in full, and speak with your <YourGuru /> before you follow it.
+          </BeforeYouFollow>
         </aside>
 
         {results.totalResults === 0 ? (
@@ -319,6 +320,9 @@ export default function NarrativeResponse({
           <p className="asp-disc-text">
             This site finds Śrīla Prabhupāda&apos;s words and shows exactly where they come from. It does not give the whole teaching. Read every passage in its full context, on Vedabase or in the original book, and ask senior devotees when something is unclear. We cannot take responsibility for how a passage is understood.
           </p>
+          <BeforeYouFollow side="prabhupada" className="asp-disc-text">
+            This site only gives you direction. Before you put something into practice, discuss it with your <YourGuru />.
+          </BeforeYouFollow>
           <p className="asp-disc-tag">Nothing added. Nothing invented.</p>
           <Link className="asp-btn-ghost" href="/?entrance=0">Ask another question</Link>
         </section>
