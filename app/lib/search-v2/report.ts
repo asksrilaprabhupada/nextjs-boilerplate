@@ -53,5 +53,9 @@ export function reportOf(telemetry: SearchTelemetry): SearchReport {
       : notNeeded("ranking"),
     step("checking", telemetry.stageDurationsMs.verifying, telemetry.main, failed("verifying")),
   ];
-  return { totalMs: telemetry.totalDurationMs, steps: steps.filter((entry) => entry !== null) };
+  return {
+    totalMs: telemetry.totalDurationMs,
+    steps: steps.filter((entry) => entry !== null),
+    ...(telemetry.reranked ? { ranking: { model: telemetry.models.reranker, billed: telemetry.rankingBilled } } : {}),
+  };
 }

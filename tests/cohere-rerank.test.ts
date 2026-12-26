@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   COHERE_RERANK_MODEL,
+  COHERE_RERANK_MODEL_BEFORE,
   cohereRerank,
   type CohereRerankUsage,
 } from "@/app/lib/08-cohere-rerank";
@@ -49,6 +50,35 @@ describe("Cohere rerank accounting", () => {
       requestAttempted: true,
       responseSucceeded: true,
       billedSearchUnits: 3,
+      model: COHERE_RERANK_MODEL,
+      billed: { search_units: 3 },
+    }]);
+  });
+
+  it("asks the model before it when Cohere refuses the model, and says which one ordered the list", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const asked: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      const { model } = JSON.parse(String(init?.body)) as { model: string };
+      asked.push(model);
+      return model === COHERE_RERANK_MODEL
+        ? new Response("model not found", { status: 404 })
+        : new Response(JSON.stringify({
+            results: [{ index: 1, relevance_score: 0.8 }, { index: 0, relevance_score: 0.2 }],
+            meta: { billed_units: { input_tokens: 12 } },
+          }), { status: 200, headers: { "content-type": "application/json" } });
+    }));
+    const usages: CohereRerankUsage[] = [];
+
+    await cohereRerank("test", [{ body_text: "first" }, { body_text: "second" }], 2, 1_000, (usage) => usages.push(usage));
+
+    expect(asked).toEqual([COHERE_RERANK_MODEL, COHERE_RERANK_MODEL_BEFORE]);
+    expect(usages).toEqual([{
+      requestAttempted: true,
+      responseSucceeded: true,
+      billedSearchUnits: null,
+      model: COHERE_RERANK_MODEL_BEFORE,
+      billed: { input_tokens: 12 },
     }]);
   });
 
@@ -66,7 +96,7 @@ describe("Cohere rerank accounting", () => {
     );
 
     expect(results.map((result) => result.item)).toEqual(candidates);
-    expect(usages).toEqual([{
+    expect(usages).toMatchObject([{
       requestAttempted: true,
       responseSucceeded: false,
       billedSearchUnits: null,
@@ -88,7 +118,7 @@ describe("Cohere rerank accounting", () => {
       (usage) => usages.push(usage),
     );
 
-    expect(usages).toEqual([{
+    expect(usages).toMatchObject([{
       requestAttempted: true,
       responseSucceeded: false,
       billedSearchUnits: null,
