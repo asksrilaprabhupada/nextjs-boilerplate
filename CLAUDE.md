@@ -38,7 +38,7 @@ LIBRARY_API_URL=<https address of the library service>   # server only
 LIBRARY_API_KEY=<its secret key>                          # server only
 VOYAGE_API_KEY=<voyage ai key>             # question embeddings (voyage-context-4, 1024-dim)
 GEMINI_API_KEY=<google ai studio key>      # spelling and tags; where one question of a message ends
-COHERE_API_KEY=<cohere key>                # reranking (rerank-v4.0-pro)
+COHERE_API_KEY=<cohere key>                # reranking (rerank-v5.0-fast)
 GEMINI_QUERY_PLANNER_MODEL=gemini-3.1-flash-lite   # optional; this is the default
 NEXT_PUBLIC_SITE_URL=<canonical origin>       # optional; set after attaching the custom domain
 ```
@@ -55,7 +55,7 @@ pipeline; nothing switches it.
 Voyage AI (voyage-context-4, the model the library's own pieces were embedded
 with; questions use input_type "query"), Google Gemini (corrects the question's
 spelling and picks tags from the library's fixed list; a second, cheaper model finds where one question of a message ends and the next begins; nothing else), Cohere
-Rerank v4.0 Pro (orders passages against the visitor's own question). No model
+Rerank v5.0 Fast (orders passages against the visitor's own question). No model
 writes a word a devotee reads.
 
 ### Design Direction
@@ -95,7 +95,7 @@ The stages live in `app/lib/search-v2/`, joined in `pipeline.ts`. Every number i
 
 **Before a passage is followed** (the owner, 26 December 2026: "This platform is only to give you direction. But you must discuss with your Diksha Guru and/or Shiksha Guru to implement this in your life."). A search shows single passages without what stands around them. So the short notes (under the question, at the end of both pages, at the foot of both Dig Deeper screens) ask the visitor to read in full and to speak with the dīkṣā-guru or śikṣā-guru, and "Why this matters" opens a window that says why (`results/12-before-you-follow.tsx`). It never opens by itself. Its two sentences of Śrīla Prabhupāda (BG 4.34 and CC Ādi 1.47, purports) were copied from the library; none is ever changed or added from memory. On a computer all of it is seen without scrolling, and "I understand" always is (`tests/e2e/before-you-follow.spec.ts`).
 
-**How this search went.** Every answer carries `report` (`search-v2/report.ts`): each step, its time, how much it found, and the short code when it is missing. The page says it in plain words in one closed line under the answer (`39-search-report.ts`, `results/07-search-report.tsx`), with a button that copies it. When only the help is missing (topics, corrected spelling), the visitor's own words were searched in full, so no yellow box appears; that line tells it.
+**How this search went.** Every answer carries `report` (`search-v2/report.ts`): each step, its time, how much it found, and the short code when it is missing. The page says it in plain words in one closed line under the answer (`39-search-report.ts`, `results/07-search-report.tsx`), with a button that copies it. `report.ranking` tells which model ordered the passages and what Cohere says it bills for it (in the copied text too), so the real cost of a question can be read from any answer. When only the help is missing (topics, corrected spelling), the visitor's own words were searched in full, so no yellow box appears; that line tells it.
 
 ### The library (database)
 
@@ -184,7 +184,7 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   ├── 03-embed.ts                (Voyage embeddings of the question)
 │   │   ├── 04-gemini.ts               (one plain request to Google Gemini; no package)
 │   │   ├── 06-lockscreen-data.ts      (shared lock-screen types + dormant legacy data)
-│   │   ├── 08-cohere-rerank.ts        (Cohere Rerank v4.0 Pro)
+│   │   ├── 08-cohere-rerank.ts        (Cohere Rerank v5.0 Fast; v4.0 Pro only if Cohere refuses it)
 │   │   ├── 09-purport-format.ts       (what is not printed: the closing line of a chapter's purports, broken spacing)
 │   │   ├── 10-passage-fold.ts         (the words of a question; from which length a passage opens folded)
 │   │   ├── 11-motion.ts               (shared Framer Motion tokens)

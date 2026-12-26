@@ -94,11 +94,17 @@ export function reportMeaning(report: SearchReport): string {
 }
 
 /** The whole report as text, to send to whoever looks after the website. */
+const billedText = (billed: Record<string, number> | null): string => {
+  const parts = Object.entries(billed ?? {}).map(([what, many]) => `${what} ${many}`);
+  return parts.length > 0 ? `, billed: ${parts.join(", ")}` : "";
+};
+
 export function reportCopyText(report: SearchReport, question: string, requestId?: string): string {
   return [
     `How this search went: ${reportSummary(report)}`,
     `Question: ${question}`,
     ...reportLines(report).map(({ name, text, time }) => `- ${name}: ${text}${time ? `, ${time}` : ""}`),
+    ...(report.ranking ? [`Ranked by ${report.ranking.model}${billedText(report.ranking.billed)}`] : []),
     ...(requestId ? [`Search number: ${requestId}`] : []),
   ].join("\n");
 }

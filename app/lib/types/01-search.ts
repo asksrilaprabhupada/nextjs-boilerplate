@@ -183,6 +183,8 @@ export interface SearchStep {
 export interface SearchReport {
   totalMs: number;
   steps: SearchStep[];
+  /** Which model ordered the passages and what Cohere says it bills for it. Missing when nothing was ordered. */
+  ranking?: { model: string; billed: Record<string, number> | null };
 }
 
 /* ── SSE stage events (?stream=1) ── */

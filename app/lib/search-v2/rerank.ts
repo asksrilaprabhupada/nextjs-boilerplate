@@ -58,6 +58,8 @@ export interface RerankOutcome {
   providerRequests: RerankProviderRequest[];
   /** The model the low-level client actually places on the request. */
   model: string;
+  /** What Cohere says it bills for this call; null when it said nothing. */
+  billed: Record<string, number> | null;
   /** Documents whose text was cut at DOCUMENT_MAX_CHARS before being sent. */
   truncatedDocumentCount: number;
 }
@@ -143,6 +145,7 @@ function emptyOutcome(
     providerCallCount: 0,
     providerRequests: [],
     model: COHERE_RERANK_MODEL,
+    billed: null,
     truncatedDocumentCount,
   };
 }
@@ -196,6 +199,8 @@ export async function rerankUnified(
     responseSucceeded: null,
     billedSearchUnits: null,
   };
+  let model: string = COHERE_RERANK_MODEL;
+  let billed: Record<string, number> | null = null;
   try {
     const results = await provider(
       question,
@@ -205,6 +210,8 @@ export async function rerankUnified(
       (usage) => {
         request.responseSucceeded = usage.responseSucceeded;
         request.billedSearchUnits = usage.billedSearchUnits;
+        model = usage.model ?? model;
+        billed = usage.billed ?? null;
       },
     );
 
@@ -255,7 +262,8 @@ export async function rerankUnified(
       documentCount: documents.length,
       providerCallCount: 1,
       providerRequests: [request],
-      model: COHERE_RERANK_MODEL,
+      model,
+      billed,
       truncatedDocumentCount,
     };
   } catch {

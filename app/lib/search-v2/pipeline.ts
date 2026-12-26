@@ -95,6 +95,8 @@ export interface SearchTelemetry {
   degradedStages: DegradedStage[];
   failedLanes: DegradedSource[];
   models: { understand: string; embeddings: string; reranker: string };
+  /** What Cohere says it bills for the ranking; null when it said nothing or was not asked. */
+  rankingBilled: Record<string, number> | null;
   stageDurationsMs: Record<string, number>;
   totalDurationMs: number;
 }
@@ -281,6 +283,7 @@ export async function runSearchV2(input: PipelineInput): Promise<PipelineOutput>
       embeddings: found.embeddingModel,
       reranker: rerank.model,
     },
+    rankingBilled: rerank.billed,
     stageDurationsMs,
     totalDurationMs: Math.round(performance.now() - started),
   };

@@ -15,7 +15,7 @@ const UNDERSTOOD: Understanding = {
   usage: { attempts: 1, promptTokens: 1, outputTokens: 1, durationMs: 900 },
 };
 const ranked = async ({ candidates }: RerankInput): Promise<RerankOutcome> => ({
-  ranked: candidates, reranked: true, model: "test", documentCount: candidates.length, degradedReason: null,
+  ranked: candidates, reranked: true, model: "test", billed: { search_units: 2 }, documentCount: candidates.length, degradedReason: null,
 } as unknown as RerankOutcome);
 const report = async (query: string, over: Partial<PipelineInput> = {}, answers: Parameters<typeof door>[0] = ANSWERS) =>
   (await runSearchV2({
@@ -76,6 +76,7 @@ describe("the report of a search", () => {
     const text = reportCopyText(await report("what is the soul"), "what is the soul", "abc-1");
     expect(text).toContain("Question: what is the soul");
     expect(text).toContain("- Reading your question: 2 topics picked, 0.9 s");
+    expect(text).toContain("Ranked by test, billed: search_units 2");
     expect(text).toContain("Search number: abc-1");
   });
 
