@@ -1,15 +1,17 @@
 /**
  * 01-use-voice-question.ts — The microphone in the search box
  *
- * Press, speak, and the question stands in the box. The recording stops by
- * itself when the visitor stops speaking, goes to our own listener
- * (/api/listen) and is not kept. The text is shown, never searched at once:
- * a name heard wrongly can be put right first.
+ * FIRST RECORD, THEN WRITE (the owner, 26 December 2026). The visitor presses,
+ * speaks, and presses "I have finished". Nothing on this page decides that
+ * somebody has finished or that nothing was said: earlier versions did, and on
+ * real phones and laptops they threw questions away. Only after 30 seconds the
+ * recording ends by itself.
  *
- * EVERY RECORDING IS SENT. The page measures the loudness only to know when to
- * stop; whether something was said is for the speech program to say. Until 26
- * December 2026 the page threw away what it took for silence, and on real
- * phones and laptops that was the question.
+ * The finished recording is opened here, brought to an even loudness, and goes
+ * to our own listener (/api/listen), where it is not kept. The text is shown,
+ * never searched at once: a name heard wrongly can be put right first. When no
+ * words came out, the visitor can play the recording and hear what the
+ * microphone caught.
  *
  * The browser's own listener does the work only where nothing can be recorded,
  * or after ours did not answer (Chrome sends that sound to Google, Safari to
@@ -19,14 +21,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  LISTENER_RATE,
   MAX_QUESTION_MS,
+  NO_SOUND_LEVEL,
+  PLAIN_MICROPHONE,
   RECORDING_BITS_PER_SECOND,
-  SpeechWatch,
   askUntilFree,
+  barHeight,
   joinHeard,
   listeningLanguage,
+  madeReady,
   pickRecordingType,
   problemFrom,
+  wavFile,
   whatWasRecorded,
   type VoiceProblem,
 } from "@/app/lib/32-voice-question";
@@ -55,14 +62,55 @@ const canRecord = () =>
   typeof MediaRecorder !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
 
 const STEP_MS = 100;
+
+/** Opens the finished recording as 16,000 numbers a second, one channel. */
+async function openRecording(recording: Blob): Promise<Float32Array> {
+  const buffer = await new OfflineAudioContext(1, 1, LISTENER_RATE).decodeAudioData(await recording.arrayBuffer());
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
+  return channels[0].map((_, i) => channels.reduce((sum, channel) => sum + channel[i], 0) / channels.length);
+}
+
+/**
+ * Moves the bars with the voice. Only something to look at: on some devices it
+ * measures nothing, and the recording is good all the same.
+ */
+function followVoice(stream: MediaStream, show: (height: number) => void): () => void {
+  try {
+    const context = new AudioContext();
+    const meter = context.createAnalyser();
+    const source = context.createMediaStreamSource(stream);
+    source.connect(meter);
+    const wave = new Float32Array(meter.fftSize);
+    const timer = window.setInterval(() => {
+      if (context.state !== "running") void context.resume().catch(() => undefined);
+      meter.getFloatTimeDomainData(wave);
+      show(barHeight(Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length)));
+    }, STEP_MS);
+    return () => {
+      window.clearInterval(timer);
+      source.disconnect();
+      void context.close().catch(() => undefined);
+      show(0);
+    };
+  } catch {
+    return () => undefined;
+  }
+}
+
 /** The browser's listener is asked to end; if it does not say so in this time, we go on without it. */
 const LAST_WORDS_MS = 3_000;
 
 export function useVoiceQuestion(onText: (text: string) => void) {
   const [state, setState] = useState<VoiceState>("idle");
   const [available, setAvailable] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [microphone, setMicrophone] = useState("");
   const [recorded, setRecorded] = useState("");
+  const [recording, setRecording] = useState<Blob | null>(null);
+  /** The moving bars; their height is written straight into the page, ten times a second. */
+  const bars = useRef<HTMLDivElement>(null);
   const ownIsDown = useRef(false);
+  const otherWay = useRef(false);
   const stopNow = useRef<(() => void) | null>(null);
   const dropNow = useRef<(() => void) | null>(null);
   const say = useRef(onText);
@@ -82,107 +130,114 @@ export function useVoiceQuestion(onText: (text: string) => void) {
     };
   }, []);
 
-  const record = useCallback(async () => {
+  const begin = useCallback(() => {
     setState("listening");
+    setSeconds(0);
+    setMicrophone("");
     setRecorded("");
+    setRecording(null);
+  }, []);
+
+  const record = useCallback(async () => {
+    begin();
     let gone = false;
     dropNow.current = () => {
       gone = true;
     };
     // Our server may be asleep; it wakes up while the visitor speaks.
     void fetch("/api/listen").catch(() => undefined);
-    // Made inside the press: iPhone starts sound only for a touch.
-    const Context =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const context = new Context();
-    void context.resume();
 
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
+      // After a silent recording the next one leaves every setting to the browser.
+      stream = await navigator.mediaDevices.getUserMedia({ audio: otherWay.current ? true : PLAIN_MICROPHONE });
     } catch (error) {
-      void context.close();
       if (!gone) setState(problemFrom((error as DOMException)?.name));
       return;
     }
-    let source: MediaStreamAudioSourceNode | null = null;
-    const letGo = () => {
-      source?.disconnect();
-      stream.getTracks().forEach((track) => track.stop());
-      void context.close();
-    };
+    const letGo = () => stream.getTracks().forEach((track) => track.stop());
     if (gone) {
       letGo();
       return;
     }
+    const name = stream.getAudioTracks()[0]?.label ?? "";
+    setMicrophone(name);
 
     const type = pickRecordingType((t) => MediaRecorder.isTypeSupported(t));
-    const recorder = new MediaRecorder(stream, {
-      ...(type ? { mimeType: type } : {}),
-      audioBitsPerSecond: RECORDING_BITS_PER_SECOND,
-    });
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, {
+        ...(type ? { mimeType: type } : {}),
+        audioBitsPerSecond: RECORDING_BITS_PER_SECOND,
+      });
+    } catch {
+      letGo();
+      setState("failed");
+      return;
+    }
     const finish = () => {
       if (recorder.state !== "inactive") recorder.stop();
     };
-
-    const meter = context.createAnalyser();
-    meter.fftSize = 2048;
-    // Kept in a name until the end: a browser may clear away a source nobody holds, and the meter goes blind.
-    source = context.createMediaStreamSource(stream);
-    source.connect(meter);
-    const wave = new Float32Array(meter.fftSize);
-    const watch = new SpeechWatch();
-    let last = performance.now();
-    const timer = window.setInterval(() => {
-      const now = performance.now();
-      if (context.state !== "running") void context.resume().catch(() => undefined);
-      meter.getFloatTimeDomainData(wave);
-      let sum = 0;
-      for (const v of wave) sum += v * v;
-      const heard = watch.hear(Math.sqrt(sum / wave.length), now - last);
-      last = now;
-      if (heard === "finished") finish();
-    }, STEP_MS);
-    const limit = window.setTimeout(finish, MAX_QUESTION_MS + 1_000);
+    const stopFollowing = followVoice(stream, (height) => {
+      bars.current?.style.setProperty("--voice", height.toFixed(2));
+    });
+    const began = performance.now();
+    const passed = () => Math.round((performance.now() - began) / 1_000);
+    const timer = window.setInterval(() => setSeconds(passed()), 1_000);
+    const limit = window.setTimeout(finish, MAX_QUESTION_MS);
 
     const parts: Blob[] = [];
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) parts.push(event.data);
     };
     recorder.onstop = async () => {
+      const length = Math.max(1, passed());
       window.clearInterval(timer);
       window.clearTimeout(limit);
+      stopFollowing();
       letGo();
       stopNow.current = null;
       if (gone) return;
-      const end = (state: VoiceState, status?: number) => {
-        setRecorded(whatWasRecorded(watch.totalMs, watch.loudest, status));
-        setState(state);
-      };
-      if (parts.length === 0) return end("silent");
       setState("writing");
       const kind = recorder.mimeType || type || "audio/webm";
+      const whole = new Blob(parts, { type: kind });
+      let level: number | undefined;
+      const end = (state: VoiceProblem, status?: number) => {
+        if (gone) return;
+        if (state === "silent" || state === "nothing") otherWay.current = !otherWay.current;
+        setRecorded(whatWasRecorded({ seconds: length, level, microphone: name, status }));
+        setRecording(whole.size > 0 ? whole : null);
+        setState(state);
+      };
+      if (whole.size === 0) return end("silent");
+      let toSend = whole;
       try {
-        const recording = new Blob(parts, { type: kind });
+        const ready = madeReady(await openRecording(whole));
+        level = ready.level;
+        if (level < NO_SOUND_LEVEL) return end("silent");
+        toSend = new Blob([wavFile(ready.sound)], { type: "audio/wav" });
+      } catch {
+        // This browser cannot open its own recording; the listener can.
+      }
+      if (gone) return;
+      try {
         const reply = await askUntilFree(() =>
-          fetch("/api/listen", { method: "POST", headers: { "Content-Type": kind }, body: recording }),
+          fetch("/api/listen", { method: "POST", headers: { "Content-Type": toSend.type || kind }, body: toSend }),
         );
-        const body = (await reply.json().catch(() => ({}))) as { text?: string; silent?: boolean };
+        const body = (await reply.json().catch(() => ({}))) as { text?: string };
         if (gone) return;
         if (reply.status === 503) end("busy", 503);
         else if (!reply.ok) {
           // Our listener is down: the next press asks the browser's own, where there is one.
           ownIsDown.current = reply.status === 502;
           end("failed", reply.status);
-        } else if (!body.text) end(body.silent ? "silent" : "nothing");
+        } else if (!body.text) end("nothing");
         else {
           say.current(body.text);
           setState("check");
         }
       } catch {
-        if (!gone) end("failed");
+        end("failed");
       }
     };
     stopNow.current = finish;
@@ -191,7 +246,7 @@ export function useVoiceQuestion(onText: (text: string) => void) {
       finish();
     };
     recorder.start();
-  }, []);
+  }, [begin]);
 
   const askBrowser = useCallback(() => {
     const Ctor = browserListener();
@@ -233,15 +288,14 @@ export function useVoiceQuestion(onText: (text: string) => void) {
       window.clearTimeout(limit);
       recognition.abort();
     };
-    setState("listening");
-    setRecorded("");
+    begin();
     try {
       recognition.start();
     } catch {
       problem = "failed";
       end();
     }
-  }, []);
+  }, [begin]);
 
   /** The microphone button: start, or finish now. */
   const press = useCallback(() => {
@@ -256,6 +310,7 @@ export function useVoiceQuestion(onText: (text: string) => void) {
     dropNow.current?.();
     dropNow.current = null;
     stopNow.current = null;
+    setRecording(null);
     setState("idle");
   }, []);
 
@@ -264,5 +319,5 @@ export function useVoiceQuestion(onText: (text: string) => void) {
     setState((now) => (now === "listening" || now === "writing" ? now : "idle"));
   }, []);
 
-  return { state, recorded, available, press, settle, cancel };
+  return { state, seconds, microphone, recorded, recording, bars, available, press, settle, cancel };
 }
