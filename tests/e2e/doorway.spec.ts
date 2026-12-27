@@ -146,9 +146,20 @@ for (const screen of SCREENS) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(card).toBeFocused();
 
-    await page.getByRole("button", { name: "And 17 more writers" }).click();
-    await expect(page.getByRole("dialog", { name: "17 more writers" }).getByText("Jayadeva Gosvāmī")).toBeVisible();
+    // The other writers stand on the page with their books, and open the same window.
+    await expect(page.getByRole("heading", { name: "167 books of the previous ācāryas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "And 17 more writers" })).toBeVisible();
+    await page.getByRole("button", { name: "Jayadeva Gosvāmī Gīta-govinda" }).click();
+    const jayadeva = page.getByRole("dialog", { name: "Jayadeva Gosvāmī" });
+    await expect(jayadeva.getByText("Gīta-govinda")).toBeVisible();
+    expect(await jayadeva.evaluate((window) => (window as HTMLElement).offsetHeight)).toBe(height);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    const unnamed = page.getByRole("button", { name: /Kali-santaraṇa Upaniṣad/ });
+    await unnamed.click();
+    await expect(page.getByRole("dialog", { name: "Without a named writer" }).getByText("Sātvata-tantra")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Nothing on the page is wider than the screen.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }

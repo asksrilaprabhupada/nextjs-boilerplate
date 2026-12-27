@@ -3,7 +3,8 @@
  * ācāryas' books
  *
  * The books are counted from the library itself (167 volumes; every volume
- * counts as one book, and a book with two writers stands under both names).
+ * counts as one book, and a book with several writers stands under each name, so
+ * the lists add up to more). Together they name every one of the 167 books.
  * The four quotations stand word for word in the library's English editions.
  * Change a number here only after counting the library again.
  */
@@ -46,8 +47,14 @@ export interface AcharyaBooks {
   name: string;
   /** Volumes in the library: own books and commentaries together. */
   volumes: number;
-  parts: readonly { kind: "Own books" | "Commentaries"; books: readonly LibraryBook[] }[];
+  parts: readonly { kind: BookKind; books: readonly LibraryBook[] }[];
 }
+
+type BookKind = "Own books" | "Commentaries" | "Books";
+
+/** A writer of whom the library has one book. */
+const one = (name: string, book: string, kind: BookKind = "Own books"): AcharyaBooks =>
+  ({ name, volumes: 1, parts: [{ kind, books: [book] }] });
 
 export const ACHARYA_BOOKS: readonly AcharyaBooks[] = [
   {
@@ -260,16 +267,49 @@ export const ACHARYA_BOOKS: readonly AcharyaBooks[] = [
   },
 ];
 
-/** The writers without a lamp of their own, for the last window of the wall. */
-export const OTHER_WRITERS = {
-  oneBookEach: [
-    "Bilvamaṅgala Ṭhākura", "Dhyānacandra Gosvāmī", "Govinda dāsa", "Govindadeva Kavi", "Jagadānanda Paṇḍita",
-    "Jayadeva Gosvāmī", "Murāri Gupta", "Narahari Sarakāra", "Nayanānanda dāsa", "Pujārī Gosvāmī", "Rāghava Gosvāmī",
-    "Rāmānanda Rāya", "Vopadeva", "Śrīnivāsa Ācārya",
-  ],
-  otherSchools: [["Ranga Rāmānuja", 10], ["Madhvācārya", 1], ["Vedānta Deśika", 1]],
-  withoutAName: 3,
-} as const;
+/** The other writers. They stand under the lamps, each with the book itself. */
+export const OTHER_WRITERS: readonly AcharyaBooks[] = [
+  one("Bilvamaṅgala Ṭhākura", "Kṛṣṇa-karṇāmṛta"),
+  one("Dhyānacandra Gosvāmī", "Gaura-govindārcana-smaraṇa-paddhati"),
+  one("Govinda dāsa", "Govinda dāsa's Kaḍacā"),
+  one("Govindadeva Kavi", "Gaura-kṛṣṇodaya"),
+  one("Jagadānanda Paṇḍita", "Prema-vivarta"),
+  one("Jayadeva Gosvāmī", "Gīta-govinda"),
+  one("Murāri Gupta", "Murāri Gupta's Kaḍacā"),
+  one("Narahari Sarakāra", "Kṛṣṇa-bhajanāmṛta"),
+  one("Nayanānanda dāsa", "Preyo-bhakti-rasārṇava"),
+  one("Pujārī Gosvāmī", "Gīta-govinda", "Commentaries"),
+  one("Rāghava Gosvāmī", "Kṛṣṇa-bhakti-ratna-prakāśa"),
+  one("Rāmānanda Rāya", "Jagannātha-vallabha-nāṭaka"),
+  one("Śrīnivāsa Ācārya", "Catuḥ-ślokī-bhāṣya"),
+  one("Vopadeva", "Harilīlā"),
+];
+
+/** Commentators on the Upaniṣads who belong to other schools. */
+export const OTHER_SCHOOLS: readonly AcharyaBooks[] = [
+  {
+    name: "Ranga Rāmānuja",
+    volumes: 10,
+    parts: [
+      {
+        kind: "Commentaries",
+        books: [
+          "Aitareya Upaniṣad", "Bṛhad-āraṇyaka Upaniṣad", "Chāndogya Upaniṣad", "Kaṭha Upaniṣad", "Kena Upaniṣad",
+          "Māṇḍūkya Upaniṣad", "Muṇḍaka Upaniṣad", "Praśna Upaniṣad", "Śvetāśvatara Upaniṣad", "Taittirīya Upaniṣad",
+        ],
+      },
+    ],
+  },
+  one("Madhvācārya", "Īśopaniṣad", "Commentaries"),
+  one("Vedānta Deśika", "Īśopaniṣad", "Commentaries"),
+];
+
+/** The books in which our copy names nobody. */
+export const WITHOUT_A_NAME: AcharyaBooks = {
+  name: "Without a named writer",
+  volumes: 3,
+  parts: [{ kind: "Books", books: ["Kali-santaraṇa Upaniṣad", "Sarasvatī-jayaśrī, Śrī-parva", "Sātvata-tantra"] }],
+};
 
 /** Words of the previous ācāryas about the mind; the writer is shown on asking. */
 export const ACHARYA_WORDS: readonly { text: string; writer: string; place: string }[] = [

@@ -10,7 +10,7 @@
 
 import { useEffect, useRef } from "react";
 
-const COUNTING_MS = 1_900;
+export const COUNTING_MS = 1_900;
 const COUNTING_SMALL_MS = 700;
 
 export default function CountUp({ value, waiting, delay = 0 }: { value: number; waiting: boolean; delay?: number }) {

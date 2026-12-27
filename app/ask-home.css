@@ -55,6 +55,8 @@
   --river-card-lit: #fff6e0;
   --river-card-on: #fff3d6;
   --river-card-on-line: #b0883a;
+  --river-flame: #dd9a2f;
+  --river-dawn: rgba(255, 201, 110, 0.5);
   --river-panel: rgba(255, 255, 255, 0.72);
 }
 
@@ -99,6 +101,8 @@
   --river-card-lit: rgba(217, 183, 106, 0.1);
   --river-card-on: rgba(217, 183, 106, 0.16);
   --river-card-on-line: #d9b76a;
+  --river-flame: #ffc65c;
+  --river-dawn: rgba(255, 186, 84, 0.24);
   --river-panel: rgba(12, 9, 16, 0.55);
 }
 
@@ -776,9 +780,22 @@
 .dark .asp-line-btn { border-color: rgba(199, 184, 251, 0.55); background: rgba(199, 184, 251, 0.06); color: #ded5ff; }
 .dark .asp-line-btn:hover { background: rgba(199, 184, 251, 0.16); }
 
-/* The wall of lamps: a name, and how many of their books are here */
-.asp-river h3 { margin: 100px 0 0; text-align: center; font-family: var(--asp-serif); font-weight: 500; font-size: 44px; line-height: 1.12; letter-spacing: -0.01em; color: var(--river-ink); }
-.asp-wall-sub { margin: 12px 0 0; text-align: center; font-size: 16.5px; color: var(--river-muted); }
+/* The total: a sun of small flames, one for every book, and the number inside it.
+   Sizes follow the width of the box, so the number always fits under the arcs. */
+.asp-river h3 { margin: 0; text-align: center; font-family: var(--asp-serif); font-weight: 500; font-size: 44px; line-height: 1.12; letter-spacing: -0.01em; color: var(--river-ink); }
+.asp-total { position: relative; margin: 96px auto 0; max-width: 780px; container-type: inline-size; }
+.asp-total-sun { position: relative; aspect-ratio: 360 / 184; }
+.asp-total-sun svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: var(--river-flame); animation: asp-sun 7.2s ease-in-out infinite; }
+.asp-total-sun path { transition: opacity 600ms ease; }
+.asp-total[data-wait="true"] .asp-total-sun path { opacity: 0.1; transition: none; }
+.asp-total-glow { position: absolute; left: 6%; right: 6%; top: 8%; bottom: 0; background: radial-gradient(ellipse 50% 100% at 50% 100%, var(--river-dawn), rgba(255, 201, 110, 0) 100%); transition: opacity 2400ms ease; }
+.asp-total[data-wait="true"] .asp-total-glow { opacity: 0; }
+.asp-total-sun::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, rgba(217, 183, 106, 0), var(--river-card-on-line) 30% 70%, rgba(217, 183, 106, 0)); }
+@keyframes asp-sun { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
+.asp-total h3 { margin-top: -19.6cqw; }
+.asp-total-n { display: block; font-size: 25cqw; line-height: 19.6cqw; letter-spacing: -0.03em; font-variant-numeric: lining-nums tabular-nums; }
+.asp-total-what { display: block; margin-top: 26px; text-wrap: balance; }
+.asp-wall-sub { margin: 12px 0 0; text-align: center; text-wrap: balance; font-size: 16.5px; color: var(--river-muted); }
 .asp-wall { margin-top: 44px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .asp-ac {
   width: 100%;
@@ -802,14 +819,39 @@
 .asp-ac > span { min-width: 0; }
 .asp-ac-n { display: block; font-family: var(--asp-serif); font-weight: 500; font-size: 50px; line-height: 1.05; font-variant-numeric: lining-nums tabular-nums; }
 .asp-ac-name { display: block; margin-top: 4px; font-size: 15.5px; line-height: 1.35; color: var(--river-soft); overflow-wrap: anywhere; }
-.asp-wall-more { margin-top: 30px; text-align: center; }
 
-/* The window with an ācārya's books. Its title and its foot stay; the list
-   between them scrolls. */
-.asp-bk { max-width: 860px; }
+/* The other writers, like the names at the end of a film: name, lamp, book */
+.asp-more { margin-top: 84px; font-variant-numeric: lining-nums; }
+.asp-more h4 { margin: 34px 0 0; text-align: center; font-size: 15px; font-weight: 500; color: var(--river-muted); }
+.asp-roll { margin: 26px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 28px; }
+.asp-more h4 + .asp-roll { margin-top: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.asp-role {
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1.4fr);
+  align-items: center;
+  gap: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--river-ink);
+  cursor: pointer;
+  transition: background 220ms;
+}
+.asp-role:hover { background: var(--river-card-lit); }
+.asp-role > svg { width: 22px; height: 34px; transform-origin: 50% 80%; transition: opacity 1100ms ease, transform 1100ms cubic-bezier(0.16, 1, 0.3, 1); }
+[data-wait="true"] .asp-role > svg { opacity: 0; transform: scale(0.6); }
+.asp-role-name { text-align: right; font-family: var(--asp-sans); font-size: 16px; line-height: 1.3; color: var(--river-soft); }
+.asp-role-book { text-align: left; font-family: var(--asp-serif); font-style: italic; font-weight: 500; font-size: 22px; line-height: 1.16; }
+.asp-role-alone { width: fit-content; margin: 4px auto 0; padding: 10px 24px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 36px; }
+
+/* The window with a writer's books. Its title and its foot stay; the list
+   between them scrolls. One height for every writer, so nothing jumps on the
+   way to the next one. */
+.asp-bk { max-width: 860px; height: min(680px, calc(100% - 48px)); }
 .asp-bk[open] { display: flex; flex-direction: column; overflow: hidden; }
-/* One height for every ācārya, so nothing jumps on the way to the next one. */
-.asp-bk-paged { height: min(680px, calc(100% - 48px)); }
 .asp-bk .asp-pop-sub { margin-bottom: 0; }
 .asp-bk-scroll { flex: 1 1 auto; min-height: 0; margin-top: 14px; padding: 0 16px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--pop-line); }
 .asp-bk-scroll:focus { outline: none; }
@@ -841,6 +883,9 @@
 /* ───────────────────────── iPad upright and narrower ───────────────────────── */
 
 @media (max-width: 1100px) {
+  .asp-roll,
+  .asp-more h4 + .asp-roll { grid-template-columns: minmax(0, 1fr); }
+  .asp-role { grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1.18fr); }
   /* The whole river, smaller: cut to this width it would lose its temples and lamps. */
   .asp-river-water { top: 490px; height: 35.5vw; }
   .asp-curious { min-height: calc(300px + 35.5vw); }
@@ -965,15 +1010,25 @@
   .asp-wrote blockquote { font-size: 27px; }
   .asp-wrote-who { margin-top: 18px; min-height: 76px; }
   .asp-wrote-who p { font-size: 15.5px; }
-  .asp-river h3 { margin-top: 56px; font-size: 30px; }
+  .asp-river h3 { font-size: 30px; }
+  .asp-total { margin-top: 56px; }
+  .asp-total-what { margin-top: 16px; }
   .asp-wall-sub { font-size: 15px; }
   .asp-wall { margin-top: 26px; gap: 8px; }
   .asp-ac { min-height: 92px; padding: 10px; gap: 10px; border-radius: 18px; }
   .asp-ac > svg { width: 24px; height: 38px; }
   .asp-ac-n { font-size: 34px; }
   .asp-ac-name { font-size: 13.5px; }
-  .asp-wall-more { margin-top: 22px; }
-  .asp-bk-paged { height: 82%; }
+  .asp-more { margin-top: 52px; }
+  .asp-more h4 { margin-top: 24px; font-size: 14px; }
+  .asp-roll { margin-top: 14px; }
+  .asp-role { min-height: 52px; padding: 5px 0; gap: 10px; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1.18fr); border-radius: 12px; }
+  .asp-role > svg { width: 18px; height: 28px; }
+  .asp-role-name { font-size: 14px; }
+  .asp-role-book { font-size: 18.5px; }
+  .asp-role-alone { gap: 4px 20px; }
+  .asp-role-alone .asp-role-book { text-align: center; }
+  .asp-bk { height: 82%; }
   .asp-bk-scroll { padding: 0 10px; margin-top: 10px; }
   .asp-bk .asp-bk-kind { margin-top: 18px; font-size: 12px; }
   .asp-bk-books { grid-template-columns: minmax(0, 1fr); }
@@ -1037,6 +1092,7 @@
   .asp-ring { opacity: 0.4; }
   .asp-up,
   .asp-say,
-  .asp-ac > svg { opacity: 1 !important; transform: none !important; }
+  .asp-ac > svg,
+  .asp-role > svg { opacity: 1 !important; transform: none !important; }
   .asp-go:hover { transform: none; }
 }
