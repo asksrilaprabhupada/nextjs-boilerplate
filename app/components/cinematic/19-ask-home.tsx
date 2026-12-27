@@ -40,7 +40,7 @@ import AcharyaScene from "./25-acharya-scene";
 
 const TRUST = [
   { num: "I", title: "His words, not AI's", body: "You read his own sentences, exactly as printed or recorded. No AI writes, shortens or changes a word." },
-  { num: "II", title: "Exact citations, always", body: "Every passage says where it comes from and links to the exact page, so you can read it in full." },
+  { num: "II", title: "Exact citations, always", body: "Every passage says where it comes from and links to its source: the page for Śrīla Prabhupāda, the book for the previous ācāryas." },
   { num: "III", title: "Never mixed up", body: "The previous ācāryas' books open only in their own tab. In conversations you always see who is speaking." },
 ];
 
