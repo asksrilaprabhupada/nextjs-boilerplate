@@ -155,9 +155,10 @@ Every file has a doc comment at the top explaining its purpose. Files are number
 │   │   │   ├── 22-pop-up.tsx          (the shared window, the browser's own <dialog>, also one inside another; the ten example questions, which only fill the box)
 │   │   │   ├── 23-voice-window.tsx    (the microphone window over 01-use-voice-question)
 │   │   │   ├── 24-library-part.tsx    ("What you are searching": two devotees, the true numbers counting up)
-│   │   │   ├── 25-acharya-scene.tsx   (the river at sunrise, "Go and find out" → Advanced; each ācārya's lamp opens a window with the list of their books)
+│   │   │   ├── 25-acharya-scene.tsx   (the river at sunrise, "Go and find out" → Advanced; all 167 books under their 29 writers: twelve lamps, then the others like the names at the end of a film; every name opens the same window with the list of the books)
 │   │   │   ├── 26-river-drawing.tsx · 27-devotees-drawing.tsx · 28-count-up.tsx (drawings and the counting number)
-│   │   │   └── 29-header-search.tsx   ("Ask another question" in the header, on the answer and on a verse)
+│   │   │   ├── 29-header-search.tsx   ("Ask another question" in the header, on the answer and on a verse)
+│   │   │   └── 30-books-sunrise.tsx   (the total of the ācāryas' books: a sun of 167 flames, one lit for each book counted)
 │   │   ├── results/
 │   │   │   ├── 01-narrative-response.tsx (the answer: prints results.passages first-to-last — lead card, label, words, citation bar; All/Books/Talks/Letters; the best 7 (phone 5) first, one button for the rest; Dig Deeper card, the way to Advanced, disclaimer)
 │   │   │   ├── 02-incomplete-search-warning.tsx (the line that says which part of a search was missing)
