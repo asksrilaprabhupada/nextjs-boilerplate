@@ -531,14 +531,25 @@
 .asp-door { display: none; }
 html[data-door="show"] .asp-door,
 html[data-door="leaving"] .asp-door { display: block; }
-html[data-door="show"] .asp-door-behind { visibility: hidden; }
+html[data-door="show"] .asp-door-behind,
+html[data-door="show"] .asp-ground { visibility: hidden; }
 html[data-door="show"] .asp-door-behind *,
 html[data-door="show"] .asp-door-behind *::before,
 html[data-door="show"] .asp-door-behind *::after { animation-play-state: paused !important; }
 html[data-door="show"],
 html[data-door="show"] body { overflow: hidden; }
+html[data-door="show"] body { background-image: none; }
 html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
 
+/* AS FEW FULL-SCREEN LAYERS AS POSSIBLE. The browser keeps a picture of its own
+   for everything that fades by itself, and for everything that lies over it. On a
+   sharp tablet one of them, as large as the screen, takes about 20 MB, and Chrome
+   on Android gives a page 256 MB. The doorway once needed 270, so the owner's tablet
+   (29 December 2026) showed photographs that were cut off with a hard edge. So:
+   what the doorway covers is not drawn (.asp-ground is the soft ground in
+   app/layout.tsx), the still veils lie next to each other and share one layer, and
+   what fades is no larger than what is seen of it.
+   tests/e2e/doorway-memory.spec.ts counts it. */
 .asp-door {
   position: fixed;
   touch-action: none;
@@ -620,31 +631,36 @@ html[data-door="leaving"] .asp-door { opacity: 0; pointer-events: none; }
   .asp-ph-fit { top: 0; left: 0; width: 100%; height: 100%; -webkit-mask-image: none; mask-image: none; }
   .asp-ph-img { background-size: cover; background-position: 50% 25%; }
 }
-.asp-ph-first .asp-ph-sharp { opacity: 0; }
-html[data-door-photo] .asp-ph-first .asp-ph-sharp { opacity: 1; animation: asp-melt 0.7s ease-out both; }
+.asp-ph-sharp { position: absolute; top: 0; right: 0; bottom: 0; left: 0; isolation: isolate; opacity: 0; }
+html[data-door-photo] .asp-ph-sharp { opacity: 1; animation: asp-melt 0.7s ease-out both; }
 .asp-ph-grade { mix-blend-mode: soft-light; }
 /* The first photo loads at once — but only the one this screen width shows. */
 @media (min-width: 768px) {
-  .asp-door-set-L .asp-ph-first .asp-ph-sharp { background-image: url("/images/redesign/photos/with-disciples.webp"); }
+  .asp-door-set-L .asp-ph-file { background-image: url("/images/redesign/photos/with-disciples.webp"); }
 }
 @media (max-width: 767px) {
-  .asp-door-set-P .asp-ph-first .asp-ph-sharp { background-image: url("/images/redesign/photos/folded-hands.webp"); }
+  .asp-door-set-P .asp-ph-file { background-image: url("/images/redesign/photos/folded-hands.webp"); }
 }
 
 .asp-door-scrim { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
 /* --door-veil is the ground the words stand on, laid over the photograph. */
-.asp-door { --door-veil: 251, 248, 241; }
-.dark .asp-door { --door-veil: 22, 18, 12; }
+.asp-door { --door-veil: 251, 248, 241; --door-lamp: rgba(255, 240, 205, 0.75); --door-lamp-out: rgba(255, 240, 205, 0); }
+.dark .asp-door { --door-veil: 22, 18, 12; --door-lamp: rgba(77, 60, 34, 0.6); --door-lamp-out: rgba(77, 60, 34, 0); }
 .asp-door-scrim-1 { background: linear-gradient(180deg, rgba(var(--door-veil), 0.12) 0%, rgba(var(--door-veil), 0) 26%, rgba(var(--door-veil), 0.16) 42%, rgba(var(--door-veil), 0.76) 60%, rgba(var(--door-veil), 0.96) 72%, rgb(var(--door-veil)) 79.5%); }
-.asp-door-scrim-2 { background: radial-gradient(90% 46% at 50% 92%, rgba(255, 240, 205, 0.75), rgba(255, 240, 205, 0) 78%); }
-.asp-door-scrim-3 { background: radial-gradient(70% 40% at 50% 100%, rgba(233, 190, 96, 0.2), rgba(233, 190, 96, 0) 80%); }
-.asp-door-scrim-4 { background: radial-gradient(110% 100% at 50% 40%, rgba(var(--door-veil), 0) 58%, rgba(var(--door-veil), 0.55) 100%); }
-.dark .asp-door-scrim-2 { background: radial-gradient(90% 46% at 50% 92%, rgba(77, 60, 34, 0.6), rgba(77, 60, 34, 0) 78%); }
+.asp-door-scrim-2 { background: radial-gradient(110% 100% at 50% 40%, rgba(var(--door-veil), 0) 58%, rgba(var(--door-veil), 0.55) 100%); }
 .asp-door .asp-grain { z-index: 4; opacity: 0.07; }
 
-/* The light at the foot of the screen breathes, like a lamp. */
+/* The light at the foot of the screen, gold in its middle, breathes like a lamp. It
+   is only as high as it can be seen (there is none above 56% of the screen), and
+   it is the last of the veils, so the still ones under it share one layer. */
 @keyframes asp-door-breathe { from { opacity: 0.55; } to { opacity: 1; } }
-.asp-door-scrim-2 { animation: asp-door-breathe 7s ease-in-out infinite alternate; }
+.asp-door-scrim-3 {
+  top: 56%;
+  background:
+    radial-gradient(70% 90.909% at 50% 100%, rgba(233, 190, 96, 0.2), rgba(233, 190, 96, 0) 80%),
+    radial-gradient(90% 104.545% at 50% 81.818%, var(--door-lamp) 0%, var(--door-lamp-out) 78%);
+  animation: asp-door-breathe 7s ease-in-out infinite alternate;
+}
 
 .asp-door-copy {
   position: relative;
@@ -775,7 +791,9 @@ html[data-door-words] .asp-door-copy > .asp-door-verses { animation-delay: 0.25s
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.asp-hit:focus-visible { outline: 3px solid var(--asp-scene-focus); outline-offset: -6px; }
+/* The whole screen is this one button, and Enter opens it from anywhere. A ring
+   around the screen was never seen, but it cost a layer as large as the screen. */
+.asp-page .asp-hit:focus-visible { outline: none; }
 
 @media (max-width: 767px) {
   .asp-door-scrim-1 { background: linear-gradient(180deg, rgba(var(--door-veil), 0.1) 0%, rgba(var(--door-veil), 0) 34%, rgba(var(--door-veil), 0.6) 53%, rgba(var(--door-veil), 0.94) 68%, rgb(var(--door-veil)) 79.5%); }

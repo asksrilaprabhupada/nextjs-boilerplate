@@ -45,7 +45,7 @@
  */
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import quotesFile from "@/public/data/entrance-quotes.json";
 import {
   LANDSCAPE,
@@ -81,18 +81,37 @@ function loadPhoto(src: string): Promise<boolean> {
   });
 }
 
-function Photo({ photo, first }: { photo: DoorwayPhoto; first: boolean }) {
+/** A photograph in its colours: out of focus, and with its file, sharp over that. */
+function Print({ photo, sharp }: { photo: DoorwayPhoto; sharp?: ReactNode }) {
   const soft = { backgroundImage: `url("${photo.soft}")` };
   const { x, top, chin } = photo.head;
   const place = { "--shape": photo.shape, "--head-x": x, "--head-top": top, "--head-chin": chin } as CSSProperties;
   return (
-    <div className={`asp-ph${first ? " asp-ph-first" : ""}`}>
+    <>
       <div className="asp-ph-back" style={soft} />
       <div className="asp-ph-fit" style={place}>
         <div className="asp-ph-img" style={soft} />
-        <div className="asp-ph-img asp-ph-sharp" style={first ? undefined : { backgroundImage: `url("${photo.src}")` }} />
+        {sharp}
       </div>
       <div className="asp-ph-grade" style={{ background: photo.grade }} />
+    </>
+  );
+}
+
+/** The first one stands out of focus, and the sharp one melts in over it as a
+ *  whole: a fade in the middle of it would cost twice the memory. */
+function Photo({ photo, first }: { photo: DoorwayPhoto; first: boolean }) {
+  if (first) {
+    return (
+      <div className="asp-ph asp-ph-first">
+        <Print photo={photo} />
+        <div className="asp-ph-sharp"><Print photo={photo} sharp={<div className="asp-ph-img asp-ph-file" />} /></div>
+      </div>
+    );
+  }
+  return (
+    <div className="asp-ph">
+      <Print photo={photo} sharp={<div className="asp-ph-img" style={{ backgroundImage: `url("${photo.src}")` }} />} />
     </div>
   );
 }
@@ -214,10 +233,11 @@ export default function Doorway({ onShow, onOpen }: { onShow: () => void; onOpen
       <div aria-hidden="true" className="asp-layer" style={{ overflow: "hidden" }}>
         <div className="asp-door-set asp-door-set-L">{set(LANDSCAPE, wide === true)}</div>
         <div className="asp-door-set asp-door-set-P">{set(PORTRAIT, wide === false)}</div>
+        {/* Two still veils, then the light that breathes: see "as few full-screen
+            layers as possible" in app/redesign.css. */}
         <div className="asp-door-scrim asp-door-scrim-1" />
         <div className="asp-door-scrim asp-door-scrim-2" />
         <div className="asp-door-scrim asp-door-scrim-3" />
-        <div className="asp-door-scrim asp-door-scrim-4" />
         <div className="asp-grain" />
       </div>
       <p className="asp-sr">Photographs of Śrīla Prabhupāda.</p>
