@@ -132,7 +132,7 @@ describe("only transform and opacity move", () => {
     expect(reduced).toContain("animation: none !important");
     expect(reduced).toContain("transition: none !important");
     // Without its fades the doorway's photograph and words simply stand there.
-    expect(css).toMatch(/html\[data-door-photo\] \.asp-ph-first \.asp-ph-sharp \{ opacity: 1;/);
+    expect(css).toMatch(/html\[data-door-photo\] \.asp-ph-sharp \{ opacity: 1;/);
     expect(css).toMatch(/html\[data-door-words\] \.asp-door-copy > \* \{ opacity: 1;/);
   });
 
@@ -140,8 +140,8 @@ describe("only transform and opacity move", () => {
     expect(CSS).toContain("@media (max-width: 767px) { .asp-door-set-L { display: none; } }");
     expect(CSS).toContain("@media (min-width: 768px) { .asp-door-set-P { display: none; } }");
     // The first photo of each set is fetched only under its own width rule…
-    expect(CSS).toMatch(/@media \(min-width: 768px\) \{\s*\.asp-door-set-L \.asp-ph-first \.asp-ph-sharp \{ background-image: url\("\/images\/redesign\/photos\/with-disciples\.webp"\)/);
-    expect(CSS).toMatch(/@media \(max-width: 767px\) \{\s*\.asp-door-set-P \.asp-ph-first \.asp-ph-sharp \{ background-image: url\("\/images\/redesign\/photos\/folded-hands\.webp"\)/);
+    expect(CSS).toMatch(/@media \(min-width: 768px\) \{\s*\.asp-door-set-L \.asp-ph-file \{ background-image: url\("\/images\/redesign\/photos\/with-disciples\.webp"\)/);
+    expect(CSS).toMatch(/@media \(max-width: 767px\) \{\s*\.asp-door-set-P \.asp-ph-file \{ background-image: url\("\/images\/redesign\/photos\/folded-hands\.webp"\)/);
   });
 });
 

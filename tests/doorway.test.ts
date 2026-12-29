@@ -52,7 +52,7 @@ describe("it is there at once", () => {
   it("lets the photograph and the words come in well under a second", () => {
     for (const rule of [
       /\.asp-ph-first \{ animation-duration: ([^;]+);/,
-      /html\[data-door-photo\] \.asp-ph-first \.asp-ph-sharp \{ opacity: 1; animation: ([^;]+);/,
+      /html\[data-door-photo\] \.asp-ph-sharp \{ opacity: 1; animation: ([^;]+);/,
       /html\[data-door-words\] \.asp-door-copy > \* \{ opacity: 1; animation: ([^;]+);/,
       /\.asp-door-verses\[data-first\] \.asp-v\[data-on\] \{ transition: ([^;]+);/,
     ]) {
@@ -86,8 +86,8 @@ describe("the photographs", () => {
   });
 
   it("begin with the one the style sheet fetches first", () => {
-    expect(CSS).toContain(`.asp-door-set-L .asp-ph-first .asp-ph-sharp { background-image: url("${LANDSCAPE[0].src}")`);
-    expect(CSS).toContain(`.asp-door-set-P .asp-ph-first .asp-ph-sharp { background-image: url("${PORTRAIT[0].src}")`);
+    expect(CSS).toContain(`.asp-door-set-L .asp-ph-file { background-image: url("${LANDSCAPE[0].src}")`);
+    expect(CSS).toContain(`.asp-door-set-P .asp-ph-file { background-image: url("${PORTRAIT[0].src}")`);
   });
 
   it("say truly what shape they have, and where his head is", async () => {

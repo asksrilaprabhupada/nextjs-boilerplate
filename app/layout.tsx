@@ -140,8 +140,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: KEPT_ANSWER_SCRIPT }} />
         {/* Shows nothing: counts that the website was opened, and nothing else. */}
         <VisitTeller />
-        {/* Garden Wash Background */}
+        {/* Garden Wash Background. "asp-ground": not drawn while the doorway covers it. */}
         <div
+          className="asp-ground"
           style={{
             position: "fixed",
             inset: 0,
@@ -176,6 +177,7 @@ export default function RootLayout({
             used to sit here was far too heavy for older phones). */}
         <div
           aria-hidden="true"
+          className="asp-ground"
           style={{
             position: "fixed",
             inset: 0,
